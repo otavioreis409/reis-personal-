@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700;800&display=swap">
 <title>Reis Personal</title>
 <!-- Firebase SDKs para Sincronização em Nuvem -->
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -21,7 +21,7 @@
   --pill:#27272A;
   --tx:#FAFAFA;
   --mu:#A1A1AA;
-  --mu2:#71717A;
+  --mu2:#8A8A94;
   --ln:#27272A;
   --ln2:#3F3F46;
   --pri:#FFD000;
@@ -42,6 +42,7 @@
   --tf:#EF4444;
   --sh:0 8px 30px rgba(0,0,0,.45);
   --sh-float:0 14px 40px rgba(0,0,0,.8);
+  --fd:"Barlow Condensed","Plus Jakarta Sans",sans-serif;
   --fh:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;
   color-scheme: dark;
   box-sizing:border-box;
@@ -655,6 +656,20 @@ button:focus-visible,.btn:focus-visible{outline-offset:3px}
 .card.hoje{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri),var(--sh)}
 .vazio{text-align:center;padding:28px 12px}
 .vazio b{display:block;font-size:1rem;margin-bottom:4px}
+
+/* ===== Identidade visual ===== */
+.top h1{font-family:var(--fd);font-size:1.7rem;letter-spacing:.01em;line-height:1}
+body:not(.is-coach) h2{font-family:var(--fd);font-size:1.7rem;font-weight:700;letter-spacing:.005em;margin:28px 0 12px}
+body:not(.is-coach) .card h3{font-family:var(--fd);font-size:1.35rem;font-weight:700;letter-spacing:.01em;line-height:1.1}
+body:not(.is-coach) .card{background:var(--bg2);border-radius:18px;box-shadow:none;padding:18px 18px 16px}
+body:not(.is-coach) .card:hover{border-color:var(--ln)}
+.st b,.kpi-card b,.semana-t b{font-family:var(--fd);font-weight:700;letter-spacing:.01em}
+.semana-t b{font-size:2.1rem;line-height:1}
+.ola{font-family:var(--fd);font-size:2rem;font-weight:800;line-height:1;margin-bottom:14px}
+.card.hoje{background:linear-gradient(160deg,rgba(255,208,0,.12),transparent 65%),var(--bg2)!important}
+.btn.ini{background:var(--pri);color:var(--on-pri)}
+.tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 3px}
+.tabs button{border-top-width:3px}
 </style>
 </head>
 <body>
@@ -753,7 +768,7 @@ button:focus-visible,.btn:focus-visible{outline-offset:3px}
  </section>
  <section id="vt" hidden></section>
 </main>
-<div class="tabs" id="tabs" role="tablist" aria-label="Navegação"><button data-v="0"><b>🏋️</b>Treino</button><button data-v="1"><b>🗓️</b>Histórico</button><button data-v="2"><b>📈</b>Progresso</button></div>
+<div class="tabs" id="tabs" role="tablist" aria-label="Navegação"><button data-v="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Treino</button><button data-v="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Histórico</button><button data-v="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progresso</button></div>
 <div id="w" hidden></div>
 <div id="modalRpeInfo" hidden></div>
 <div id="modalCheckin" hidden></div>
@@ -1067,7 +1082,7 @@ function view(){
  [0,1,2].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on', +x.dataset.v===tab));
  $('seg').hidden = !!urlAluno;
- $('who').textContent = coachView ? 'Painel do Treinador' : (D.perfis[me] ? 'Olá, '+D.perfis[me].n+'!' : '');
+ $('who').textContent = coachView ? 'Painel do Treinador' : '';
  
  if(invalidLink || showAnamnese) return;
  coachView ? viewC() : viewA();
@@ -1248,7 +1263,7 @@ function resumoSemanaHTML(){
     return '<div class="'+(f?'ok ':'')+(iso===hj?'hj':'')+'"><i></i>'+l+'</div>'});
   const ad=aderenciaAluno(me,mesAt());
   const meta=Math.max(1,Math.round(ad.metaMes/4));
-  return '<div class="card"><div class="semana-t"><div><div class="mu">Esta semana</div><b>'+n+' <span class="mu">de '+meta+' treinos</span></b></div>'+
+  return '<div class="card"><div class="ola">Olá, '+esc(((D.perfis[me]||{}).n||'').split(' ')[0])+'</div><div class="semana-t"><div><div class="mu">Esta semana</div><b>'+n+' <span class="mu">de '+meta+' treinos</span></b></div>'+
     '<div class="mu" style="text-align:right">Mês: '+ad.pct+'%<br>'+ad.treinosMes+'/'+ad.metaMes+'</div></div><div class="semana">'+dias.join('')+'</div></div>';
 }
 
@@ -1281,7 +1296,7 @@ function viewA(){
    const _h=_ehHoje(r);return '<div class="card'+(_h?' hoje':'')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>'+(_h?'<span class="bd" style="background:var(--pri);color:var(--on-pri);margin-bottom:6px">Treino de hoje</span>':'')+
      '<h3>'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3>'+
      '<div style="margin-top:6px">'+diaSemanaBadge+(isRun?' <span class="bd run">Corrida</span>':'')+'</div>'+
-   '</div></div><button class="btn s t" style="margin-top:14px; width:100%" data-r="'+r.id+'">Iniciar rotina</button></div>';
+   '</div></div><button class="btn s t ini" style="margin-top:14px; width:100%" data-r="'+r.id+'">Iniciar rotina</button></div>';
  }).join(''):'<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>');
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
