@@ -1979,6 +1979,96 @@ async function limparAvisoCoach(u){
   }
 }
 
+// ===== WhatsApp, pagamentos em lote e progressão de carga =====
+function telWhats(u){
+  let d = String((D.perfis[u] || {}).tel || '').replace(/\D/g,'');
+  if(d.length < 10){
+    const t = prompt('WhatsApp de ' + D.perfis[u].n + ' (com DDD):');
+    if(t === null) return '';
+    d = t.replace(/\D/g,'');
+    if(d.length < 10){ alert('Número inválido. Use DDD + número.'); return ''; }
+    D.perfis[u].tel = d; savePartial('perfis', u, D.perfis[u]);
+  }
+  return d.length <= 11 ? '55' + d : d;
+}
+function abrirWhats(u, tipo){
+  const tel = telWhats(u); if(!tel) return;
+  const p = D.perfis[u], n = esc(p.n.split(' ')[0]).replace(/&amp;/g,'&');
+  const mes = new Date().toLocaleDateString('pt-BR', {month:'long'});
+  const a = getAnamneseList(u)[0], dias = a && a.d ? Math.floor((Date.parse(hoje()) - Date.parse(a.d)) / 864e5) : 0;
+  const msg = {
+    cobrar: `Oi, ${n}! Tudo bem? Passando para lembrar da mensalidade de ${mes} (R$ ${fmt(p.valor || 0)}). Qualquer dúvida é só me chamar. Obrigado!`,
+    sumiu: `Oi, ${n}! Senti sua falta nos treinos. Está tudo bem? Se precisar ajustar sua ficha ou seu horário, me avisa que a gente resolve. Bora retomar?`,
+    reavaliar: `Oi, ${n}! Já faz ${dias} dias da sua última avaliação. Vamos fazer uma reavaliação para acompanhar sua evolução? Você vai receber um formulário rápido no seu link do app.`
+  }[tipo];
+  window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg), '_blank');
+}
+async function pagarSelecionados(){
+  const us = [...document.querySelectorAll('.chkPg:checked')].map(c => c.dataset.u);
+  if(!us.length){ alert('Selecione ao menos um aluno pendente.'); return; }
+  const m = mesAt();
+  for(const u of us){ if(!D.financeiro[u]) D.financeiro[u] = {}; D.financeiro[u][m] = true; await savePartial('financeiro', u, D.financeiro[u]); }
+  alert(us.length + ' pagamento(s) confirmado(s)!'); view();
+}
+function sugCarga(u, ex){
+  const ant = hist(u).find(w => w.tipo !== 'corrida' && (w.ex || []).some(e => e.e === ex.e && (e.s || []).length));
+  if(!ant) return null;
+  const ws = work(ant.ex.find(e => e.e === ex.e).s || []), alvo = work(ex.s || []);
+  if(!ws.length || !alvo.length) return null;
+  const repsOk = ws.every((s, i) => { const meta = parseFloat((alvo[i] || alvo[alvo.length-1]).r) || 0; return meta > 0 && repsDe(s) >= meta; });
+  const rpes = ws.map(s => parseFloat(s.rpef)).filter(v => v > 0);
+  const rpeOk = !rpes.length || rpes.reduce((a,b) => a+b, 0) / rpes.length <= 8.5;
+  const maxKg = Math.max(...ws.map(s => s.kg || 0));
+  if(!repsOk || !rpeOk || maxKg <= 0) return null;
+  const inc = Math.max(1, Math.round(maxKg * 0.025 / 0.5) * 0.5);
+  return {de:maxKg, para:maxKg + inc, inc, base:ws.map(s => s.kg || 0)};
+}
+function progHTML(u, r){
+  if(r.tipo === 'corrida') return '';
+  const l = (r.ex || []).map(x => ({x, s:sugCarga(u, x)})).filter(o => o.s);
+  if(!l.length) return '';
+  return '<div class="mu" style="margin-top:10px;line-height:1.6">📈 <b style="color:var(--tx)">Pronto para progredir:</b> ' + l.map(o => esc(o.x.e) + ' ' + fmt(o.s.de) + ' → ' + fmt(o.s.para) + ' kg').join(' · ') +
+    '<br><button class="btn s t" style="width:auto;margin-top:6px;padding:6px 14px" onclick="aplicarProgressao(\'' + u + '\',\'' + r.id + '\')">Aplicar na ficha</button></div>';
+}
+async function aplicarProgressao(u, rid){
+  const rt = rts(u).map(r => String(r.id) !== String(rid) ? r : {...r, ex:(r.ex || []).map(x => {
+    const s = sugCarga(u, x); if(!s) return x; let i = 0;
+    return {...x, s:(x.s || []).map(se => { if(se.t === 'A') return se; const b = s.base[i++]; return {...se, kg:(b > 0 ? b : s.de) + s.inc}; })};
+  })});
+  D.rotinas[u] = {rt}; await savePartial('rotinas', u, D.rotinas[u]);
+  alert('Cargas atualizadas na ficha.'); viewC();
+}
+
+// ===== Backup completo (baixar / restaurar) =====
+function baixarBackup(silencioso){
+  const conteudo = JSON.stringify({ app:'reis-personal', versao:1, geradoEm:new Date().toISOString(), dados:D });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([conteudo], {type:'application/json'}));
+  a.download = 'backup_reis_personal_' + hoje() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  localStorage.setItem('reis_ultimo_backup', hoje());
+  if(!silencioso){ alert('Backup baixado!'); viewC(); }
+}
+function restaurarBackup(input){
+  const f = input.files && input.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = async () => {
+    try{
+      const j = JSON.parse(r.result);
+      if(j.app !== 'reis-personal' || !j.dados || typeof j.dados !== 'object') throw new Error('formato');
+      const n = Object.keys(j.dados.perfis || {}).length;
+      if(!confirm('Restaurar o backup de ' + dtFull((j.geradoEm || '').slice(0,10)) + ' com ' + n + ' aluno(s)?\n\nIsso SUBSTITUI os dados atuais. Um backup de segurança dos dados de agora será baixado antes.')){ input.value=''; return; }
+      baixarBackup(true);
+      new Set([...Object.keys(D), ...Object.keys(j.dados)]).forEach(k => { D[k] = j.dados[k] || {}; });
+      await save();
+      alert('Backup restaurado!'); view();
+    }catch(e){ alert('Arquivo inválido. Escolha um backup gerado por este app (.json).'); }
+    input.value = '';
+  };
+  r.readAsText(f);
+}
+
 function exportarDadosCSV(){
   let csvContent = "data:text/csv;charset=utf-8,ID_Aluno;Nome;Valor_Mensalidade;Total_Treinos_Historico\n";
   const ids = Object.keys(D.perfis || {});
@@ -2292,13 +2382,19 @@ function viewC(){
 
  if(coachTab === 'inicio' && !open){
    const hojeStr = hoje();
+   const ultBk = localStorage.getItem('reis_ultimo_backup') || '';
+   const diasBk = ultBk ? Math.floor((Date.parse(hojeStr) - Date.parse(ultBk)) / 864e5) : 0;
    const treinouHoje = ids.filter(u => { const x = hist(u)[0]; return x && x.d === hojeStr; }).length;
    const avisos = ids.filter(u => D.avisosCoach && D.avisosCoach[u]);
    const parados = ids.map(u => { const x = hist(u)[0]; return {u, dias: x && x.d ? Math.floor((Date.parse(hojeStr) - Date.parse(x.d)) / 864e5) : null}; })
      .filter(o => (o.dias === null || o.dias >= 7) && !avisos.includes(o.u));
-   const linha = (u, motivo) => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px"><div style="min-width:0"><b>${esc(D.perfis[u].n)}</b><div class="mu">${motivo}</div></div><button class="btn s g" style="width:auto;margin:0;padding:6px 14px" data-c="open" data-id="${esc(u)}">Abrir</button></div>`;
+   const btn = (t, oc, cls) => `<button class="btn s ${cls || 'g'}" style="width:auto;margin:0;padding:6px 12px" ${oc}>${t}</button>`;
+   const abrirBtn = u => btn('Abrir', `data-c="open" data-id="${esc(u)}"`);
+   const linha = (u, motivo, acoes) => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px"><div style="min-width:0"><b>${esc(D.perfis[u].n)}</b><div class="mu">${motivo}</div></div><div style="display:flex;gap:6px;flex-shrink:0">${acoes || abrirBtn(u)}</div></div>`;
+   const reav = ids.filter(u => !(D.anamneseHabilitada && D.anamneseHabilitada[u])).map(u => { const a = getAnamneseList(u)[0]; return {u, dias: a && a.d ? Math.floor((Date.parse(hojeStr) - Date.parse(a.d)) / 864e5) : null}; }).filter(o => o.dias === null || o.dias >= 60);
+   const rank = ids.map(u => ({u, ...aderenciaAluno(u, mesAtual)})).filter(o => o.treinosMes > 0).sort((a, b) => b.treinosMes - a.treinosMes).slice(0, 5);
    const itens = avisos.map(u => linha(u, '💬 ' + esc(String(D.avisosCoach[u].texto).slice(0, 90))))
-     .concat(parados.map(o => linha(o.u, o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias')));
+     .concat(parados.map(o => linha(o.u, o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias', abrirBtn(o.u) + btn('💬', `onclick="abrirWhats('${esc(o.u)}','sumiu')" title="Chamar no WhatsApp"`))));
    h += `
     <div class="dashboard-kpi-grid">
       <div class="kpi-card"><span class="mu">Alunos ativos</span><b>${totalAlunos}</b></div>
@@ -2308,7 +2404,19 @@ function viewC(){
     </div>
     <h2>Precisam de atenção</h2>
     ${itens.join('') || '<div class="card vazio"><b>Tudo em dia</b><span class="mu">Nenhum aviso novo e nenhum aluno parado há 7 dias.</span></div>'}
-    <div style="margin-top:16px"><button class="btn s g" onclick="exportarDadosCSV()">📥 Exportar dados (CSV)</button></div>
+    ${reav.length ? `<h2>Reavaliação (a cada 60 dias)</h2>` + reav.map(o => linha(o.u, o.dias === null ? 'Ainda sem avaliação registrada' : 'Última avaliação há ' + o.dias + ' dias',
+       btn('Liberar', `onclick="toggleAnamneseAluno('${esc(o.u)}', true)"`, 't') + btn('💬', `onclick="abrirWhats('${esc(o.u)}','reavaliar')" title="Avisar no WhatsApp"`))).join('') : ''}
+    ${rank.length ? `<h2>Ranking do mês</h2><div class="card">` + rank.map((o, i) => `<div style="display:flex;justify-content:space-between;padding:6px 0;${i ? 'border-top:1px solid var(--ln)' : ''}"><span>${['🥇','🥈','🥉','4º','5º'][i]} <b>${esc(D.perfis[o.u].n)}</b></span><span class="mu">${o.treinosMes} treinos · ${o.pct}%</span></div>`).join('') + `</div>` : ''}
+    <h2>Dados e backup</h2>
+    <div class="card">
+      <div class="mu" style="margin-bottom:10px">${ultBk ? 'Último backup: <b style="color:var(--tx)">' + dtFull(ultBk) + '</b>' + (diasBk >= 7 ? ' · <span style="color:var(--wn-tx)">há ' + diasBk + ' dias, vale atualizar</span>' : '') : '<span style="color:var(--wn-tx)">Você ainda não fez nenhum backup neste aparelho.</span>'}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="btn s t" onclick="baixarBackup()">💾 Baixar backup</button>
+        <button class="btn s g" onclick="document.getElementById('arqBackup').click()">♻️ Restaurar</button>
+      </div>
+      <input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">
+      <button class="btn s g" style="margin-top:8px" onclick="exportarDadosCSV()">📥 Exportar planilha (CSV)</button>
+    </div>
    `;
  }
 
@@ -2324,16 +2432,18 @@ function viewC(){
 
    if(ids.length){
      h += `<div class="card" style="overflow-x:auto">
+      <button class="btn s t" style="width:auto;margin-bottom:10px" onclick="pagarSelecionados()">✓ Confirmar pagamento dos selecionados</button>
       <table style="font-size:0.85rem">
-        <tr><th>Aluno</th><th>Valor Mensal</th><th>Status</th><th>Ação</th></tr>`;
+        <tr><th><input type="checkbox" title="Selecionar todos os pendentes" onclick="document.querySelectorAll('.chkPg').forEach(c => c.checked = this.checked)"></th><th>Aluno</th><th>Valor Mensal</th><th>Status</th><th>Ação</th></tr>`;
      h += ids.map(u => {
        const pago = pagou(u, mesAtual);
        const val = D.perfis[u].valor || 0;
        return `<tr>
+         <td>${pago ? '' : `<input type="checkbox" class="chkPg" data-u="${esc(u)}">`}</td>
          <td><b>${esc(D.perfis[u].n)}</b></td>
          <td><input type="number" style="max-width:90px; text-align:center" value="${val}" onchange="atualizarValorAluno('${u}', this.value)" placeholder="R$"></td>
          <td><span class="bd ${pago ? 'ok' : 'warn'}">${pago ? '✓ Pago' : '⚠️ Pendente'}</span></td>
-         <td><button class="btn s ${pago ? 'g' : 't'}" style="padding:4px 10px; font-size:0.75rem" onclick="togglePagamentoPin('${u}', ${!pago})">${pago ? 'Marcar Pendente' : 'Confirmar'}</button></td>
+         <td><button class="btn s ${pago ? 'g' : 't'}" style="padding:4px 10px; font-size:0.75rem" onclick="togglePagamentoPin('${u}', ${!pago})">${pago ? 'Marcar Pendente' : 'Confirmar'}</button>${pago ? '' : ` <button class="btn s g" style="padding:4px 10px; font-size:0.75rem" onclick="abrirWhats('${u}','cobrar')">💬 Cobrar</button>`}</td>
        </tr>`;
      }).join('');
      h += `</table></div>`;
@@ -2469,7 +2579,7 @@ function viewC(){
     h+=R.map(r=>{
       const isRun = r.tipo === 'corrida';
       const diaBadge = r.diaSemana ? `<span class="bd" style="background:var(--acc-t);color:var(--acc)">📅 ${esc(r.diaSemana)}</span>` : '';
-      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3><div>'+diaBadge+'</div></div><div style="margin-top:10px"><button class="btn s g" data-c="editR" data-id="'+r.id+'">Editar</button><button class="x" data-c="delR" data-id="'+r.id+'">Excluir</button></div></div>';
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3><div>'+diaBadge+'</div></div>'+progHTML(u,r)+'<div style="margin-top:10px"><button class="btn s g" data-c="editR" data-id="'+r.id+'">Editar</button><button class="btn s g" data-c="dupR" data-id="'+r.id+'">Duplicar</button><button class="x" data-c="delR" data-id="'+r.id+'">Excluir</button></div></div>';
     }).join('')+
     '<div style="display:flex; gap:8px; margin-bottom:10px"><button class="btn t" style="flex:1" data-c="newR">+ Musculação</button><button class="btn g" style="flex:1; border-color:var(--acc); color:var(--acc)" data-c="newRRun">+ Corrida</button></div>'+
     '<div style="margin-bottom:10px"><button class="btn ai" style="width:100%" onclick="abrirModalIA(\''+u+'\')">✨ Gerar Ficha com IA (Gemini)</button></div>'+
@@ -3053,6 +3163,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     s: x.s ? x.s.map(s=>({kg: s.kg!==undefined&&s.kg!==null?s.kg:0, r: s.r!==undefined?s.r:'', rpe: s.rpe!==undefined?s.rpe:''})) : [{kg:0, r:'10', rpe:''}]
   }))};
  }
+ else if(c==='dupR'){ const o = rts(u).find(x => String(x.id) === id); if(o){ const cp = JSON.parse(JSON.stringify(o)); cp.id = Date.now() + Math.random(); cp.n = o.n + ' (cópia)'; await saveR([...rts(u), cp]); alert('Rotina duplicada. Edite a cópia para ajustar.'); } }
  else if(c==='delR') await saveR(rts(u).filter(x=>String(x.id)!==id));
  else if(c==='addE') (open ? ed : edTpl).ex.push(novoEx());
  else if(c==='addS') (open ? ed : edTpl).ex[b.dataset.ex].s.push(novaSerie());
