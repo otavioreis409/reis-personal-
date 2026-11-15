@@ -2465,7 +2465,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   await savePartial('rotinas', u, D.rotinas[u]);
  };
 
- if(c==='gerarPDF'){
+else if(c==='gerarPDF'){
   const nomeAluno = D.perfis[id].n;
   const hList = hist(id);
   const totalTreinos = hList.length;
@@ -2485,7 +2485,6 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   const valorMensal = (D.perfis[id] && D.perfis[id].valor) || 0;
   const pago = pagou(id, mesAtual);
 
-  // Monta detalhe de cada treino (até 15)
   let historicoHTML = hList.slice(0, 15).map(w => {
     const isRun = w.tipo === 'corrida';
     const r = w.readiness;
@@ -2525,7 +2524,6 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
       </div>`;
   }).join('');
 
-  // Bloco de anamnese
   let anamneseHTML = '';
   if(anamAtual){
     const imcAtual = calcImcInfo(anamAtual.alt, anamAtual.peso);
@@ -2539,7 +2537,6 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
       </div>`;
   }
 
-  // Bloco Cooper
   let cooperHTML = '';
   if(cooperAtual){
     cooperHTML = `
@@ -2551,7 +2548,6 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
       </div>`;
   }
 
-  // Abre janela de impressão (método confiável: o usuário salva como PDF no diálogo do navegador)
   const htmlRelatorio = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -2568,6 +2564,96 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     font-size: 12px;
     line-height: 1.45;
   }
+  body { padding: 24px 28px; }
+  h4 { margin: 18px 0 8px; border-bottom: 1px solid #dddddd; padding-bottom: 4px; font-size: 13px; color: #111111; }
+  table { width: 100%; border-collapse: collapse; }
+  .kpi td { width: 25%; background: #f5f5f5; padding: 10px 8px; text-align: center; vertical-align: top; }
+  .muted { color: #555555; font-size: 11px; }
+  .footer { margin-top: 20px; padding-top: 10px; border-top: 1px solid #eeeeee; font-size: 9px; color: #999999; text-align: center; }
+  @media print {
+    body { padding: 12px; }
+    .no-print { display: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom:16px; padding:10px 14px; background:#FFF8E1; border:1px solid #FFD000; border-radius:8px; font-size:13px">
+    <b>Para salvar o PDF:</b> na janela de impressão, escolha <b>“Salvar como PDF”</b> ou <b>“Microsoft Print to PDF”</b> e clique em Salvar.
+    <button onclick="window.print()" style="margin-left:12px; padding:6px 14px; background:#FFD000; border:0; border-radius:6px; font-weight:700; cursor:pointer">Imprimir / Salvar PDF</button>
+  </div>
+
+  <div style="border-bottom:3px solid #FFD000; padding-bottom:10px; margin-bottom:14px">
+    <div style="font-size:20px; font-weight:800; color:#111111">Reis Personal</div>
+    <div style="font-size:13px; color:#555555; margin-top:2px">Relatório de Desempenho</div>
+  </div>
+
+  <table style="margin-bottom:14px">
+    <tr>
+      <td style="vertical-align:top">
+        <div style="font-size:16px; font-weight:700; color:#111111">${esc(nomeAluno)}</div>
+        <div class="muted">Relatório gerado em ${new Date().toLocaleDateString('pt-BR')}</div>
+      </td>
+      <td style="vertical-align:top; text-align:right" class="muted">
+        Mensalidade: R$ ${fmt(valorMensal)} · ${pago ? 'Pago' : 'Pendente'} (${mesAtual})
+      </td>
+    </tr>
+  </table>
+
+  <table class="kpi" style="margin-bottom:16px">
+    <tr>
+      <td>
+        <div style="font-size:10px; color:#666666">TREINOS NO MÊS</div>
+        <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${treinosMes}</div>
+      </td>
+      <td>
+        <div style="font-size:10px; color:#666666">TOTAL HISTÓRICO</div>
+        <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${totalTreinos}</div>
+      </td>
+      <td>
+        <div style="font-size:10px; color:#666666">VOLUME TOTAL</div>
+        <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${fmt(totalVolumeKg)} kg</div>
+      </td>
+      <td>
+        <div style="font-size:10px; color:#666666">ADERÊNCIA</div>
+        <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${ad.pct}%</div>
+        <div style="font-size:9px; color:#888888">${ad.treinosMes}/${ad.metaMes} meta</div>
+      </td>
+    </tr>
+  </table>
+
+  ${anamneseHTML}
+  ${cooperHTML}
+
+  <h4>Últimos treinos registrados (${Math.min(15, hList.length)} de ${totalTreinos})</h4>
+  <div style="color:#111111">${historicoHTML || '<p style="color:#888888">Nenhum treino registrado ainda.</p>'}</div>
+
+  <div class="footer">Relatório gerado pelo app Reis Personal · ${new Date().toLocaleString('pt-BR')}</div>
+</body>
+</html>`;
+
+  const oldFrame = document.getElementById('printFrameRelatorio');
+  if(oldFrame) oldFrame.remove();
+
+  const iframe = document.createElement('iframe');
+  iframe.id = 'printFrameRelatorio';
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(htmlRelatorio);
+  doc.close();
+
+  setTimeout(() => {
+    iframe.contentWindow.focus();
+    iframe.contentWindow.print();
+  }, 400);
+ }
   body { padding: 24px 28px; }
   h4 { margin: 18px 0 8px; border-bottom: 1px solid #dddddd; padding-bottom: 4px; font-size: 13px; color: #111111; }
   table { width: 100%; border-collapse: collapse; }
