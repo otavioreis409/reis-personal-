@@ -119,6 +119,7 @@
  <section id="v2" hidden>
   <h2>Progresso da Musculação</h2>
   <button class="btn t" id="btnRelatorio" style="margin-bottom:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px" onclick="if(me&&D.perfis[me])gerarRelatorioPDF(me,this)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="ic-inline" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Baixar meu relatório (PDF)</button>
+  <label class="mu" style="font-size:.75rem;display:block;margin-bottom:6px">Exercício</label>
   <select id="sel"></select>
   <div class="st"><div><b id="p1">–</b><span class="mu">Melhor 1RM est.</span></div><div><b id="p2">–</b><span class="mu">Maior carga</span></div><div><b id="p3">–</b><span class="mu">Treinos</span></div></div>
   <div class="card" id="ch"></div>
@@ -135,13 +136,15 @@
   </div>
  </section>
  <section id="v3" hidden>
-  <h2>Chat com o treinador</h2>
-  <div class="card">
+  <div class="chat-shell">
+    <div class="chat-head"><b>Treinador</b><span class="mu">Tire dúvidas ou avise sobre dores e imprevistos</span></div>
     <div id="chatAlunoLista" class="chat-lista"></div>
-    <textarea class="t" id="chatAlunoInput" rows="2" placeholder="Escreva sua dúvida ou aviso..." style="margin-top:10px"></textarea>
-    <button class="btn t" style="margin-top:10px" onclick="enviarChatAluno()">Enviar</button>
+    <div class="chat-entrada">
+      <textarea id="chatAlunoInput" rows="1" placeholder="Escreva sua dúvida ou aviso…"></textarea>
+      <button class="chat-enviar" onclick="enviarChatAluno()" aria-label="Enviar mensagem">↑</button>
+    </div>
   </div>
- </section>
+</section>
 <section id="v4" hidden>
   <h2>Ranking do mês</h2>
   <div id="rankAlunoBox"></div>
@@ -155,6 +158,7 @@
 <div id="modalAplicarTemplate" hidden></div>
 <div id="modalBuscaEx" hidden></div>
 <div id="modalIA" hidden></div>
+<div id="modalResumo" hidden></div>
 <script src="app.js"></script>
 </body>
 </html>
