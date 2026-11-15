@@ -111,6 +111,16 @@ let isLoaded = false;
 const urlParams = new URLSearchParams(window.location.search);
 let urlAluno = urlParams.get('aluno');
 let me = urlAluno ? ('aluno_' + slugify(urlAluno)) : '';
+let currentUser = null;
+
+auth.onAuthStateChanged(user => {
+  currentUser = user;
+  if(user && !coachView){
+    me = user.uid;
+    urlAluno = user.email;
+  }
+
+});
 
 let coachView = !urlAluno && localStorage.getItem('reis_coach') === '1', coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null;
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
@@ -456,8 +466,36 @@ document.addEventListener('visibilitychange', () => {
   restTick();
   pedirWakeLock();
 });
+function mostrarTelaLogin(){
+  document.body.innerHTML = `
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);padding:24px">
+      <div style="width:100%;max-width:360px">
+        <h1 style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--pri);text-align:center;margin-bottom:4px">Reis <span style="color:var(--tx)">Personal</span></h1>
+        <p style="text-align:center;color:var(--mu);margin-bottom:24px;font-size:.9rem">Acesse seus treinos</p>
+        <input class="t" id="loginEmail" type="email" placeholder="Seu e-mail" style="margin-bottom:10px">
+        <input class="t" id="loginSenha" type="password" placeholder="Sua senha" style="margin-bottom:6px">
+        <div id="loginErro" style="color:var(--danger);font-size:.82rem;margin-bottom:10px;display:none"></div>
+        <button class="btn t" id="btnEntrar" style="margin-bottom:0">Entrar</button>
+      </div>
+    </div>`;
+  document.getElementById('btnEntrar').onclick = async () => {
+    const email = document.getElementById('loginEmail').value.trim();
+    const senha = document.getElementById('loginSenha').value;
+    const erro = document.getElementById('loginErro');
+    const btn = document.getElementById('btnEntrar');
+    if(!email || !senha){ erro.textContent='Preencha e-mail e senha.'; erro.style.display='block'; return; }
+    btn.textContent='Entrando...'; btn.disabled=true;
+    try{
+      await auth.signInWithEmailAndPassword(email, senha);
+    } catch(e){
+      erro.textContent='E-mail ou senha incorretos.'; erro.style.display='block';
+      btn.textContent='Entrar'; btn.disabled=false;
+    }
+  };
+}
 
 async function loadFromCloud(){
+  if(!currentUser && !coachView && !urlAluno){ mostrarTelaLogin(); return; }
   try {
     const doc = await db.collection('app').doc('reis_db').get();
     const cloud = doc.exists ? (doc.data() || {}) : {};
