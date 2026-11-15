@@ -160,7 +160,6 @@ h2:first-child{margin-top:0}
 .card h3{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:-.01em}
 .mu{color:var(--mu);font-size:.82rem}
 
-/* ===== Card de destaque: só o elemento mais importante da tela usa isto ===== */
 .card.destaque{
   background:var(--card-destaque);
   border:1.5px solid var(--pri);
@@ -390,7 +389,6 @@ tr.d .ty{
   background:var(--ok-t);
   color:var(--ok);
 }
-
 
 /* ===== Bi-set / Tri-set ===== */
 .bloco{border:1.5px solid var(--pri);border-radius:24px;padding:14px;margin-bottom:14px;background:linear-gradient(145deg,rgba(255,208,0,.09),rgba(255,208,0,.02))}
@@ -808,6 +806,12 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 .hb i.ok{background:var(--acc)}
 .hbs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 6px}
 .hbs .mu{font-size:.72rem;margin-bottom:5px}
+
+/* ===== Chat ===== */
+.chat-lista{max-height:55vh;overflow-y:auto;padding:4px 2px;display:flex;flex-direction:column}
+.chat-b{max-width:80%;padding:10px 12px;border-radius:14px;margin:6px 0;background:var(--bg2);border:1px solid var(--ln)}
+.chat-b.eu{align-self:flex-end;background:var(--pri-t);border-color:transparent}
+.chat-b.coach{align-self:flex-start}
 </style>
 </head>
 <body>
@@ -850,14 +854,6 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
   <div id="resumoSemana"></div>
   <h2>Meus treinos</h2>
   <div id="rt"></div>
-
-  <!-- Card de Aviso Rápido ao Coach -->
-  <div class="card" style="border-left: 3px solid var(--pri); margin-top: 20px;">
-    <h3 style="color:var(--pri); display:flex; align-items:center; gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="ic-inline" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 20l.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>Falar com o Coach (Aviso Rápido)</h3>
-    <p class="mu" style="margin-top:4px">Sentiu alguma dor, quer ajustar algo ou tem dúvida? Mande direto para o painel do seu treinador.</p>
-    <textarea class="t" id="msgAlunoCoachInput" rows="2" style="margin-top:10px" placeholder="Ex: Senti o ombro esquerdo estalar um pouco no supino hoje..."></textarea>
-    <button class="btn s t" style="margin-top:10px; width:100%" data-msg-coach="salvar">Enviar Aviso ao Treinador</button>
-  </div>
 
   <div id="cooperSectionAluno" hidden>
     <div class="card" style="border-left: 3px solid var(--pri); margin-top: 20px;">
@@ -906,9 +902,17 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
     <div class="card" id="anamHistoryCard"></div>
   </div>
  </section>
+ <section id="v3" hidden>
+  <h2>Chat com o treinador</h2>
+  <div class="card">
+    <div id="chatAlunoLista" class="chat-lista"></div>
+    <textarea class="t" id="chatAlunoInput" rows="2" placeholder="Escreva sua dúvida ou aviso..." style="margin-top:10px"></textarea>
+    <button class="btn t" style="margin-top:10px" onclick="enviarChatAluno()">Enviar</button>
+  </div>
+ </section>
  <section id="vt" hidden></section>
 </main>
-<div class="tabs" id="tabs" role="tablist" aria-label="Navegação"><button data-v="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Treino</button><button data-v="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Histórico</button><button data-v="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progresso</button></div>
+<div class="tabs" id="tabs" role="tablist" aria-label="Navegação"><button data-v="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Treino</button><button data-v="3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 20l.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>Chat</button><button data-v="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Histórico</button><button data-v="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progresso</button></div>
 <div id="w" hidden></div>
 <div id="modalRpeInfo" hidden></div>
 <div id="modalCheckin" hidden></div>
@@ -931,7 +935,7 @@ const db = firebase.firestore();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>(Math.round(n*10)/10).toString().replace('.',','),e1=(l,r)=>r<=1?l:l*(1+r/30);
-const serieFeita=s=>String(s.rf)!=='0';   // rf '0' = série pulada (gravada ao finalizar)
+const serieFeita=s=>String(s.rf)!=='0';
 const descansoDe=v=>{const n=parseInt(v);return Number.isFinite(n)&&n>=0?n:90};
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const dt=d=>d?d.split('-').reverse().slice(0,2).join('/'):'--/--';
@@ -1016,13 +1020,14 @@ async function migrarBibliotecaLocal(){
 }
 
 let D = {
-  perfis:{}, treinos:{}, rotinas:{}, coment:{}, checks:{}, 
+  perfis:{}, treinos:{}, rotinas:{}, coment:{}, checks:{},
   anamnese:{}, anamneseHabilitada:{},
-  corrida:{}, habitos:{}, 
-  cooper:{}, cooperHabilitado:{}, 
-  templates:{}, financeiro:{}, avisosCoach:{}, biblioteca:{}
+  corrida:{}, habitos:{},
+  cooper:{}, cooperHabilitado:{},
+  templates:{}, financeiro:{}, avisosCoach:{}, biblioteca:{},
+  mensagens:{}
 };
-let isLoaded = false; 
+let isLoaded = false;
 
 const urlParams = new URLSearchParams(window.location.search);
 let urlAluno = urlParams.get('aluno');
@@ -1041,7 +1046,14 @@ document.addEventListener('toggle', e => {
   d.open ? detAbertos.add(d.dataset.k) : detAbertos.delete(d.dataset.k);
 }, true);
 const detAttr = k => `data-k="${k}" ${detAbertos.has(k) ? 'open' : ''}`;
-function setProfTab(t){ profTab = t; viewC(); }
+function setProfTab(t){
+  profTab = t;
+  if(t === 'chat' && open && D.avisosCoach && D.avisosCoach[open]){
+    delete D.avisosCoach[open];
+    savePartial('avisosCoach', open, null);
+  }
+  viewC();
+}
 
 function getAnamneseList(u){
   const raw = D.anamnese && D.anamnese[u];
@@ -1581,16 +1593,16 @@ function view(){
    }
  }
 
- $('vn').hidden = !invalidLink; 
+ $('vn').hidden = !invalidLink;
  $('anamnese').hidden = !showAnamnese;
- $('vt').hidden = !coachView; 
+ $('vt').hidden = !coachView;
  $('tabs').hidden = coachView || invalidLink || showAnamnese;
- 
- [0,1,2].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
+
+ [0,1,2,3].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on', +x.dataset.v===tab));
  $('seg').hidden = !!urlAluno;
  $('who').textContent = coachView ? 'Painel do Treinador' : '';
- 
+
  if(invalidLink || showAnamnese) return;
  coachView ? viewC() : viewA();
 }
@@ -1610,7 +1622,7 @@ function histHTML(h,o){return h.length?h.map((w, idx)=>{
     '</div>'+
     '<div class="hist-details" id="'+cardId+'" hidden>'+
       ckHTML(w)+
-      (isRun 
+      (isRun
         ? w.ex.map(x=>'<div><b>'+esc(x.e)+'</b> <span class="mu">('+esc(x.zona||'Livre')+' · Alvo: '+esc(x.alvo||'-')+') — <b>'+esc(x.realizado||'Concluído')+'</b></span></div>').join('')
         : w.ex.map(x=>'<div><b>'+esc(x.e)+'</b><br><span class="mu">'+x.s.map(s=>(s.t&&s.t!=='N'?'<b style="color:var(--pri)">'+s.t+'</b> ':'')+fmt(s.kg||0)+'kg×'+(String(s.rf)==='0'?'pulada':(s.rf!==undefined&&s.rf!==''?s.rf:s.r))+' (RPE: '+(s.rpef!==undefined&&s.rpef!==''?s.rpef:'-')+')').join(' · ')+'</span>'+(x.nota?'<div class="mu" style="color:var(--acc);margin-top:2px">💬 '+esc(x.nota)+'</div>':'')+(x.videoAluno?'<div style="margin-top:2px"><a class="vd" href="'+esc(x.videoAluno)+'" target="_blank" rel="noopener">▶ Ver vídeo</a></div>':'')+'</div>').join('')
       )+
@@ -1631,9 +1643,9 @@ function ckHTML(w){if(!w.readiness&&w.pse==null)return '';const r=w.readiness,o=
 
 function renderCooperPrePosHTML(list){
   if(!list || !list.length) return '<p class="mu">Nenhum teste de Cooper registrado ainda.</p>';
-  
-  const pos = list[0]; 
-  const pre = list[list.length - 1]; 
+
+  const pos = list[0];
+  const pre = list[list.length - 1];
 
   let html = '';
   if(list.length >= 2){
@@ -1688,8 +1700,8 @@ function renderCooperPrePosHTML(list){
 function renderAnamnesePrePosHTML(list){
   if(!list || !list.length) return '<p class="mu">Nenhuma anamnese registrada ainda.</p>';
 
-  const pos = list[0]; 
-  const pre = list[list.length - 1]; 
+  const pos = list[0];
+  const pre = list[list.length - 1];
 
   let html = '';
   if(list.length >= 2){
@@ -1826,6 +1838,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hab-add]')
   document.querySelector('[data-hab="salvar"]').click()});
 
 function viewA(){
+ renderChatAluno();
  const R=[...rts(me)];
  const hojeIso = hoje();
  if(!D.habitos[me]) D.habitos[me] = {};
@@ -1881,12 +1894,12 @@ function viewA(){
  }).join(''):'<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>');
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
- 
+
  $('hs').innerHTML=histHTML(hist(me),{del:1,cm:cms(me),prefixo:'aluno_'});
- 
+
  const cur=$('sel').value,L=[...new Set(hist(me).filter(h=>h.tipo!=='corrida').flatMap(h=>h.ex.map(x=>x.e)))].sort();
  $('sel').innerHTML=L.map(e=>'<option'+(e===cur?' selected':'')+'>'+esc(e)+'</option>').join('');
- 
+
  renderProgressoAluno();
 }
 
@@ -1901,20 +1914,6 @@ document.addEventListener('click', async e => {
     await savePartial('habitos', me, D.habitos[me]);
     renderHabitos();
     alert('Hábitos salvos!');
-  }
-
-  const bMsgCoach = e.target.closest('[data-msg-coach]');
-  if(bMsgCoach && bMsgCoach.dataset.msgCoach === 'salvar'){
-    const textoMsg = $('msgAlunoCoachInput').value.trim();
-    if(!textoMsg){ alert('Escreva uma mensagem antes de enviar.'); return; }
-    D.avisosCoach[me] = {
-      texto: textoMsg,
-      data: Date.now(),
-      lido: false
-    };
-    await savePartial('avisosCoach', me, D.avisosCoach[me]);
-    $('msgAlunoCoachInput').value = '';
-    alert('Aviso enviado com sucesso para o seu treinador!');
   }
 
   const btnCooper = e.target.closest('[data-cooper]');
@@ -2009,7 +2008,7 @@ function calcularRmEfetivo(kg, reps, rpeStr) {
 function renderProgressoAluno(){
   const exercicioSelecionado = $('sel').value;
   const hList = hist(me).filter(h => h.tipo !== 'corrida');
-  
+
   let melhorRm = 0;
   let maiorCarga = 0;
   const treinosCount = hList.length;
@@ -2176,7 +2175,7 @@ function start(r, readinessData){
     readiness: readinessData || { disp: 3, sono: 3, dor: 'Nenhuma' },
     ex: JSON.parse(JSON.stringify(r.ex))
   };
-  
+
   const hList = hist(me);
   W.ex.forEach(x=>{
     if(x.s){
@@ -2194,7 +2193,7 @@ function start(r, readinessData){
       x.s.forEach((s, si)=>{
         if(s.rf === undefined) s.rf = '';
         if(s.rpef === undefined) s.rpef = '';
-        
+
         if(ultimaSerieHistorico && ultimaSerieHistorico[si]){
           const serieAntiga = ultimaSerieHistorico[si];
           if(s.kg === 0 || s.kg === undefined){
@@ -2515,13 +2514,13 @@ function renderW(){
   const _tot = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).length,0), _ok = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).filter(s=>s.done).length,0);
   const serieTxt = _tot ? ' · ' + _ok + '/' + _tot + ' séries' : '';
   let h = `<div class="wt"><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento${serieTxt}</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><button class="x" id="btnSom" onclick="alternarSom()" aria-label="Som e vibração do descanso">${somOn?'🔔':'🔕'}</button><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
-  
+
   if(rest > 0){
     h += `<div class="rest"><span id="rest-t">Descanso: ${mmss(rest)}</span><button class="x" onclick="ajustarDescanso(-15)" aria-label="Menos 15 segundos">−15</button><button class="x" onclick="ajustarDescanso(15)" aria-label="Mais 15 segundos">+15</button><button class="x" onclick="pararDescanso();renderW()">Pular</button></div>`;
   }
 
   h += `<main style="padding-top:16px">`;
-  
+
   if(isRun){
     const pacesAluno = calcularPacesCooper(me);
     if(pacesAluno){
@@ -2592,7 +2591,7 @@ function solicitarPseFinalizacao(){
     <div class="modal-box">
       <h3 style="color:var(--pri); margin-bottom:6px">🔥 Avaliação Pós-Treino (PSE)</h3>
       <p class="mu" style="margin-bottom:16px">De 1 a 10, qual foi o nível de esforço e cansaço geral deste treino?</p>
-      
+
       <select class="t" id="selectPseFinal" style="margin-bottom:20px">
         <option value="10">10 - Máximo / Exaustão total</option>
         <option value="9">9 - Muito pesado</option>
@@ -2641,7 +2640,7 @@ async function concluirFinalizacaoTreino(){
   if(isPR) W.pr = true;
   if(!D.treinos[me]) D.treinos[me]  = {h: []};
   D.treinos[me].h.unshift(W);
-  
+
   const chavePend = 'reis_pend_' + me;
   try{ localStorage.setItem(chavePend, JSON.stringify(W)); }catch(e){}
   savePartial('treinos', me, D.treinos[me]).then(ok => { if(ok) localStorage.removeItem(chavePend); }).catch(() => {});
@@ -2871,7 +2870,7 @@ function exportarDadosCSV(){
   document.body.removeChild(link);
 }
 
-const CHAVES_DADOS_ALUNO = ['treinos','rotinas','coment','checks','anamnese','anamneseHabilitada','corrida','habitos','cooper','cooperHabilitado','financeiro','avisosCoach'];
+const CHAVES_DADOS_ALUNO = ['treinos','rotinas','coment','checks','anamnese','anamneseHabilitada','corrida','habitos','cooper','cooperHabilitado','financeiro','avisosCoach','mensagens'];
 
 function abrirModalConfirmarExclusaoAluno(id){
   const modal = $('modalCheckin');
@@ -2934,7 +2933,7 @@ function abrirModalAplicarTemplate(tid){
     <div class="modal-box">
       <h3 style="color:var(--pri); margin-bottom:6px">📥 Aplicar Template: ${esc(tpl.n)}</h3>
       <p class="mu" style="margin-bottom:12px">Selecione abaixo quais alunos devem receber esta rotina de treino:</p>
-      
+
       <div style="display:grid; gap:8px; max-height: 250px; overflow-y: auto; margin-bottom: 16px; background:var(--bg2); padding:10px; border-radius:14px">
         ${ids.map(u => `
           <label style="display:flex; align-items:center; gap:10px; cursor:pointer; padding:6px; font-weight:600">
@@ -3106,7 +3105,7 @@ function cardAluno(u, index, feito, mes, hojeStr){
   const avisoHtml = aviso ? `
     <div style="background:var(--pri-t); border:1px solid var(--pri); padding:8px 12px; border-radius:12px; margin-top:8px; display:flex; justify-content:space-between; align-items:center">
       <div>
-        <b style="color:var(--pri); font-size:0.8rem">💬 Aviso do Aluno:</b>
+        <b style="color:var(--pri); font-size:0.8rem">💬 Nova mensagem do aluno:</b>
         <div style="font-size:0.85rem; color:var(--tx)">${esc(aviso.texto)}</div>
       </div>
       <button class="btn s g" style="padding:4px 8px; font-size:0.7rem; margin:0" onclick="limparAvisoCoach('${u}')">Marcar Lido</button>
@@ -3212,6 +3211,29 @@ function exEditorHTML(x, i, tpl){
     <button class="btn g" style="margin-top:6px; padding:6px 12px; min-height:34px; font-size:0.78rem" data-c="addS" data-ex="${i}">+ Adicionar Série</button>
     <button class="x" data-c="rmE" data-i="${i}" style="margin-top:12px; color:var(--danger); display:block">Remover exercício</button>
   </div>`;
+}
+
+/* ===== Chat do aluno ===== */
+function renderChatAluno(){
+  const box = $('chatAlunoLista'); if(!box || !me) return;
+  const msgs = (D.mensagens && D.mensagens[me]) || [];
+  box.innerHTML = msgs.length
+    ? msgs.map(m => `<div class="chat-b ${m.de==='aluno'?'eu':'coach'}"><div>${esc(m.texto)}</div><span class="mu" style="font-size:.7rem">${m.de==='aluno'?'Você':'Treinador'} · ${dtFull(hoje(m.data))}</span></div>`).join('')
+    : '<p class="mu">Nenhuma mensagem ainda. Mande uma dúvida ou aviso para seu treinador.</p>';
+  box.scrollTop = box.scrollHeight;
+}
+
+async function enviarChatAluno(){
+  const inp = $('chatAlunoInput'); const t = inp.value.trim();
+  if(!t) return;
+  if(!D.mensagens[me]) D.mensagens[me] = [];
+  const data = Date.now();
+  D.mensagens[me].push({de:'aluno', texto:t, data});
+  D.avisosCoach[me] = {texto:t, data, lido:false};
+  await savePartial('mensagens', me, D.mensagens[me]);
+  await savePartial('avisosCoach', me, D.avisosCoach[me]);
+  inp.value = '';
+  renderChatAluno();
 }
 
 /* ===== Perfil do aluno: sub-abas ===== */
@@ -3334,6 +3356,18 @@ function htmlPerfilAvaliacoes(u, anamList, cooperList){
     ${htmlSugestoesCooper(u)}`;
 }
 
+function htmlPerfilChat(u){
+  const msgs = (D.mensagens && D.mensagens[u]) || [];
+  return `<h2>Chat com o aluno</h2>
+    <div class="card">
+      <div class="chat-lista" style="max-height:50vh">${msgs.length
+        ? msgs.map(m => `<div class="chat-b ${m.de==='coach'?'eu':'coach'}"><div>${esc(m.texto)}</div><span class="mu" style="font-size:.7rem">${m.de==='coach'?'Você':esc(D.perfis[u].n)} · ${dtFull(hoje(m.data))}</span></div>`).join('')
+        : '<p class="mu">Nenhuma mensagem ainda.</p>'}</div>
+      <textarea class="t" id="chatCoachInput" rows="2" placeholder="Escreva para o aluno..." style="margin-top:10px"></textarea>
+      <button class="btn t" style="margin-top:8px" data-c="enviarCoach">Enviar</button>
+    </div>`;
+}
+
 function htmlPerfilHistorico(u){
   const todos = hist(u), mais = todos.length - profHistLim;
   return `<h2>Histórico de Treinos</h2>
@@ -3392,10 +3426,10 @@ function viewC(){
       <div class="kpi-card"><span class="mu">Alunos ativos</span><b>${totalAlunos}</b></div>
       <div class="kpi-card"><span class="mu">Treinaram hoje</span><b style="color:var(--pri)">${treinouHoje}</b></div>
       <div class="kpi-card"><span class="mu">Adesão média</span><b style="color:var(--ok)">${mediaAderencia}%</b></div>
-      <div class="kpi-card"><span class="mu">Avisos novos</span><b>${avisos.length}</b></div>
+      <div class="kpi-card"><span class="mu">Mensagens novas</span><b>${avisos.length}</b></div>
     </div>
     <h2>Precisam de atenção</h2>
-    ${itens.join('') || '<div class="card vazio"><b>Tudo em dia</b><span class="mu">Nenhum aviso novo e nenhum aluno parado há 7 dias.</span></div>'}
+    ${itens.join('') || '<div class="card vazio"><b>Tudo em dia</b><span class="mu">Nenhuma mensagem nova e nenhum aluno parado há 7 dias.</span></div>'}
     ${reav.length ? `<h2>Reavaliação (a cada 60 dias)</h2>` + reav.map(o => linha(o.u, o.dias === null ? 'Ainda sem avaliação registrada' : 'Última avaliação há ' + o.dias + ' dias',
        btn('Liberar', `onclick="toggleAnamneseAluno('${esc(o.u)}', true)"`, 't') + btn('💬', `onclick="abrirWhats('${esc(o.u)}','reavaliar')" title="Avisar no WhatsApp"`))).join('') : ''}
     ${rank.length ? `<h2>Ranking do mês</h2><div class="card">` + rank.map((o, i) => `<div style="display:flex;justify-content:space-between;padding:6px 0;${i ? 'border-top:1px solid var(--ln)' : ''}"><span>${['🥇','🥈','🥉','4º','5º'][i]} <b>${esc(D.perfis[o.u].n)}</b></span><span class="mu">${o.treinosMes} treinos · ${o.pct}%</span></div>`).join('') + `</div>` : ''}
@@ -3489,7 +3523,7 @@ function viewC(){
     <div style="margin-bottom: 12px; display: grid; gap: 8px;">
       <input class="t" id="buscaAlunosInput" autocomplete="off" placeholder="🔍 Pesquisar aluno por nome..." value="${esc(filtroAlunosBusca)}" oninput="filtroAlunosBusca=this.value; atualizarListaAlunos()">
       <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;">
-        ${[['todos','Todos'],['hoje','🔔 Treinaram hoje'],['aviso','💬 Com aviso']].map(([k, t]) =>
+        ${[['todos','Todos'],['hoje','🔔 Treinaram hoje'],['aviso','💬 Com mensagem']].map(([k, t]) =>
           `<button class="muscle-chip ${filtroAlunosStatus===k?'on':''}" onclick="filtroAlunosStatus='${k}'; viewC()">${t}</button>`).join('')}
       </div>
     </div>
@@ -3503,7 +3537,7 @@ function viewC(){
   const u = open, R = rts(u);
   const anamList = getAnamneseList(u);
   const cooperList = (D.cooper && D.cooper[u]) || [];
-  const abas = [['resumo','Resumo'],['treinos','Treinos'],['avaliacoes','Avaliações'],['historico','Histórico']];
+  const abas = [['resumo','Resumo'],['treinos','Treinos'],['avaliacoes','Avaliações'],['chat','Chat'],['historico','Histórico']];
 
   h = `<button class="x" data-c="back">← Todos os alunos</button>
        <h2 style="margin-top:4px;font-size:1.4rem">${esc(D.perfis[u].n)}</h2>
@@ -3514,6 +3548,7 @@ function viewC(){
   if(profTab === 'resumo')          h += htmlPerfilResumo(u);
   else if(profTab === 'treinos')    h += htmlPerfilTreinos(u, R);
   else if(profTab === 'avaliacoes') h += htmlPerfilAvaliacoes(u, anamList, cooperList);
+  else if(profTab === 'chat')       h += htmlPerfilChat(u);
   else                              h += htmlPerfilHistorico(u);
  }
  $('vt').innerHTML = h;
@@ -4087,6 +4122,13 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='rmE') (open ? ed : edTpl).ex.splice(i,1);
  else if(c==='cancelR') ed=null;
  else if(c==='cancelTpl') edTpl=null;
+ else if(c==='enviarCoach'){
+  const t = ($('chatCoachInput').value || '').trim();
+  if(!t) return;
+  if(!D.mensagens[u]) D.mensagens[u] = [];
+  D.mensagens[u].push({de:'coach', texto:t, data:Date.now()});
+  await savePartial('mensagens', u, D.mensagens[u]);
+ }
  else if(c==='saveR'){
   if(!ed.n.trim()) return;
   const dSemana = ed.diaSemana || 'Segunda-feira';
@@ -4125,7 +4167,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   const t = (ta ? ta.value : '').trim();
   const m={...cms(u)};
   if(t) m[w]=t; else delete m[w];
-  D.coment[u]={c:m}; 
+  D.coment[u]={c:m};
   await savePartial('coment', u, D.coment[u]);
   document.activeElement.blur();
  }
