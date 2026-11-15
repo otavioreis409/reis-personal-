@@ -1766,7 +1766,6 @@ function cadastrarExercicioDireto(nomeSugerido = ''){
   localStorage.setItem('reis_banco_exer', JSON.stringify(BANCO_EXER));
   alert('Exercício "' + novoItem.n + '" cadastrado com sucesso na biblioteca!');
   
-  // Seleciona automaticamente o exercício recém-criado
   selecionarExercicioModal(window.currentExIdx, novoItem.n, novoItem.v, window.isTemplateSearch);
 }
 
@@ -1839,7 +1838,6 @@ function selecionarExercicioModal(exerIdx, nomeEx, videoUrl, isTemplate){
   view();
 }
 
-// AUTOMATIZAÇÃO: Se o treinador digitar o nome do exercício manualmente e preencher o link, atualizamos a biblioteca para as próximas vezes
 function verificarAtualizacaoLinkExercicio(nomeEx, novoLink){
   if(!nomeEx || !novoLink) return;
   const itemBanco = BANCO_EXER.find(b => b.n.toLowerCase() === nomeEx.trim().toLowerCase());
