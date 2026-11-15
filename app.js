@@ -962,7 +962,9 @@ function semanaDentroHTML(){
 // Cabeçalho da tela: só saudação e aderência do mês
 function resumoSemanaHTML(){
   const {ad} = semanaCalcHTML();
-  return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px"><span class="mu">Olá, '+esc(((D.perfis[me]||{}).n||'').split(' ')[0])+'</span><span class="mu" style="font-size:.8rem">Mês: '+ad.pct+'% · '+ad.treinosMes+'/'+ad.metaMes+'</span></div>';
+  const nome = esc(((D.perfis[me]||{}).n||'').split(' ')[0]);
+  return '<div class="greet"><div><p class="greet-ola">Olá, '+nome+'</p><div class="greet-frase">Bora treinar?</div></div>'
+    + '<div class="greet-mes"><b>'+ad.pct+'%</b><span>'+ad.treinosMes+'/'+ad.metaMes+' no mês</span></div></div>';
 }
 
 
@@ -974,24 +976,90 @@ function habMedia(u){const d=habDias(u,7),a=d.filter(x=>x.agua>0),s=d.filter(x=>
 function habBadges(u){const m=habMedia(u);if(!m.diasAgua&&!m.diasSono)return '<span class="bd">Sem hábitos registrados</span>';
   const warn=(m.diasSono&&m.sono<6.5)||(m.diasAgua&&m.agua<m.meta*0.6);
   return '<span class="bd'+(warn?' warn':'')+'">💧 '+(m.diasAgua?fmt(m.agua)+' L':'–')+' · 😴 '+(m.diasSono?fmt(m.sono)+' h':'–')+' (7 dias)</span>'}
+// Semana planejada: um quadradinho por dia, com o treino marcado para aquele dia
+function planoSemanaHTML(){
+  const lista = rts(me);
+  const letras = ['S','T','Q','Q','S','S','D'];
+  const pref = ['seg','ter','qua','qui','sex','sab','dom'];
+  const seg = new Date(); seg.setHours(0,0,0,0); seg.setDate(seg.getDate()-((seg.getDay()+6)%7));
+  const feitos = new Set(hist(me).map(w => w.d));
+  const hj = hoje();
+  const n = letras.filter((_, i) => { const d = new Date(seg); d.setDate(d.getDate()+i); return feitos.has(hoje(d.getTime())); }).length;
+  const ad = aderenciaAluno(me, mesAt());
+  const meta = Math.max(1, Math.round(ad.metaMes/4));
+  const cab = '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span class="mu" style="font-size:.78rem">Esta semana</span><b style="font-family:var(--fd);font-size:1.05rem">'+n+' <span class="mu" style="font-weight:400">de '+meta+'</span></b></div>';
+  const dias = letras.map((l, i) => {
+    const d = new Date(seg); d.setDate(d.getDate()+i);
+    const iso = hoje(d.getTime());
+    const r = lista.find(x => x.diaSemana && norm(x.diaSemana).startsWith(pref[i]));
+    const f = feitos.has(iso), isHj = iso === hj, isRun = r && r.tipo === 'corrida';
+    const cls = 'plan-day' + (r ? ' tem' : '') + (f ? ' feito' : '') + (isHj ? ' hj' : '');
+    const inner = '<b>'+l+'</b>' + (r
+      ? '<span class="pd-ico" aria-hidden="true">'+(isRun ? '🏃' : '🏋️')+'</span><span class="pd-nome">'+esc(r.n)+'</span>'
+      : '<span class="pd-ico" aria-hidden="true">·</span>');
+    return r
+      ? '<button class="'+cls+'" data-r="'+r.id+'" aria-label="'+esc(l)+': '+esc(r.n)+'">'+inner+'</button>'
+      : '<div class="'+cls+'">'+inner+'</div>';
+  }).join('');
+  return cab + '<div class="plan-week">' + dias + '</div>';
+}
+// Aviso discreto (substitui alert)
+function mostrarAviso(msg){
+  let t = $('toast');
+  if(!t){ t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(mostrarAviso._t);
+  mostrarAviso._t = setTimeout(() => t.classList.remove('on'), 2400);
+}
+// Hábitos: versão imersiva
 function renderHabitos(){
   const el=$('habResumo');if(!el||!me)return;
   const m=habMedia(me),hj=m.dias[6],meta=m.meta,pct=Math.min(100,Math.round(hj.agua/meta*100));
   let seq=0;for(let i=6;i>=0;i--){const d=m.dias[i];if(d.agua>0||d.sono>0)seq++;else if(i===6)continue;else break}
-  const sonoTxt=!hj.sono?'Registre suas horas de sono':hj.sono<7?'Abaixo do ideal (7 a 9 h)':hj.sono<=9?'Dentro do ideal':'Acima do ideal';
+  const sonoOk = hj.sono>=7 && hj.sono<=9;
+  const sonoTxt=!hj.sono?'Registre suas horas de sono':hj.sono<7?'Abaixo do ideal (7 a 9 h). Tente dormir um pouco mais cedo.':hj.sono<=9?'Dentro do ideal (7 a 9 h).':'Acima do ideal (7 a 9 h).';
+  const pSono=Math.min(100,Math.round((hj.sono||0)/10*100));
+  const diasNomes=['S','T','Q','Q','S','S','D'];
+  const hoje7=m.dias.map((d,i)=>{const dt=new Date(Date.now()-(6-i)*864e5);return {d, letra:diasNomes[(dt.getDay()+6)%7], isHj:i===6}});
   const maxA=Math.max(meta*1.3,...m.dias.map(d=>d.agua));
-  const barras=(k,max,ok)=>'<div class="hb">'+m.dias.map(d=>'<i class="'+(d[k]>0&&ok(d[k])?'ok':'')+'" style="height:'+(d[k]>0?Math.max(12,Math.min(100,d[k]/max*100)):8)+'%"></i>').join('')+'</div>';
+  const colunas=hoje7.map(({d,letra,isHj})=>{
+    const alt=d.agua>0?Math.max(6,Math.min(100,d.agua/maxA*100)):0;
+    const bateu=d.agua>=meta;
+    return '<div class="hab-dia'+(isHj?' hj':'')+'"><div class="barra"><i'+(bateu?' class="meta"':'')+' style="height:'+alt+'%"></i></div><span>'+letra+'</span></div>';
+  }).join('');
+  const diasMeta=m.dias.filter(d=>d.agua>=meta).length;
   let dica='Registre todo dia para acompanhar sua evolução.';
   if(m.diasSono>=3&&m.sono<6.5) dica='Sua média de sono está em '+fmt(m.sono)+' h. Dormir pouco atrapalha a recuperação e o rendimento no treino.';
   else if(m.diasAgua>=3&&m.agua<meta*0.7) dica='Você está abaixo da meta de água. Deixe uma garrafa por perto durante o treino.';
   else if(seq>=3) dica=seq+' dias seguidos registrando. Continue assim!';
-  el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 6px"><span class="mu">Água hoje (meta '+fmt(meta)+' L)</span><b>'+fmt(hj.agua)+' L · '+pct+'%</b></div>'+
-    '<div class="hab-bar"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="habq"><button class="btn s g" data-hab-add="0.25">+ 250 ml</button><button class="btn s g" data-hab-add="0.5">+ 500 ml</button></div>'+
-    '<div class="mu" style="margin-top:6px">Sono: <b style="color:var(--tx)">'+(hj.sono?fmt(hj.sono)+' h':'–')+'</b> · '+sonoTxt+'</div>'+
-    '<div class="hbs"><div><div class="mu">Água · 7 dias</div>'+barras('agua',maxA,v=>v>=meta)+'</div><div><div class="mu">Sono · 7 dias</div>'+barras('sono',10,v=>v>=7&&v<=9)+'</div></div>'+
-    '<div class="mu" style="margin-bottom:10px">'+dica+'</div>';
+  else if(diasMeta) dica='Você bateu a meta de água em '+diasMeta+' dos últimos 7 dias.';
+  const coluna=Math.min(100,pct);
+  el.innerHTML=
+    '<div class="hab-wrap">'+
+      '<div class="hab-panel">'+
+        '<p class="hab-titulo">Água hoje</p>'+
+        '<div class="hab-agua">'+
+          '<div class="hab-coluna" role="img" aria-label="'+fmt(hj.agua)+' de '+fmt(meta)+' litros"><i style="height:'+coluna+'%"></i></div>'+
+          '<div class="hab-num"><b>'+fmt(hj.agua)+'<small> L</small></b><span>de '+fmt(meta)+' L · '+pct+'%</span></div>'+
+        '</div>'+
+        '<div class="hab-add"><button class="btn s g" data-hab-add="0.25">+ 250 ml</button><button class="btn s g" data-hab-add="0.5">+ 500 ml</button></div>'+
+      '</div>'+
+      '<div class="hab-panel">'+
+        '<p class="hab-titulo">Sono</p>'+
+        '<div class="hab-sono">'+
+          '<b>'+(hj.sono?fmt(hj.sono):'–')+'<small> h</small></b>'+
+          '<div class="hab-faixa"><i style="width:'+pSono+'%"></i></div>'+
+          '<p>'+sonoTxt+'</p>'+
+        '</div>'+
+      '</div>'+
+      '<div class="hab-semana">'+
+        '<p class="hab-titulo">Últimos 7 dias</p>'+
+        '<div class="hab-dias">'+colunas+'</div>'+
+        '<p class="hab-dica">'+dica+'</p>'+
+      '</div>'+
+    '</div>';
 }
+
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hab-add]');if(!b)return;
   $('habAgua').value=Math.round(((parseFloat($('habAgua').value)||0)+parseFloat(b.dataset.habAdd))*100)/100;
   document.querySelector('[data-hab="salvar"]').click()});
@@ -1172,31 +1240,35 @@ function viewA(){
  }
 
  const _temHoje = R.some(_ehHoje);
- const _cardHoje = r => {
-   const isRun = r.tipo === 'corrida';
-   const diaSemanaBadge = r.diaSemana ? `<span class="bd" style="background:var(--acc-t);color:var(--acc)">📅 ${esc(r.diaSemana)}</span>` : '';
-   return '<div class="card hoje"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>'
-     + '<span class="bd" style="background:var(--pri);color:var(--on-pri);margin-bottom:6px">Treino de hoje</span>'
-     + '<h3>'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3>'
-     + '<div style="margin-top:6px">'+diaSemanaBadge+(isRun?' <span class="bd run">Corrida</span>':'')+'</div>'
-     + '</div></div>' + semanaDentroHTML()
-     + '<button class="btn s t ini" style="margin-top:14px; width:100%" data-r="'+r.id+'">Iniciar rotina</button></div>';
- };
- const _quadrado = r => {
-   const isRun = r.tipo === 'corrida';
-   return '<button class="treino-q" data-r="'+r.id+'" aria-label="Iniciar '+esc(r.n)+'">'
-     + '<span class="treino-q-ico" aria-hidden="true">'+(isRun?'🏃':'🏋️')+'</span>'
-     + '<span class="treino-q-nome">'+esc(r.n)+'</span>'
-     + '<span class="treino-q-dia">'+esc(r.diaSemana || (isRun ? 'Corrida' : 'Livre'))+'</span>'
-     + '</button>';
- };
- const _outros = R.filter(r => !_ehHoje(r));
+ const _heroHTML = (r, rotulo) => {
+  const isRun = r.tipo === 'corrida';
+  const nEx = (r.ex || []).length;
+  const info = isRun ? 'Corrida' : (nEx + (nEx === 1 ? ' exercício' : ' exercícios'));
+  return '<section class="hero" aria-label="' + esc(rotulo) + '">'
+    + '<div class="hero-meta"><span class="hero-tag">' + esc(rotulo) + '</span><span class="hero-dia">' + esc(r.diaSemana || (isRun ? 'Corrida' : 'Livre')) + '</span></div>'
+    + '<h3 class="hero-nome">' + (isRun ? '🏃 ' : '🏋️ ') + esc(r.n) + '</h3>'
+    + '<p class="hero-sub">' + info + '</p>'
+    + planoSemanaHTML()
+    + '<button class="hero-go" data-r="' + r.id + '">Iniciar treino</button>'
+    + '</section>';
+};
+const _posterHTML = r => {
+  const isRun = r.tipo === 'corrida';
+  return '<button class="poster" data-r="' + r.id + '" aria-label="Iniciar ' + esc(r.n) + '">'
+    + '<span class="poster-ico" aria-hidden="true">' + (isRun ? '🏃' : '🏋️') + '</span>'
+    + '<span class="poster-nome">' + esc(r.n) + '</span>'
+    + '<span class="poster-dia">' + esc(r.diaSemana || (isRun ? 'Corrida' : 'Livre')) + '</span>'
+    + '</button>';
+};
  const _hoje = R.filter(_ehHoje);
- const _lista = !R.length
-   ? '<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>'
-   : _hoje.map(_cardHoje).join('')
-     + (_outros.length ? '<div class="treino-grid">' + _outros.map(_quadrado).join('') + '</div>' : '');
- $('rt').innerHTML = _dispHTML + (R.length && !_temHoje ? '<div class="card">'+semanaDentroHTML()+'</div>' : '') + _lista;
+ const _heroR = _hoje[0] || R[0];
+const _ordem = r => { const i = ['seg','ter','qua','qui','sex','sab','dom'].findIndex(p => norm(r.diaSemana||'').startsWith(p)); return i < 0 ? 9 : i; };
+const _resto = R.filter(x => x !== _heroR).sort((a,b) => _ordem(a) - _ordem(b));
+const _lista = !R.length
+  ? '<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>'
+  : _heroHTML(_heroR, _hoje.length ? 'Treino de hoje' : 'Próximo treino')
+    + (_resto.length ? '<h2>Sua ficha</h2><div class="poster-strip">' + _resto.map(_posterHTML).join('') + '</div>' : '');
+$('rt').innerHTML = _dispHTML + _lista;
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
 
@@ -1218,7 +1290,7 @@ document.addEventListener('click', async e => {
     D.habitos[me][hojeIso] = { agua, sono };
     await savePartial('habitos', me, D.habitos[me]);
     renderHabitos();
-    alert('Hábitos salvos!');
+    mostrarAviso('Hábitos salvos');
   }
 
   const btnCooper = e.target.closest('[data-cooper]');
