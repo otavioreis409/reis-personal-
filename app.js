@@ -2527,26 +2527,58 @@ function cardAluno(u, index, feito, mes, hojeStr){
   </div>`;
 }
 
+function rowAluno(u, mes, hojeStr, atencao){
+  const p = D.perfis[u];
+  const ad = aderenciaAluno(u, mes);
+  const ult = hist(u)[0];
+  const aviso = D.avisosCoach && D.avisosCoach[u];
+  const dias = ult && ult.d ? Math.floor((Date.parse(hojeStr) - Date.parse(ult.d)) / 864e5) : null;
+  let status, cor;
+  if(aviso){ status = '💬 ' + esc(String(aviso.texto).slice(0, 60)); cor = 'var(--pri)'; }
+  else if(ult && ult.d === hojeStr){ status = 'Treinou hoje'; cor = 'var(--ok)'; }
+  else if(dias === null){ status = 'Ainda não treinou'; cor = 'var(--wn-tx)'; }
+  else if(dias >= 7){ status = 'Sem treinar há ' + dias + ' dias'; cor = 'var(--wn-tx)'; }
+  else { status = 'Último treino ' + dt(ult.d); cor = 'var(--mu2)'; }
+  const iniciais = String(p.n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
+  const borda = atencao ? (aviso ? 'var(--pri)' : 'var(--wn-tx)') : 'transparent';
+  return `<button data-c="open" data-id="${esc(u)}" style="width:100%;display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--ln);border-left:3px solid ${borda};border-radius:12px;padding:10px 12px;margin-bottom:8px;color:var(--tx);text-align:left;cursor:pointer;font:inherit">
+      <span style="width:34px;height:34px;border-radius:50%;background:var(--pill);display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;flex:none">${esc(iniciais)}</span>
+      <span style="flex:1;min-width:0">
+        <span style="display:block;font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.n)}</span>
+        <span style="display:block;font-size:.8rem;color:${cor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${status}</span>
+      </span>
+      <span style="text-align:right;flex:none">
+        <span style="display:block;font-size:.95rem;font-weight:700">${ad.pct}%</span>
+        <span style="display:block;font-size:.7rem;color:var(--mu)">${ad.treinosMes}/${ad.metaMes} no mês</span>
+      </span>
+    </button>`;
+}
 function htmlListaAlunos(){
   const mes = mesAt(), hojeStr = hoje(), busca = norm(filtroAlunosBusca);
   const lista = Object.keys(D.perfis || {}).filter(u => {
     if(!norm(D.perfis[u].n).includes(busca)) return false;
-    const pago = pagou(u, mes), ult = hist(u)[0];
+    const ult = hist(u)[0];
     if(filtroAlunosStatus === 'aviso' && !(D.avisosCoach && D.avisosCoach[u])) return false;
     if(filtroAlunosStatus === 'hoje' && !(ult && ult.d === hojeStr)) return false;
     return true;
-  }).map((u, index) => ({u, index}));
-
+  });
   if(!lista.length) return '<div class="card"><p class="mu">Nenhum aluno encontrado com esses critérios.</p></div>';
 
-  const secao = (titulo, feito) => {
-    const arr = lista.filter(x => Boolean((D.checks || {})[x.u]) === feito);
-    return arr.length ? `<h3 style="font-size:0.95rem; color:var(--mu); margin:16px 0 8px; text-transform:uppercase; letter-spacing:0.04em">${titulo} (${arr.length})</h3>`
-      + arr.map(({u, index}) => cardAluno(u, index, feito, mes, hojeStr)).join('') : '';
+  // Precisa de atenção: mensagem nova, ou sem treinar há 7 dias ou mais (mesma regra do Início)
+  const precisaAtencao = u => {
+    if(D.avisosCoach && D.avisosCoach[u]) return true;
+    const ult = hist(u)[0];
+    if(!ult || !ult.d) return true;
+    return Math.floor((Date.parse(hojeStr) - Date.parse(ult.d)) / 864e5) >= 7;
   };
-  return secao('📌 Alunos Pendentes', false) + secao('✅ Alunos Marcados / Concluídos', true);
+  const atencao = lista.filter(precisaAtencao).sort((x, y) => (D.avisosCoach && D.avisosCoach[y] ? 1 : 0) - (D.avisosCoach && D.avisosCoach[x] ? 1 : 0));
+  const emDia = lista.filter(u => !precisaAtencao(u));
+  const secao = (titulo, arr, ataque) => arr.length
+    ? `<h3 style="font-size:.8rem;color:var(--mu);margin:16px 0 8px;font-weight:600;letter-spacing:.01em">${titulo} (${arr.length})</h3>`
+      + arr.map(u => rowAluno(u, mes, hojeStr, ataque)).join('')
+    : '';
+  return secao('Precisam de atenção', atencao, true) + secao('Em dia', emDia, false);
 }
-
 function atualizarListaAlunos(){ $('listaAlunos').innerHTML = htmlListaAlunos(); }
 
 function exEditorHTML(x, i, tpl){
@@ -2669,6 +2701,14 @@ function htmlPerfilResumo(u){
         <button class="btn s t" onclick="gerarRelatorioPDF('${u}', this)">📄 PDF</button>
         <button class="btn s g" onclick="abrirWhats('${u}','cobrar')">💬 Cobrar</button>
         <button class="btn s g" onclick="abrirWhats('${u}','sumiu')">💬 Chamar</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Gerenciar aluno</h3>
+      <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn s g" data-c="copiarLink" data-link="${window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '/') + '?aluno=' + slugify(D.perfis[u].n)}">📋 Copiar link</button>
+        <button class="btn s g" data-c="duplicarTreinos" data-id="${esc(u)}">👥 Copiar treino</button>
+        <button class="btn s g" data-c="delAluno" data-id="${esc(u)}" style="color:var(--danger)">Excluir aluno</button>
       </div>
     </div>`;
 }
