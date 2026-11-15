@@ -2059,17 +2059,25 @@ function antSeriesDe(nome){
   return antEx ? antEx.ex.find(e => e.e === nome && e.s && e.s.length).s : [];
 }
 
-/* Agrupa exercícios em blocos. Novo modelo: x.liga=true "gruda" o exercício no anterior (sem limite de exercícios nem de blocos).
+/* Agrupa exercícios em blocos.
+   Modelo novo (liga): x.liga=true gruda o exercício no anterior — máximo 3 por bloco (bi-set ou tri-set).
+   Quando o bloco já tem 3, o próximo liga=true começa um novo bloco automaticamente.
    Fichas antigas (x.grupo "Bi-set A/B", "Tri-set A/B/C") continuam sendo entendidas. */
 function montarBlocos(ex){
+  const MAX_BLOCO = 3;
   const itens = []; let aberto = null;
   ex.forEach((x, xi) => {
     if(x.liga !== undefined){
+      // Modelo novo: liga=true gruda no bloco anterior, respeitando o limite de 3
+      if(x.liga && itens.length && itens[itens.length - 1].xis.length < MAX_BLOCO){
+        itens[itens.length - 1].xis.push(xi);
+      } else {
+        itens.push({xis:[xi]});
+      }
       aberto = null;
-      if(x.liga && itens.length) itens[itens.length - 1].xis.push(xi);
-      else itens.push({xis:[xi]});
       return;
     }
+    // Modelo legado (grupo)
     const g = String(x.grupo || '').trim();
     if(!g){ aberto = null; itens.push({xis:[xi]}); return; }
     const max = /^bi/i.test(g) ? 2 : 3;
@@ -2078,7 +2086,7 @@ function montarBlocos(ex){
     else { aberto = {xis:[xi], max}; itens.push(aberto); }
   });
   const total = {}, cont = {};
-  itens.forEach(b => { if(b.xis.length > 1){ b.label = b.xis.length === 2 ? 'Bi-set' : b.xis.length === 3 ? 'Tri-set' : 'Circuito'; total[b.label] = (total[b.label] || 0) + 1; } });
+  itens.forEach(b => { if(b.xis.length > 1){ b.label = b.xis.length === 2 ? 'Bi-set' : 'Tri-set'; total[b.label] = (total[b.label] || 0) + 1; } });
   itens.forEach(b => { if(b.label){ cont[b.label] = (cont[b.label] || 0) + 1; b.n = cont[b.label]; b.total = total[b.label]; } });
   return itens;
 }
@@ -2763,15 +2771,29 @@ function htmlListaAlunos(){
 function atualizarListaAlunos(){ $('listaAlunos').innerHTML = htmlListaAlunos(); }
 
 function exEditorHTML(x, i, tpl){
-  const opt = (v, t) => `<option value="${v}" ${(x.grupo || '') === v ? 'selected' : ''}>${t}</option>`;
+  // Calcula o tamanho do bloco ao qual este exercício pertence (ou pertenceria se ligado)
+  const exList = tpl ? (edTpl && edTpl.ex) : (ed && ed.ex);
+  let blocoAtualTam = 1;
+  if(exList && i > 0){
+    // conta quantos exercícios consecutivos ligados existem antes de i (inclusive i se liga=true)
+    let start = i - 1;
+    while(start > 0 && exList[start] && exList[start].liga) start--;
+    blocoAtualTam = i - start + (x.liga ? 1 : 0);
+  }
+  const blocoCheioBotao = !x.liga && blocoAtualTam >= 3; // bloco anterior já tem 3, ligar inicia novo bloco
   const serieIn = (si, f, tipo, ph, st) => { const v = (x.s[si] || {})[f]; return `<input class="t" type="${tipo}" ${f === 'kg' ? 'step="0.5"' : ''} data-ex="${i}" data-s="${si}" data-sf="${f}" value="${esc(v !== undefined && v !== null ? v : '')}" placeholder="${ph}" style="padding:6px; min-height:36px; text-align:center${st}">`; };
+  const ligarLabel = x.liga
+    ? '🔗 Ligado ao exercício anterior (toque para desligar)'
+    : blocoCheioBotao
+      ? '➕ Ligar (inicia novo bi-set / tri-set)'
+      : '➕ Ligar ao exercício anterior (bi-set / tri-set)';
   return `<div class="edr" ${x.liga ? 'style="border-left:3px solid var(--pri)"' : ''}>
-    ${i > 0 ? '<button class="btn g" style="margin:0 0 8px; padding:8px 12px; min-height:36px; font-size:0.8rem; ' + (x.liga ? 'border-color:var(--pri); color:var(--pri)' : '') + '" data-c="ligar" data-ex="' + i + '">' + (x.liga ? '🔗 Ligado ao exercício anterior (toque para desligar)' : '➕ Ligar ao exercício anterior (bi-set / tri-set / circuito)') + '</button>' : ''}
+    ${i > 0 ? '<button class="btn g" style="margin:0 0 8px; padding:8px 12px; min-height:36px; font-size:0.8rem; ' + (x.liga ? 'border-color:var(--pri); color:var(--pri)' : '') + '" data-c="ligar" data-ex="' + i + '">' + ligarLabel + '</button>' : ''}
     <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px">
       <input class="t" data-ex="${i}" data-f="e" value="${esc(x.e)}" placeholder="Nome do exercício" style="flex:1">
       <button class="btn s t" style="margin:0; white-space:nowrap" onclick="abrirBuscaExercicios(${i}, ${tpl})">🔍 Buscar / Cadastrar</button>
     </div>
-    ${x.liga ? '<div class="mu" style="font-size:0.72rem; background:var(--pri-t); border-radius:10px; padding:8px 10px">⚡ Feito logo depois do exercício anterior, sem limite de exercícios no bloco. Vale o <b>descanso de cada exercício</b>: use <b>0</b> para emendar direto no próximo.</div>' : ''}
+    ${x.liga ? '<div class="mu" style="font-size:0.72rem; background:var(--pri-t); border-radius:10px; padding:8px 10px">⚡ Feito logo depois do exercício anterior (máx. 3 por bloco). Vale o <b>descanso de cada exercício</b>: use <b>0</b> para emendar direto no próximo.</div>' : ''}
     <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Link do vídeo</label><input class="t" type="text" data-ex="${i}" data-f="v" value="${esc(x.v || '')}" placeholder="https://..."></div>
     <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Descanso (segundos)</label><input class="t" type="number" data-ex="${i}" data-f="descanso" value="${esc(x.descanso !== undefined && x.descanso !== null && x.descanso !== '' ? x.descanso : 90)}" min="0" style="max-width:120px"></div>
     <p class="mu" style="margin:10px 0 4px; font-weight:700">Prescrição por Série (Alvo):</p>
