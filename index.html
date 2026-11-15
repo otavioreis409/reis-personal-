@@ -879,7 +879,6 @@ async function loadFromCloud(){
     if(doc.exists){
       const cloudData = doc.data() || {};
       
-      // TRAVA DE SEGURANÇA: Impede sobrescrever dados válidos caso a nuvem retorne objeto vazio por instabilidade
       if(Object.keys(cloudData).length === 0 && Object.keys(D.perfis).length > 0){
         console.warn("Aviso: Nuvem retornou dados vazios. Mantendo estado seguro atual.");
       } else {
@@ -915,9 +914,8 @@ async function loadFromCloud(){
     isLoaded = true; 
   } catch(e){ 
     console.error("Erro ao carregar nuvem", e);
-    // Não libera gravação cega se falhar a leitura inicial da rede
     isLoaded = false;
-    alert("Erro de conexão ao carregar dados do Firebase. Verifique sua internet e recarregue a página para evitar perda de dados.");
+    alert("Erro de conexão ao carregar dados do Firebase. Verifique sua internet e recarregue a página.");
   }
 
   if(urlAluno && isLoaded){
@@ -1149,7 +1147,7 @@ function renderCooperPrePosHTML(list){
     `;
   }
 
-  html += '<h4 style="margin:14px 0 8px; font-size:0.9rem">Todos os Testes Registrados (Datas Fixadas)</h4><div style="display:grid; gap:6px">';
+  html += '<h4 style="margin:14px 0 8px; font-size:0.9rem">Todos os Testes Registrados</h4><div style="display:grid; gap:6px">';
   list.forEach((t, idx) => {
     const tag = idx === 0 && list.length > 1 ? '<span class="bd ok" style="font-size:0.68rem; padding:2px 6px">PÓS</span>' : (idx === list.length - 1 ? '<span class="bd" style="font-size:0.68rem; padding:2px 6px">PRÉ</span>' : '');
     html += `<div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg2); padding:8px 12px; border-radius:10px; font-size:0.84rem">
@@ -1212,7 +1210,7 @@ function renderAnamnesePrePosHTML(list){
   }
 
   if(list.length > 1){
-    html += '<h4 style="margin:14px 0 8px; font-size:0.9rem">Histórico Completo de Avaliações</h4><div style="display:grid; gap:6px">';
+    html += '<h4 style="margin:14px 0 8px; font-size:0.9rem">Histórico Completo</h4><div style="display:grid; gap:6px">';
     list.forEach((a, idx) => {
       const tag = idx === 0 ? '<span class="bd ok" style="font-size:0.68rem; padding:2px 6px">PÓS</span>' : (idx === list.length - 1 ? '<span class="bd" style="font-size:0.68rem; padding:2px 6px">PRÉ</span>' : '');
       html += `<div style="background:var(--bg2); padding:8px 12px; border-radius:10px; font-size:0.83rem">
@@ -1329,7 +1327,7 @@ function renderZonasCooperAluno(){
   if(!container) return;
 
   if(!list.length){
-    container.innerHTML = '<p class="mu" style="font-size:0.8rem">Nenhum teste registrado ainda. Insira sua distância acima.</p>';
+    container.innerHTML = '<p class="mu" style="font-size:0.8rem">Nenhum teste registrado ainda.</p>';
     return;
   }
 
@@ -1339,12 +1337,12 @@ function renderZonasCooperAluno(){
   container.innerHTML = `
     <div style="background:var(--bg2); padding:10px; border-radius:12px; font-size:0.85rem; display:grid; gap:4px">
       <div><b>📅 Último Teste (${dtFull(paces.dataUltimo)}):</b> ${paces.distUltimo} metros</div>
-      <div style="margin-top:4px; border-top:1px solid var(--ln); padding-top:4px"><b>⚡ Ritmos Ideais por Zona (Baseado no Cooper):</b></div>
-      <div class="mu">• <b>Z1 (Regenerativo):</b> ${paces.Z1}</div>
-      <div class="mu">• <b>Z2 (Aeróbico Base):</b> ${paces.Z2}</div>
-      <div class="mu">• <b>Z3 (Tempo / Moderado):</b> ${paces.Z3}</div>
-      <div class="mu">• <b>Z4 (Limiar):</b> ${paces.Z4}</div>
-      <div class="mu">• <b>Z5 (VO2máx):</b> ${paces.Z5}</div>
+      <div style="margin-top:4px; border-top:1px solid var(--ln); padding-top:4px"><b>⚡ Ritmos Ideais por Zona:</b></div>
+      <div class="mu">• <b>Z1:</b> ${paces.Z1}</div>
+      <div class="mu">• <b>Z2:</b> ${paces.Z2}</div>
+      <div class="mu">• <b>Z3:</b> ${paces.Z3}</div>
+      <div class="mu">• <b>Z4:</b> ${paces.Z4}</div>
+      <div class="mu">• <b>Z5:</b> ${paces.Z5}</div>
     </div>
   `;
 }
@@ -1522,13 +1520,11 @@ function abrirRpeInfo(){
         <button class="x" onclick="document.getElementById('modalRpeInfo').hidden=true">✕ Fechar</button>
       </div>
       <div style="margin-top:12px; font-size:0.9rem; line-height:1.6; display:grid; gap:8px">
-        <p><b>RPE (Rate of Perceived Exertion)</b> é a escala de esforço percebido de 1 a 10 que mede quão difícil foi a sua série:</p>
-        <div>🔹 <b>RPE 10:</b> Esforço máximo. Nenhuma repetição a mais seria possível (Falha total).</div>
-        <div>🔹 <b>RPE 9:</b> Muito difícil. Conseguiria no máximo 1 repetição extra.</div>
-        <div>🔹 <b>RPE 8:</b> Difícil. Conseguiria fazer de 2 a 3 repetições extras.</div>
-        <div>🔹 <b>RPE 7:</b> Moderado/Pesado. Conseguiria 4 repetições extras.</div>
-        <div>🔹 <b>RPE abaixo de 6:</b> Muito leve ou aquecimento.</div>
-        <p class="mu" style="margin-top:8px">Preencha no campo <b>RPE (Feito)</b> o valor correspondente ao esforço real que sentiu ao terminar as repetições.</p>
+        <p><b>RPE (Rate of Perceived Exertion)</b> é a escala de esforço percebido de 1 a 10:</p>
+        <div>🔹 <b>RPE 10:</b> Esforço máximo. Falha total.</div>
+        <div>🔹 <b>RPE 9:</b> Muito difícil. Máximo 1 repetição extra.</div>
+        <div>🔹 <b>RPE 8:</b> Difícil. 2 a 3 repetições extras.</div>
+        <div>🔹 <b>RPE 7:</b> Moderado/Pesado. 4 repetições extras.</div>
       </div>
     </div>
   `;
@@ -1550,7 +1546,7 @@ function renderW(){
     const pacesAluno = calcularPacesCooper(me);
     if(pacesAluno){
       h += `<div class="card" style="border-left: 3px solid var(--acc); margin-bottom: 16px;">
-        <h3 style="color:var(--acc); font-size:0.95rem">⚡ Seus Ritmos por Zona (Cooper)</h3>
+        <h3 style="color:var(--acc); font-size:0.95rem">⚡ Seus Ritmos por Zona</h3>
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-top:8px; font-size:0.82rem">
           <div><b>Z1:</b> ${pacesAluno.Z1}</div>
           <div><b>Z2:</b> ${pacesAluno.Z2}</div>
@@ -1563,23 +1559,14 @@ function renderW(){
 
     h += `<div class="card"><h3>Registro de Corrida</h3>`;
     w.ex.forEach((x, i)=>{
-      let paceSugeridoText = '';
-      if(pacesAluno && x.zona){
-        if(x.zona === 'Z1') paceSugeridoText = ` (Ritmo ideal: ${pacesAluno.Z1})`;
-        if(x.zona === 'Z2') paceSugeridoText = ` (Ritmo ideal: ${pacesAluno.Z2})`;
-        if(x.zona === 'Z3') paceSugeridoText = ` (Ritmo ideal: ${pacesAluno.Z3})`;
-        if(x.zona === 'Z4') paceSugeridoText = ` (Ritmo ideal: ${pacesAluno.Z4})`;
-        if(x.zona === 'Z5') paceSugeridoText = ` (Ritmo ideal: ${pacesAluno.Z5})`;
-      }
-
-      h += `<div style="margin-top:12px"><label class="mu" style="font-size:0.75rem"><b>${esc(x.e)}</b> (Alvo: ${esc(x.dist||'-')} · Zona: <b style="color:var(--pri)">${esc(x.zona||'Z2')}</b>)${paceSugeridoText}</label><input class="t" id="run_res_${i}" placeholder="Ex: Feito 5.2 km em 28 min" style="margin-top:4px" value="${esc(x.realizado||'')}" oninput="W.ex[${i}].realizado=this.value;saveActiveWorkout()"></div>`;
+      h += `<div style="margin-top:12px"><label class="mu" style="font-size:0.75rem"><b>${esc(x.e)}</b> (Alvo: ${esc(x.dist||'-')} · Zona: <b style="color:var(--pri)">${esc(x.zona||'Z2')}</b>)</label><input class="t" id="run_res_${i}" placeholder="Ex: Feito 5.2 km em 28 min" style="margin-top:4px" value="${esc(x.realizado||'')}" oninput="W.ex[${i}].realizado=this.value;saveActiveWorkout()"></div>`;
     });
     h += `</div>`;
   } else {
-    h += `<div style="margin-bottom:12px"><button class="btn g" style="width:100%; font-size:0.85rem; padding:10px" onclick="abrirRpeInfo()">ℹ️ O que é o RPE? (Clique para entender)</button></div>`;
+    h += `<div style="margin-bottom:12px"><button class="btn g" style="width:100%; font-size:0.85rem; padding:10px" onclick="abrirRpeInfo()">ℹ️ O que é o RPE?</button></div>`;
 
     w.ex.forEach((x, xi)=>{
-      const grupoBadge = x.grupo ? `<div style="background:var(--pri-t); border-left:3px solid var(--pri); padding:8px 12px; border-radius:10px; margin-bottom:8px; font-size:0.82rem; font-weight:700; color:var(--pri)">⚡ ${esc(x.grupo)}: Faça este exercício logo após o anterior (sem descanso entre eles)!</div>` : '';
+      const grupoBadge = x.grupo ? `<div style="background:var(--pri-t); border-left:3px solid var(--pri); padding:8px 12px; border-radius:10px; margin-bottom:8px; font-size:0.82rem; font-weight:700; color:var(--pri)">⚡ ${esc(x.grupo)}: Sem descanso entre eles!</div>` : '';
       const descansoSeg = parseInt(x.descanso) || 90;
 
       h += `${grupoBadge}
@@ -1588,7 +1575,7 @@ function renderW(){
           <h3>${esc(x.e)}</h3>
           ${x.v ? '<a class="vd" href="'+esc(x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}
         </div>
-        <div class="mu" style="margin-top:2px">⏱️ Descanso sugerido: <b>${descansoSeg}s</b> após cada série (💡 Carga sugerida baseada no último treino)</div>
+        <div class="mu" style="margin-top:2px">⏱️ Descanso: <b>${descansoSeg}s</b></div>
         <table>
           <tr><th>S</th><th>Kg</th><th>Reps (Alvo)</th><th>Reps (Feito)</th><th>RPE (Alvo)</th><th>RPE (Feito)</th><th>Ok</th></tr>`;
       
@@ -1596,9 +1583,9 @@ function renderW(){
         h += `<tr class="${s.done?'d':''}">
           <td><button class="ty ${s.t==='A'?'tA':s.t==='F'?'tF':s.t==='D'?'tD':''}" onclick="toggleSérieTipo(${xi}, ${si})">${s.t||(si+1)}</button></td>
           <td><input type="number" step="0.5" value="${s.kg!==undefined&&s.kg!==null?s.kg:''}" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></td>
-          <td><input type="text" class="readonly-presc" value="${esc(s.r!==undefined?s.r:'')}" readonly tabindex="-1" title="Prescrito pelo treinador"></td>
+          <td><input type="text" class="readonly-presc" value="${esc(s.r!==undefined?s.r:'')}" readonly tabindex="-1"></td>
           <td><input type="text" value="${esc(s.rf!==undefined?s.rf:(s.r||''))}" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></td>
-          <td><input type="text" class="readonly-presc" value="${esc(s.rpe!==undefined?s.rpe:'')}" readonly tabindex="-1" title="Prescrito pelo treinador" style="max-width:45px"></td>
+          <td><input type="text" class="readonly-presc" value="${esc(s.rpe!==undefined?s.rpe:'')}" readonly tabindex="-1" style="max-width:45px"></td>
           <td><input type="text" value="${esc(s.rpef!==undefined?s.rpef:(s.rpe||''))}" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()" style="max-width:45px"></td>
           <td><button class="ck" onclick="toggleSérieDone(${xi}, ${si}, ${descansoSeg})">✓</button></td>
         </tr>`;
@@ -1606,8 +1593,7 @@ function renderW(){
       
       h += `</table>
         <div style="margin-top:10px">
-          <input class="t" placeholder="Nota ou observação para o treinador..." value="${esc(x.nota||'')}" oninput="W.ex[${xi}].nota=this.value;saveActiveWorkout()">
-          <input class="t" placeholder="Link do seu vídeo executando (opcional)" value="${esc(x.videoAluno||'')}" style="margin-top:6px" oninput="W.ex[${xi}].videoAluno=this.value;saveActiveWorkout()">
+          <input class="t" placeholder="Nota ou observação..." value="${esc(x.nota||'')}" oninput="W.ex[${xi}].nota=this.value;saveActiveWorkout()">
         </div>
       </div>`;
     });
@@ -1656,7 +1642,7 @@ function solicitarPseFinalizacao(){
   modal.innerHTML = `
     <div class="modal-box">
       <h3 style="color:var(--pri); margin-bottom:6px">🔥 Avaliação Pós-Treino (PSE)</h3>
-      <p class="mu" style="margin-bottom:16px">De 1 a 10, qual foi o nível de esforço e cansaço geral deste treino?</p>
+      <p class="mu" style="margin-bottom:16px">De 1 a 10, qual foi o nível de esforço geral?</p>
       
       <select class="t" id="selectPseFinal" style="margin-bottom:20px">
         <option value="10">10 - Máximo / Exaustão total</option>
@@ -1666,7 +1652,6 @@ function solicitarPseFinalizacao(){
         <option value="6">6 - Moderado</option>
         <option value="5">5 - Leve a Moderado</option>
         <option value="4">4 - Leve</option>
-        <option value="1">1 a 3 - Muito leve / Regenerativo</option>
       </select>
 
       <button class="btn t" onclick="concluirFinalizacaoTreino()">Concluir e Salvar Treino</button>
@@ -1741,24 +1726,20 @@ async function concluirFinalizacaoTreino(){
       setTimeout(() => banner.classList.remove('show'), 4000);
     }
     if(typeof confetti === 'function'){
-      confetti({
-        particleCount: 120,
-        spread: 80,
-        origin: { y: 0.6 }
-      });
+      confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
     }
   }
 }
 
 // ==========================================
-// BUSCA DE EXERCÍCIOS CORRIGIDA (SEM FECHAR TECLADO)
+// BUSCA DE EXERCÍCIOS & PREENCHIMENTO AUTOMÁTICO DE VÍDEO
 // ==========================================
 function abrirBuscaExercicios(exerIdx, isTemplate = false){
   window.currentExIdx = exerIdx;
   window.isTemplateSearch = isTemplate;
   filtroMusculoAtual = 'Todos';
   const modal = $('modalBuscaEx');
-  modal.innerHTML = ''; // Reseta a estrutura ao abrir pela primeira vez
+  modal.innerHTML = ''; 
   modal.hidden = false;
   renderizarModalBusca();
   setTimeout(()=>{ const el = $('filtroExInput'); if(el) el.focus(); }, 100);
@@ -1784,9 +1765,9 @@ function cadastrarExercicioDireto(nomeSugerido = ''){
   BANCO_EXER.push(novoItem);
   localStorage.setItem('reis_banco_exer', JSON.stringify(BANCO_EXER));
   alert('Exercício "' + novoItem.n + '" cadastrado com sucesso na biblioteca!');
-  if($('modalBuscaEx').hidden === false) {
-    renderizarModalBusca(true);
-  }
+  
+  // Seleciona automaticamente o exercício recém-criado
+  selecionarExercicioModal(window.currentExIdx, novoItem.n, novoItem.v, window.isTemplateSearch);
 }
 
 function renderizarModalBusca(manterFoco = false){
@@ -1794,7 +1775,6 @@ function renderizarModalBusca(manterFoco = false){
   const modal = $('modalBuscaEx');
   let listaContainer = $('listaModalEx');
 
-  // Cria a estrutura do modal apenas uma vez para nunca destruir o <input> durante a digitação
   if(!listaContainer){
     modal.innerHTML = `
       <div class="modal-box">
@@ -1823,7 +1803,6 @@ function renderizarModalBusca(manterFoco = false){
     btnAdd.textContent = `+ Adicionar "${termoReal.trim() || 'Novo Exercício'}" à Biblioteca`;
   }
 
-  // Atualiza visualmente os botões de filtro muscular sem recriar o input
   modal.querySelectorAll('.muscle-chip').forEach(chip => {
     chip.classList.toggle('on', chip.textContent.trim() === filtroMusculoAtual);
   });
@@ -1837,7 +1816,7 @@ function renderizarModalBusca(manterFoco = false){
   listaContainer.innerHTML = filtrados.length ? filtrados.map(item=>`
     <div class="ex-item-card" onclick="selecionarExercicioModal(window.currentExIdx, '${item.n.replace(/'/g, "\\'")}', '${item.v}', window.isTemplateSearch)">
       <b>${esc(item.n)}</b>
-      <div class="mu">Grupo: ${esc(item.m)}</div>
+      <div class="mu">Grupo: ${esc(item.m)} ${item.v ? '· 🎥 C/ Vídeo' : ''}</div>
     </div>
   `).join('') : '<p class="mu" style="text-align:center; padding:20px;">Nenhum exercício encontrado. Clique no botão acima para adicioná-lo!</p>';
 
@@ -1851,13 +1830,25 @@ function renderizarModalBusca(manterFoco = false){
 function selecionarExercicioModal(exerIdx, nomeEx, videoUrl, isTemplate){
   if(isTemplate){
     edTpl.ex[exerIdx].e = nomeEx;
-    edTpl.ex[exerIdx].v = videoUrl;
+    edTpl.ex[exerIdx].v = videoUrl || '';
   } else {
     ed.ex[exerIdx].e = nomeEx;
-    ed.ex[exerIdx].v = videoUrl;
+    ed.ex[exerIdx].v = videoUrl || '';
   }
   $('modalBuscaEx').hidden = true;
   view();
+}
+
+// AUTOMATIZAÇÃO: Se o treinador digitar o nome do exercício manualmente e preencher o link, atualizamos a biblioteca para as próximas vezes
+function verificarAtualizacaoLinkExercicio(nomeEx, novoLink){
+  if(!nomeEx || !novoLink) return;
+  const itemBanco = BANCO_EXER.find(b => b.n.toLowerCase() === nomeEx.trim().toLowerCase());
+  if(itemBanco){
+    if(!itemBanco.v && novoLink.trim()){
+      itemBanco.v = novoLink.trim();
+      localStorage.setItem('reis_banco_exer', JSON.stringify(BANCO_EXER));
+    }
+  }
 }
 
 function setCoachTab(tabName){
@@ -1896,10 +1887,8 @@ function exportarDadosCSV(){
     const qtdTreinos = hist(u).length;
     csvContent += `${u};"${nome}";${valor};${qtdTreinos}\n`;
   });
-
-  const encodedUri = encodeURI(csvContent);
   const link = document.createElement("a");
-  link.setAttribute("href", encodedUri);
+  link.setAttribute("href", encodeURI(csvContent));
   link.setAttribute("download", "alunos_reis_personal.csv");
   document.body.appendChild(link);
   link.click();
@@ -1954,9 +1943,6 @@ async function confirmarAplicarTemplate(tid){
   view();
 }
 
-// ==========================================
-// INTEGRAÇÃO COM A API DO GOOGLE GEMINI
-// ==========================================
 async function gerarTreinoComGemini(alunoId){
   let apiKey = localStorage.getItem('reis_gemini_key');
   if(!apiKey){
@@ -1984,8 +1970,8 @@ Contexto do aluno:
 
 DIRETRIZES TÉCNICAS RIGIDAS:
 1. Selecione de 4 a 6 exercícios estritamente da seguinte lista oficial: [${listaExerciciosDisponiveis}].
-2. Defina 3 séries para cada exercício, com repetições alvo realistas (ex: '10' ou '8-12') e descanso padrão de 90 segundos.
-3. Retorne EXCLUSIVAMENTE um objeto JSON válido. Não inclua crases de markdown, saudações ou textos adicionais fora do JSON.
+2. Defina 3 séries para cada exercício, com repetições alvo realistas e descanso padrão de 90 segundos.
+3. Retorne EXCLUSIVAMENTE um objeto JSON válido. Não inclua crases de markdown ou textos adicionais fora do JSON.
 Estrutura exata obrigatória:
 {
   "nomeTreino": "Treino A - Foco",
@@ -2013,17 +1999,13 @@ Estrutura exata obrigatória:
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: promptTexto }] }]
-      }),
+      body: JSON.stringify({ contents: [{ parts: [{ text: promptTexto }] }] }),
       signal: controller.signal
     });
 
     clearTimeout(timeoutId);
     const data = await response.json();
-    if(data.error){
-      throw new Error(data.error.message || 'Erro retornado pela API do Gemini.');
-    }
+    if(data.error){ throw new Error(data.error.message || 'Erro retornado pela API do Gemini.'); }
 
     const textoResposta = data.candidates[0].content.parts[0].text;
     const jsonLimpo = textoResposta.replace(/```json/g, '').replace(/```/g, '').trim();
@@ -2052,20 +2034,13 @@ Estrutura exata obrigatória:
       ex: exerciciosFormatados
     };
 
-    alert('✨ Ficha gerada com sucesso pela IA! Revise os blocos abaixo e clique em Salvar.');
+    alert('✨ Ficha gerada com sucesso pela IA!');
     view();
 
   } catch(err){
     clearTimeout(timeoutId);
     console.error("Falha na execução da IA:", err);
-    if(err.name === 'AbortError'){
-      alert('A requisição demorou muito e foi cancelada por tempo limite (Timeout). Tente novamente em instantes.');
-    } else {
-      alert('Erro ao processar a geração com o Gemini. Detalhes: ' + err.message);
-      if(err.message.includes('API key') || err.message.includes('expired') || err.message.includes('invalid')){
-        localStorage.removeItem('reis_gemini_key');
-      }
-    }
+    alert('Erro ao processar a geração com o Gemini: ' + err.message);
   } finally {
     if(btnGerar){ btnGerar.textContent = '✨ Gerar Ficha Completa com IA (Gemini)'; btnGerar.disabled = false; }
   }
@@ -2130,22 +2105,10 @@ function viewC(){
     </div>
     
     <div class="dashboard-kpi-grid">
-      <div class="kpi-card">
-        <span class="mu">Alunos ativos</span>
-        <b>${totalAlunos}</b>
-      </div>
-      <div class="kpi-card">
-        <span class="mu">Receita Prevista</span>
-        <b style="color:var(--pri)">R$ ${fmt(receitaEsperadaTotal)}</b>
-      </div>
-      <div class="kpi-card">
-        <span class="mu">Pendências</span>
-        <b style="color:var(--danger)">${pendenciasCount}</b>
-      </div>
-      <div class="kpi-card">
-        <span class="mu">Adesão média</span>
-        <b style="color:var(--ok)">${mediaAderencia}%</b>
-      </div>
+      <div class="kpi-card"><span class="mu">Alunos ativos</span><b>${totalAlunos}</b></div>
+      <div class="kpi-card"><span class="mu">Receita Prevista</span><b style="color:var(--pri)">R$ ${fmt(receitaEsperadaTotal)}</b></div>
+      <div class="kpi-card"><span class="mu">Pendências</span><b style="color:var(--danger)">${pendenciasCount}</b></div>
+      <div class="kpi-card"><span class="mu">Adesão média</span><b style="color:var(--ok)">${mediaAderencia}%</b></div>
     </div>
    `;
  }
@@ -2161,9 +2124,7 @@ function viewC(){
    `;
 
    if(ids.length){
-     h += `<div class="card" style="overflow-x:auto">
-      <table style="font-size:0.85rem">
-        <tr><th>Aluno</th><th>Valor Mensal</th><th>Status</th><th>Ação</th></tr>`;
+     h += `<div class="card" style="overflow-x:auto"><table style="font-size:0.85rem"><tr><th>Aluno</th><th>Valor Mensal</th><th>Status</th><th>Ação</th></tr>`;
      h += ids.map(u => {
        const pago = D.financeiro && D.financeiro[u] && D.financeiro[u][mesAtual];
        const val = D.perfis[u].valor || 0;
@@ -2179,14 +2140,12 @@ function viewC(){
  }
 
  if(coachTab === 'treinos' || coachTab === 'inicio'){
-   h += `
-    <h2>📁 Modelos Salvos (Templates)</h2>
-   `;
+   h += `<h2>📁 Modelos Salvos (Templates)</h2>`;
 
    if(edTpl){
      h += `<div class="card" style="border: 2px solid var(--pri)">
        <h3 style="color:var(--pri)">Editar Template</h3>
-       <input class="t" id="tplNome" value="${esc(edTpl.n)}" placeholder="Nome do modelo (ex: Hipertrofia A)" style="margin-bottom:12px">`;
+       <input class="t" id="tplNome" value="${esc(edTpl.n)}" placeholder="Nome do modelo" style="margin-bottom:12px">`;
      
      edTpl.ex.forEach((x, exerIdx)=>{
        h += `<div class="edr">
@@ -2197,10 +2156,10 @@ function viewC(){
              <option value="Bi-set B" ${x.grupo==='Bi-set B'?'selected':''}>Bi-set B</option>
              <option value="Tri-set" ${x.grupo==='Tri-set'?'selected':''}>Tri-set / Super</option>
            </select>
-           <input class="t" id="tplExName_${exerIdx}" value="${esc(x.e)}" placeholder="Nome do exercício" style="flex:1" oninput="edTpl.ex[${exerIdx}].e=this.value">
+           <input class="t" id="tplExName_${exerIdx}" value="${esc(x.e)}" placeholder="Nome do exercício" style="flex:1" oninput="edTpl.ex[${exerIdx}].e=this.value; verificarAtualizacaoLinkExercicio(this.value, edTpl.ex[${exerIdx}].v);">
            <button class="btn s t" style="margin:0; white-space:nowrap" onclick="abrirBuscaExercicios(${exerIdx}, true)">🔍 Buscar</button>
          </div>
-         <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Link do vídeo</label><input class="t" value="${esc(x.v||'')}" placeholder="https://..." oninput="edTpl.ex[${exerIdx}].v=this.value"></div>
+         <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Link do vídeo</label><input class="t" value="${esc(x.v||'')}" placeholder="https://..." oninput="edTpl.ex[${exerIdx}].v=this.value; verificarAtualizacaoLinkExercicio(edTpl.ex[${exerIdx}].e, this.value);"></div>
          <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Descanso (segundos)</label><input class="t" type="number" value="${esc(x.descanso||90)}" style="max-width:120px" oninput="edTpl.ex[${exerIdx}].descanso=this.value"></div>
          <p class="mu" style="margin:10px 0 4px; font-weight:700">Prescrição por Série (Alvo):</p>`;
          
@@ -2226,10 +2185,7 @@ function viewC(){
        </div>
      </div>`;
    } else {
-     h += `<div style="display:flex; gap:8px; margin-bottom:14px">
-       <button class="btn t" style="flex:1" data-c="novoTemplate">+ Criar Modelo de Treino</button>
-     </div>`;
-
+     h += `<div style="display:flex; gap:8px; margin-bottom:14px"><button class="btn t" style="flex:1" data-c="novoTemplate">+ Criar Modelo de Treino</button></div>`;
      const templates = D.templates || {};
      const tKeys = Object.keys(templates);
      if(tKeys.length){
@@ -2255,7 +2211,6 @@ function viewC(){
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
       <h2 style="margin:0">👥 Lista de Alunos (${totalAlunos})</h2>
     </div>
-    
     <div style="margin-bottom: 12px; display: grid; gap: 8px;">
       <input class="t" id="buscaAlunosInput" placeholder="🔍 Pesquisar aluno por nome..." value="${esc(filtroAlunosBusca)}" oninput="filtroAlunosBusca=this.value; viewC()">
       <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;">
@@ -2265,7 +2220,6 @@ function viewC(){
         <button class="muscle-chip ${filtroAlunosStatus==='hoje'?'on':''}" onclick="filtroAlunosStatus='hoje'; viewC()">🔔 Treinaram Hoje</button>
       </div>
     </div>
-
     <button class="btn t" style="margin-bottom:16px" data-c="novoAluno">+ Adicionar Novo Aluno</button>
    `;
 
@@ -2273,7 +2227,6 @@ function viewC(){
    const idsFiltrados = ids.filter(u => {
      const nomeAluno = (D.perfis[u].n || '').toLowerCase();
      const matchBusca = nomeAluno.includes(filtroAlunosBusca.toLowerCase());
-     
      const pago = D.financeiro && D.financeiro[u] && D.financeiro[u][mesAtual];
      const hListAluno = hist(u);
      const ultimoTreino = hListAluno.length ? hListAluno[0] : null;
@@ -2282,7 +2235,6 @@ function viewC(){
      if(filtroAlunosStatus === 'pagos' && !pago) return false;
      if(filtroAlunosStatus === 'pendentes' && pago) return false;
      if(filtroAlunosStatus === 'hoje' && !concluiuHoje) return false;
-
      return matchBusca;
    });
 
@@ -2291,9 +2243,8 @@ function viewC(){
 
    idsFiltrados.forEach((u, index) => {
      const isChecked = (D.checks || {})[u] ? true : false;
-     const itemObj = { u, index };
-     if(isChecked) listaFeitos.push(itemObj);
-     else listaNaoFeitos.push(itemObj);
+     if(isChecked) listaFeitos.push({ u, index });
+     else listaNaoFeitos.push({ u, index });
    });
 
    const renderizarCardsAlunosLista = (lista, tituloSecao, isCheckedSec) => {
@@ -2375,8 +2326,6 @@ function viewC(){
  if(open && D.perfis[open]){
   const u=open,R=rts(u);
   const anamList = getAnamneseList(u);
-  const anamHab = D.anamneseHabilitada && D.anamneseHabilitada[u];
-
   const cooperList = (D.cooper && D.cooper[u]) || [];
   const cooperHab = D.cooperHabilitado && D.cooperHabilitado[u];
   const pacesCoach = calcularPacesCooper(u);
@@ -2385,7 +2334,7 @@ function viewC(){
   
   h+='<div class="card"><h3>📊 Anamnese & Evolução (Pré / Pós)</h3>'+
      '<div style="margin: 12px 0; display:flex; align-items:center; gap:10px; background:var(--bg2); padding:10px 12px; border-radius:12px">' +
-     '<input type="checkbox" id="chkHabAnamnese" '+(anamHab?'checked':'')+' onchange="toggleAnamneseAluno(\''+u+'\', this.checked)" style="width:20px;height:20px;accent-color:var(--pri);cursor:pointer">' +
+     '<input type="checkbox" id="chkHabAnamnese" '+(D.anamneseHabilitada && D.anamneseHabilitada[u]?'checked':'')+' onchange="toggleAnamneseAluno(\''+u+'\', this.checked)" style="width:20px;height:20px;accent-color:var(--pri);cursor:pointer">' +
      '<label for="chkHabAnamnese" style="font-weight:700; cursor:pointer">Habilitar Anamnese / Reavaliação para este aluno</label>' +
      '</div>' +
      '<div style="margin-bottom:10px; font-size:0.9rem"><b>Valor Mensalidade:</b> R$ <input type="number" style="max-width:100px; display:inline-block; padding:4px" value="'+(D.perfis[u].valor||0)+'" onchange="atualizarValorAluno(\''+u+'\', this.value)"></div>'+
@@ -2447,10 +2396,10 @@ function viewC(){
        '<option value="Bi-set B" '+(x.grupo==='Bi-set B'?'selected':'')+'>Bi-set B</option>'+
        '<option value="Tri-set" '+(x.grupo==='Tri-set'?'selected':'')+'>Tri-set / Super</option>'+
        '</select>'+
-       '<input class="t" data-ex="'+exerIdx+'" data-f="e" value="'+esc(x.e)+'" placeholder="Nome do exercício" style="flex:1">'+
+       '<input class="t" data-ex="'+exerIdx+'" data-f="e" value="'+esc(x.e)+'" placeholder="Nome do exercício" style="flex:1" oninput="ed.ex['+exerIdx.'].e=this.value; verificarAtualizacaoLinkExercicio(this.value, ed.ex['+exerIdx.'].v);">'+
        '<button class="btn s t" style="margin:0; white-space:nowrap" onclick="abrirBuscaExercicios('+exerIdx+', false)">🔍 Buscar / Cadastrar</button>'+
        '</div>'+
-       '<div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Link do vídeo</label><input class="t" type="text" data-ex="'+exerIdx+'" data-f="v" value="'+esc(x.v||'')+'" placeholder="https://..."></div>'+
+       '<div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Link do vídeo</label><input class="t" type="text" data-ex="'+exerIdx+'" data-f="v" value="'+esc(x.v||'')+'" placeholder="https://..." oninput="ed.ex['+exerIdx.'].v=this.value; verificarAtualizacaoLinkExercicio(ed.ex['+exerIdx.'].e, this.value);"></div>'+
        '<div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Descanso (segundos)</label><input class="t" type="number" data-ex="'+exerIdx+'" data-f="descanso" value="'+esc(x.descanso||90)+'" style="max-width:120px"></div>'+
        '<p class="mu" style="margin:10px 0 4px; font-weight:700">Prescrição por Série (Alvo):</p>'+
        (x.s && x.s.length ? x.s.map((s,si)=>
@@ -2547,6 +2496,7 @@ $('vt').addEventListener('input',e=>{
  }
  else if(t.dataset.f !== undefined && t.dataset.ex !== undefined){
    ed.ex[t.dataset.ex][t.dataset.f] = t.value;
+   verificarAtualizacaoLinkExercicio(ed.ex[t.dataset.ex].e, ed.ex[t.dataset.ex].v);
  }
  else if(t.dataset.sf !== undefined && t.dataset.ex !== undefined && t.dataset.s !== undefined){
    ed.ex[t.dataset.ex].s[t.dataset.s][t.dataset.sf] = t.value;
