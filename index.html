@@ -1095,9 +1095,15 @@ function gerarSugestoesCorridaCooper(alunoId){
   return { nivel, nivelTexto, vo2Txt, paces, planos: planos[nivel] };
 }
 
+// Cache global de planos Cooper – evita passar JSON inline no onclick
+const _cooperPlanosCache = {};
+
 function htmlSugestoesCooper(alunoId){
   const dados = gerarSugestoesCorridaCooper(alunoId);
   if(!dados) return `<div class="mu" style="padding:8px 0; font-size:0.84rem">⚠️ Nenhum teste de Cooper registrado para este aluno. Habilite e registre o teste para ver sugestões personalizadas de corrida.</div>`;
+
+  // Armazena os planos no cache com chave segura
+  _cooperPlanosCache[alunoId] = dados.planos;
 
   const zonaCor = {Z1:'#6B7280',Z2:'#22C55E',Z3:'#3B82F6',Z4:'#F59E0B',Z5:'#EF4444'};
 
@@ -1107,6 +1113,8 @@ function htmlSugestoesCooper(alunoId){
   </div>`;
 
   dados.planos.forEach((plano, idx) => {
+    // ID seguro para o botão — apenas alunoId + índice, sem JSON inline
+    const safeId = alunoId.replace(/[^a-z0-9_]/gi, '_');
     h += `<div class="cooper-suggestion">
       <h4>📋 Sugestão ${idx + 1}: ${esc(plano.nome)}</h4>
       <div class="mu" style="font-size:0.78rem; margin-bottom:8px">💡 ${esc(plano.obs)}</div>`;
@@ -1116,22 +1124,60 @@ function htmlSugestoesCooper(alunoId){
         <span class="zone-badge" style="background:${zonaCor[b.zona] || 'var(--acc)'}22; color:${zonaCor[b.zona] || 'var(--acc)'}; border:1px solid ${zonaCor[b.zona] || 'var(--acc)'}44">${b.zona}</span>
       </div>`;
     });
-    // Botão para criar rotina a partir da sugestão
-    const exJson = JSON.stringify(plano.blocos.map(b => ({e:b.e, dist:b.dist, zona:b.zona})));
-    h += `<button class="btn s t" style="margin-top:8px; width:100%" onclick="criarRotinaSugerida('${esc(alunoId)}','${esc(plano.nome)}',${exJson.replace(/'/g,"&#39;")})">➕ Criar rotina de corrida a partir desta sugestão</button>`;
+    // Passa apenas alunoId + índice — dados ficam no cache JS
+    h += `<button class="btn s t" style="margin-top:10px; width:100%" onclick="abrirModalDiaCorridaSugerida('${safeId}',${idx})">➕ Adicionar à ficha do aluno</button>`;
     h += `</div>`;
   });
   return h;
 }
 
-async function criarRotinaSugerida(alunoId, nome, blocos){
-  const dia = prompt('Dia da semana para esta corrida:', 'Segunda-feira');
-  if(!dia) return;
-  const r = { id: Date.now() + Math.random(), tipo:'corrida', n: nome, diaSemana: dia, ex: blocos.map(b => ({e:b.e, dist:b.dist, zona:b.zona})) };
+function abrirModalDiaCorridaSugerida(alunoIdSafe, planIdx){
+  // Recupera o alunoId real do cache (a chave pode ter underscores por segurança)
+  // O cache foi indexado com alunoId original, então tentamos ambos
+  const planos = _cooperPlanosCache[alunoIdSafe] || _cooperPlanosCache[open];
+  if(!planos || !planos[planIdx]){ alert('Plano não encontrado. Reabra o aluno e tente novamente.'); return; }
+  const plano = planos[planIdx];
+  const alunoId = open; // open é sempre o aluno atual
+
+  const modal = $('modalCheckin');
+  modal.innerHTML = `
+    <div class="modal-box">
+      <h3 style="color:var(--acc); margin-bottom:6px">🏃 Adicionar Treino de Corrida</h3>
+      <p class="mu" style="margin-bottom:4px; font-size:0.85rem">Rotina: <b style="color:var(--tx)">${esc(plano.nome)}</b></p>
+      <p class="mu" style="margin-bottom:14px; font-size:0.82rem">${plano.blocos.length} blocos · escolha o dia da semana:</p>
+
+      <label class="mu" style="font-size:0.75rem">Dia da semana recomendado</label>
+      <select class="t" id="selDiaCorridaSug" style="margin-top:4px; margin-bottom:16px">
+        ${['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo']
+          .map(d => `<option value="${d}">${d}</option>`).join('')}
+      </select>
+
+      <div style="display:flex; gap:8px">
+        <button class="btn t" onclick="confirmarCriarRotinaSugerida('${esc(alunoId)}',${planIdx})">✅ Adicionar à ficha</button>
+        <button class="btn g" onclick="$('modalCheckin').hidden=true">Cancelar</button>
+      </div>
+    </div>`;
+  modal.hidden = false;
+}
+
+async function confirmarCriarRotinaSugerida(alunoId, planIdx){
+  const planos = _cooperPlanosCache[alunoId] || _cooperPlanosCache[open];
+  if(!planos || !planos[planIdx]){ alert('Erro ao recuperar o plano.'); return; }
+  const plano = planos[planIdx];
+  const dia = $('selDiaCorridaSug') ? $('selDiaCorridaSug').value : 'Segunda-feira';
+  $('modalCheckin').hidden = true;
+
+  const r = {
+    id: Date.now() + Math.random(),
+    tipo: 'corrida',
+    n: plano.nome,
+    diaSemana: dia,
+    ex: plano.blocos.map(b => ({ e: b.e, dist: b.dist, zona: b.zona }))
+  };
   if(!D.rotinas[alunoId]) D.rotinas[alunoId] = { rt: [] };
   D.rotinas[alunoId].rt.push(r);
   await savePartial('rotinas', alunoId, D.rotinas[alunoId]);
-  alert('Rotina de corrida "' + nome + '" criada para o aluno!');
+  alert(`✅ Treino "${plano.nome}" adicionado para ${D.perfis[alunoId]?.n || 'o aluno'} — ${dia}!`);
   view();
 }
 
