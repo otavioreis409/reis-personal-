@@ -1191,7 +1191,7 @@ function renderAnamnesePrePosHTML(list){
         <div style="font-weight:700; color:var(--tx); margin:2px 0 6px">📅 Feita em: ${dtFull(pre.d)}</div>
         <div><b>Peso:</b> ${pre.peso} kg · <b>Altura:</b> ${pre.alt} m · <b>IMC:</b> ${imcPre.text}</div>
         <div><b>Objetivo:</b> ${esc(pre.obj || '-')} · <b>Frequência:</b> ${esc(pre.dias || '-')}</div>
-        <div><b>Dores:</b> <span style="color:${pre.dor&&pre.dor.toLowerCase()!=='nenhuma'?'var(--danger)':'var(--ok)'}">${esc(pre.dor || 'Nenhuma')}</span></div>
+        <div><b>Dores:</b> <span style="color:${pos.dor&&pos.dor.toLowerCase()!=='nenhuma'?'var(--danger)':'var(--ok)'}">${esc(pos.dor || 'Nenhuma')}</span></div>
       </div>
     `;
   }
@@ -1470,12 +1470,13 @@ function start(r, readinessData){
   const hList = hist(me);
   W.ex.forEach(x=>{
     if(x.s){
-      let ultimaCargaSugerida = null;
+      // Encontra o exercício correspondente no último treino do histórico para puxar as séries reais feitas anteriormente
+      let ultimaSerieHistorico = null;
       for(let ant of hList){
         if(ant.ex){
           let achado = ant.ex.find(e => e.e === x.e);
-          if(achado && achado.s && achado.s[0]){
-            ultimaCargaSugerida = achado.s[0].kg;
+          if(achado && achado.s && achado.s.length > 0){
+            ultimaSerieHistorico = achado.s;
             break;
           }
         }
@@ -1484,8 +1485,17 @@ function start(r, readinessData){
       x.s.forEach((s, si)=>{
         if(s.rf === undefined) s.rf = s.r !== undefined ? s.r : '';
         if(s.rpef === undefined) s.rpef = s.rpe !== undefined ? s.rpe : '';
-        if((s.kg === 0 || s.kg === undefined) && ultimaCargaSugerida !== null){
-          s.kg = ultimaCargaSugerida;
+        
+        // Se houver histórico para esta série exata, preenche o peso (kg) e repetições feitas (rf) anteriores para dar contexto ao aluno
+        if(ultimaSerieHistorico && ultimaSerieHistorico[si]){
+          const serieAntiga = ultimaSerieHistorico[si];
+          if(s.kg === 0 || s.kg === undefined){
+            s.kg = serieAntiga.kg !== undefined ? serieAntiga.kg : 0;
+          }
+          // Sugere no campo feito o que ele realmente executou na última vez (ex: 1 repetição) para clareza
+          if((s.rf === '' || s.rf == s.r) && serieAntiga.rf !== undefined){
+            s.rf = serieAntiga.rf;
+          }
         }
       });
     }
@@ -1564,7 +1574,7 @@ function renderW(){
           <h3>${esc(x.e)}</h3>
           ${x.v ? '<a class="vd" href="'+esc(x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}
         </div>
-        <div class="mu" style="margin-top:2px">⏱️ Descanso sugerido: <b>${descansoSeg}s</b> após cada série (💡 Carga sugerida baseada no último treino)</div>
+        <div class="mu" style="margin-top:2px">⏱️ Descanso sugerido: <b>${descansoSeg}s</b> após cada série (💡 Carga e repetições sugeridas baseadas no último treino)</div>
         <table>
           <tr><th>S</th><th>Kg</th><th>Reps (Alvo)</th><th>Reps (Feito)</th><th>RPE (Alvo)</th><th>RPE (Feito)</th><th>Ok</th></tr>`;
       
