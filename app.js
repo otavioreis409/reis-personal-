@@ -1,4 +1,4 @@
-// CONFIGURAÇÃO DO FIREBASE
+ // CONFIGURAÇÃO DO FIREBASE
 const firebaseConfig = {
   apiKey: "AIzaSyBSvc7FTIGdIe6o8xThAnPrudeXUiERW6o",
   authDomain: "reis-personal-1f7f8.firebaseapp.com",
@@ -1100,19 +1100,9 @@ function renderRankingAluno(){
     return;
   }
   const mes = mesAt();
-  const geral = calcularRankingMes(mes);
-  const eu = geral.find(r => r.u === me);
-  const minhaParte = eu
-    ? `${rankingVisualHTML(geral, eu)}<div class="st">
-         <div><b>${eu.posicao}º</b><span class="mu">de ${geral.length}</span></div>
-         <div><b>${eu.score}</b><span class="mu">Pontos</span></div>
-         <div><b>${eu.adesaoPct}%</b><span class="mu">Adesão</span></div>
-       </div>
-       <div class="card">
-         <div class="mu">Progressão de carga no mês: <b style="color:var(--tx)">+${eu.progressaoPct}%</b> em ${eu.exerciciosComProgresso} exercício(s)</div>
-         <div class="mu" style="margin-top:6px">Pontuação: 70% adesão + 30% progressão de carga. Zera todo mês.</div>
-       </div>`
-    : '<div class="card"><span class="mu">Você ainda não treinou neste mês.</span></div>';
+  const minhaParte = `<div class="card" style="margin-bottom:12px">
+    <div class="mu">Pontuação do mês: ${Math.round(RANK_PESO_ADESAO*100)}% adesão à meta + ${Math.round(RANK_PESO_CARGA*100)}% evolução de força (1RM estimado). Zera todo dia 1.</div>
+  </div>`;
 
   const convites = convitesRecebidos(me).map(c => {
     const g = D.grupos[c.grupoId];
@@ -1142,6 +1132,7 @@ function renderRankingAluno(){
         <h3>${esc(g.nome)}</h3>
         <span class="mu">${(g.membros || []).length}/${GRUPO_MAX}</span>
       </div>
+      ${(() => { const p = rg.findIndex(r => r.u === me) + 1; return p ? `<div class="mu" style="margin-top:6px">Você está em <b style="color:var(--tx)">${p}º</b> de ${rg.length} neste grupo</div>` : ''; })()}
       ${rg.map(r => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--ln)">
         <span>${r.posicao}º <b>${esc(primeiroNome(r.u))}</b>${r.u === me ? ' <span class="mu">(você)</span>' : ''}</span>
         <span class="mu">${r.score} pts</span></div>`).join('')}
@@ -2606,7 +2597,8 @@ function aderenciaAluno(u, mes){
   return { treinosMes, metaMes, pct: Math.min(100, Math.round(treinosMes / metaMes * 100)) };
 }
 /* ===== Ranking mensal: adesão (70%) + progressão de carga (30%) ===== */
-const RANK_PESO_ADESAO = 0.7, RANK_PESO_CARGA = 0.3;
+// Pontuação do mês: adesão à meta + evolução de força (1RM estimado). Ajuste os pesos aqui.
+const RANK_PESO_ADESAO = 0.6, RANK_PESO_CARGA = 0.4;
 const RANK_TETO_AUMENTO = 10; // % máximo de aumento de carga contado por exercício no mês
 
 function mesAnterior(mes){
@@ -2643,13 +2635,29 @@ function adesaoMesRank(u, mes){
   return Math.min(1, ad.treinosMes / Math.max(1, ad.metaMes));
 }
 
+function melhorRmMes(u, mes, nomeEx){
+  let melhor = 0;
+  hist(u).filter(w => w.tipo !== 'corrida' && w.d && w.d.startsWith(mes)).forEach(w => {
+    const ex = (w.ex || []).find(e => e.e === nomeEx);
+    if(!ex || !ex.s) return;
+    work(ex.s).filter(serieFeita).forEach(s => {
+      const reps = repsDe(s);
+      if(reps <= 0 || !(s.kg > 0)) return;
+      const rpe = s.rpef !== undefined && s.rpef !== '' ? s.rpef : s.rpe;
+      const rm = calcularRmEfetivo(s.kg, reps, rpe);
+      if(rm > melhor) melhor = rm;
+    });
+  });
+  return melhor;
+}
+
 function progressaoMesRank(u, mes){
   const ant = mesAnterior(mes);
   const exs = exerciciosDoMes(u, mes);
   const aumentos = [];
   exs.forEach(nome => {
-    const atual = melhorCargaMes(u, mes, nome);
-    const antes = melhorCargaMes(u, ant, nome);
+    const atual = melhorRmMes(u, mes, nome);
+    const antes = melhorRmMes(u, ant, nome);
     if(atual <= 0 || antes <= 0) return;
     const pct = Math.min(RANK_TETO_AUMENTO, Math.max(0, (atual - antes) / antes * 100));
     aumentos.push(pct);
