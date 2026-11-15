@@ -1452,13 +1452,62 @@ if(urlAluno){
   $('seg').style.display = 'none';
 }
 
+function senhaCoachAtual(){ return localStorage.getItem('reis_coach_senha') || 'Gimao255!'; }
+
+function abrirModalLoginCoach(){
+  const modal = $('modalCheckin');
+  modal.innerHTML = `<div class="modal-box" style="max-width:360px">
+    <h3 style="color:var(--pri);margin-bottom:4px">Acesso do Treinador</h3>
+    <p class="mu" style="margin-bottom:14px">Digite a senha para entrar no painel de gestão.</p>
+    <input class="t" id="loginCoachSenha" type="password" placeholder="Senha" autocomplete="current-password" style="margin-bottom:8px">
+    <div id="loginCoachErro" class="mu" style="color:var(--danger);margin-bottom:10px;display:none">Senha incorreta. Tente novamente.</div>
+    <button class="btn t" id="btnLoginCoachOk" style="margin-bottom:8px">Entrar</button>
+    <button class="btn g" onclick="$('modalCheckin').hidden=true">Cancelar</button>
+  </div>`;
+  modal.hidden = false;
+  const input = $('loginCoachSenha');
+  const tentar = () => {
+    if(input.value === senhaCoachAtual()){
+      coachView = true; localStorage.setItem('reis_coach', '1'); open = null; ed = null; edTpl = null;
+      modal.hidden = true; view();
+    } else {
+      $('loginCoachErro').style.display = 'block';
+      input.value = ''; input.focus();
+    }
+  };
+  $('btnLoginCoachOk').onclick = tentar;
+  input.addEventListener('keydown', e => { if(e.key === 'Enter') tentar(); });
+  setTimeout(() => input.focus(), 50);
+}
+
+function abrirModalTrocarSenhaCoach(){
+  const modal = $('modalCheckin');
+  modal.innerHTML = `<div class="modal-box" style="max-width:360px">
+    <h3 style="color:var(--pri);margin-bottom:4px">Trocar senha do painel</h3>
+    <p class="mu" style="margin-bottom:14px">Só vale neste aparelho/navegador.</p>
+    <input class="t" id="senhaAtualCampo" type="password" placeholder="Senha atual" autocomplete="current-password" style="margin-bottom:8px">
+    <input class="t" id="senhaNovaCampo" type="password" placeholder="Nova senha" autocomplete="new-password" style="margin-bottom:8px">
+    <div id="trocarSenhaErro" class="mu" style="color:var(--danger);margin-bottom:10px;display:none">Senha atual incorreta.</div>
+    <button class="btn t" id="btnTrocarSenhaOk" style="margin-bottom:8px">Salvar nova senha</button>
+    <button class="btn g" onclick="$('modalCheckin').hidden=true">Cancelar</button>
+  </div>`;
+  modal.hidden = false;
+  $('btnTrocarSenhaOk').onclick = () => {
+    const atual = $('senhaAtualCampo').value, nova = $('senhaNovaCampo').value;
+    if(atual !== senhaCoachAtual()){ $('trocarSenhaErro').style.display = 'block'; return; }
+    if(!nova.trim()){ return; }
+    localStorage.setItem('reis_coach_senha', nova);
+    modal.hidden = true;
+    alert('Senha atualizada com sucesso.');
+  };
+  setTimeout(() => $('senhaAtualCampo').focus(), 50);
+}
+
 $('seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{
  const m = b.dataset.m;
  if(m === '1'){
   if(!coachView){
-   const p = prompt('Digite a senha do Treinador:');
-   if(p === 'Gimao255!'){ coachView = true; localStorage.setItem('reis_coach', '1'); open = null; ed = null; edTpl = null; view(); }
-   else if(p !== null){ alert('Senha incorreta!'); }
+   abrirModalLoginCoach();
   }
  } else {
   coachView = false; localStorage.setItem('reis_coach', '0'); open = null; ed = null; edTpl = null; view();
@@ -1711,6 +1760,26 @@ function renderAnamnesePrePosHTML(list){
   document.body.appendChild(t);let to;
   window.alert=function(msg){t.textContent=String(msg);t.classList.add('on');clearTimeout(to);to=setTimeout(()=>t.classList.remove('on'),3200)};
 })();
+
+// ===== Toast com "Desfazer" para exclusões (atraso de persistência) =====
+let _desfazerTimer = null;
+function mostrarToastDesfazer(msg, aoDesfazer, aoConfirmar){
+  const t = $('toast');
+  if(_desfazerTimer){ clearTimeout(_desfazerTimer); }
+  t.innerHTML = '<span>'+esc(msg)+'</span> <button id="btnDesfazerToast" style="margin-left:10px;background:var(--on-btn-w);color:var(--btn-w);border:0;border-radius:9999px;padding:5px 12px;font-weight:700;font-size:.78rem;cursor:pointer;font-family:inherit">Desfazer</button>';
+  t.classList.add('on');
+  $('btnDesfazerToast').onclick = () => {
+    clearTimeout(_desfazerTimer);
+    _desfazerTimer = null;
+    t.classList.remove('on');
+    aoDesfazer();
+  };
+  _desfazerTimer = setTimeout(() => {
+    _desfazerTimer = null;
+    t.classList.remove('on');
+    aoConfirmar();
+  }, 5000);
+}
 
 function resumoSemanaHTML(){
   const nomes=['S','T','Q','Q','S','S','D'];
@@ -2826,6 +2895,59 @@ function exportarDadosCSV(){
   document.body.removeChild(link);
 }
 
+const CHAVES_DADOS_ALUNO = ['treinos','rotinas','coment','checks','anamnese','anamneseHabilitada','corrida','habitos','cooper','cooperHabilitado','financeiro','avisosCoach'];
+
+function abrirModalConfirmarExclusaoAluno(id){
+  const modal = $('modalCheckin');
+  const nome = D.perfis[id] ? D.perfis[id].n : 'este aluno';
+  modal.innerHTML = `<div class="modal-box" style="max-width:380px">
+    <h3 style="color:var(--danger);margin-bottom:4px">Excluir aluno</h3>
+    <p class="mu" style="margin-bottom:16px">Tem certeza que deseja excluir <b style="color:var(--tx)">${esc(nome)}</b>? Todos os treinos, histórico e avaliações dele serão apagados.</p>
+    <button class="btn" id="btnConfirmarExclusaoAluno" style="margin-bottom:8px;background:var(--danger);color:#fff">Excluir aluno</button>
+    <button class="btn g" onclick="$('modalCheckin').hidden=true">Cancelar</button>
+  </div>`;
+  modal.hidden = false;
+  $('btnConfirmarExclusaoAluno').onclick = () => {
+    modal.hidden = true;
+    const perfilCopia = D.perfis[id];
+    const dadosCopia = {};
+    CHAVES_DADOS_ALUNO.forEach(k => { dadosCopia[k] = D[k][id]; });
+
+    delete D.perfis[id];
+    CHAVES_DADOS_ALUNO.forEach(k => delete D[k][id]);
+    if(open === id) open = null;
+
+    mostrarToastDesfazer('Aluno "' + nome + '" excluído.',
+      () => { D.perfis[id] = perfilCopia; CHAVES_DADOS_ALUNO.forEach(k => { D[k][id] = dadosCopia[k]; }); view(); },
+      async () => { await save(); }
+    );
+    view();
+  };
+}
+
+function abrirModalDuplicarTreino(alunoOrigemId, alunosIds, rotinasOrigem){
+  const modal = $('modalCheckin');
+  const opcoes = alunosIds.map(u => `<option value="${esc(u)}">${esc(D.perfis[u].n)}</option>`).join('');
+  modal.innerHTML = `<div class="modal-box" style="max-width:420px">
+    <h3 style="color:var(--pri);margin-bottom:4px">Copiar fichas para...</h3>
+    <p class="mu" style="margin-bottom:14px">De <b style="color:var(--tx)">${esc(D.perfis[alunoOrigemId].n)}</b> (${rotinasOrigem.length} ficha${rotinasOrigem.length>1?'s':''}) para:</p>
+    <select class="t" id="selAlunoDestino" style="margin-bottom:14px">${opcoes}</select>
+    <button class="btn t" id="btnDuplicarOk" style="margin-bottom:8px">Copiar fichas</button>
+    <button class="btn g" onclick="$('modalCheckin').hidden=true">Cancelar</button>
+  </div>`;
+  modal.hidden = false;
+  $('btnDuplicarOk').onclick = async () => {
+    const alunoDestinoId = $('selAlunoDestino').value;
+    const novasRotinas = JSON.parse(JSON.stringify(rotinasOrigem));
+    novasRotinas.forEach(r => { r.id = Date.now() + Math.random(); });
+    D.rotinas[alunoDestinoId] = { rt: novasRotinas };
+    await savePartial('rotinas', alunoDestinoId, D.rotinas[alunoDestinoId]);
+    modal.hidden = true;
+    alert('Fichas copiadas para ' + D.perfis[alunoDestinoId].n + '!');
+    view();
+  };
+}
+
 function abrirModalAplicarTemplate(tid){
   const tpl = D.templates[tid];
   const ids = Object.keys(D.perfis || {});
@@ -3185,6 +3307,7 @@ function viewC(){
       </div>
       <input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">
       <button class="btn s g" style="margin-top:8px" onclick="exportarDadosCSV()">📥 Exportar planilha (CSV)</button>
+      <button class="btn s g" style="margin-top:8px" onclick="abrirModalTrocarSenhaCoach()">🔑 Trocar senha do painel</button>
     </div>
    `;
  }
@@ -3831,23 +3954,11 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   const alunoOrigemId = id;
   const rotinasOrigem = rts(alunoOrigemId);
   if(!rotinasOrigem.length){ alert('Este aluno não possui rotinas cadastradas para copiar.'); return; }
-  
+
   const alunosIds = Object.keys(D.perfis||{}).filter(x => x !== alunoOrigemId);
   if(!alunosIds.length){ alert('Não há outros alunos cadastrados para receber os treinos.'); return; }
-  
-  const listaNomes = alunosIds.map(u => `- ${D.perfis[u].n} (ID: ${u})`).join('\n');
-  const alunoDestinoId = prompt('Digite exatamente o ID do aluno destino que receberá as fichas:\n\n' + listaNomes);
-  
-  if(alunoDestinoId && D.perfis[alunoDestinoId]){
-    const novasRotinas = JSON.parse(JSON.stringify(rotinasOrigem));
-    novasRotinas.forEach(r => { r.id = Date.now() + Math.random(); });
-    D.rotinas[alunoDestinoId] = { rt: novasRotinas };
-    await savePartial('rotinas', alunoDestinoId, D.rotinas[alunoDestinoId]);
-    alert('Fichas copiadas com sucesso para ' + D.perfis[alunoDestinoId].n + '!');
-    view();
-  } else if(alunoDestinoId) {
-    alert('Aluno destino não encontrado.');
-  }
+
+  abrirModalDuplicarTreino(alunoOrigemId, alunosIds, rotinasOrigem);
  }
  else if(c==='editarTemplate'){
   const tid = b.dataset.tid;
@@ -3887,9 +3998,12 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  }
  else if(c==='delTemplate'){
   const tid = b.dataset.tid;
+  const copiaTemplate = D.templates[tid];
   delete D.templates[tid];
-  await save();
-  view();
+  mostrarToastDesfazer('Modelo excluído.',
+    () => { D.templates[tid] = copiaTemplate; view(); },
+    async () => { await save(); }
+  );
  }
  else if(c==='novoAluno'){
   const nome = prompt('Digite o nome do novo aluno:');
@@ -3908,13 +4022,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   navigator.clipboard.writeText(link).then(()=>alert('Link copiado para a área de transferência!'));
  }
  else if(c==='delAluno'){
-  if(confirm('Tem certeza que deseja excluir este aluno?')){
-   delete D.perfis[id];
-   ['treinos','rotinas','coment','checks','anamnese','anamneseHabilitada','corrida','habitos','cooper','cooperHabilitado','financeiro','avisosCoach'].forEach(k => delete D[k][id]);
-   await save();
-   open=null;
-   view();
-  }
+  abrirModalConfirmarExclusaoAluno(id);
  }
  else if(c==='open'){open=id;ed=null}
  else if(c==='back'){open=null;ed=null}
@@ -3938,7 +4046,15 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   }))};
  }
  else if(c==='dupR'){ const o = rts(u).find(x => String(x.id) === id); if(o){ const cp = JSON.parse(JSON.stringify(o)); cp.id = Date.now() + Math.random(); cp.n = o.n + ' (cópia)'; await saveR([...rts(u), cp]); alert('Rotina duplicada. Edite a cópia para ajustar.'); } }
- else if(c==='delR') await saveR(rts(u).filter(x=>String(x.id)!==id));
+ else if(c==='delR'){
+  const originalRotinas = rts(u);
+  const novasRotinas = originalRotinas.filter(x=>String(x.id)!==id);
+  D.rotinas[u] = {rt: novasRotinas};
+  mostrarToastDesfazer('Ficha excluída.',
+    () => { D.rotinas[u] = {rt: originalRotinas}; view(); },
+    () => saveR(novasRotinas)
+  );
+ }
  else if(c==='addE') (open ? ed : edTpl).ex.push(novoEx());
  else if(c==='ligar'){ const E = (open ? ed : edTpl).ex[b.dataset.ex]; E.liga = !E.liga; }
  else if(c==='addS') (open ? ed : edTpl).ex[b.dataset.ex].s.push(novaSerie());
