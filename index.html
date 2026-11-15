@@ -2460,43 +2460,42 @@ document.addEventListener('click', async e => {
 });
 
 /* ========================================================================
-   RELATÓRIO PDF — versão com gráficos (SVG inline, sem dependências extras)
-   Correção do PDF em branco: o elemento NÃO é mais posicionado fora da tela
-   (left:-9999px). O html2pdf clona o nó, e esse clone herdava o deslocamento,
-   resultando em captura vazia.
+   RELATÓRIO PDF — versão minimalista (SVG inline, sem dependências extras)
+   - Sem informações financeiras (pode ser enviado direto ao aluno)
+   - Elemento NÃO fica fora da tela (left:-9999px causava PDF em branco)
    ======================================================================== */
-const PDF_COR = { pri:'#FFD000', dark:'#111111', azul:'#3B82F6', verde:'#16A34A', ambar:'#F59E0B', verm:'#EF4444', cinza:'#E5E7EB', txt:'#6B7280' };
+const PDF_COR = { pri:'#FFD000', dark:'#111111', gris:'#D1D5DB', mid:'#6B7280', linha:'#E5E7EB', claro:'#F3F4F6' };
 
 function pdfParseData(s){ const [y,m,d] = String(s||'').split('-').map(Number); return new Date(y, (m||1)-1, d||1); }
 
-function pdfGrid(w, h, pl, pr, pt, pb, min, max, n=4, fmtY=v=>String(Math.round(v*10)/10).replace('.',',')){
+function pdfGrid(w, h, pl, pr, pt, pb, min, max, n=3, fmtY=v=>String(Math.round(v*10)/10).replace('.',',')){
   let g = '';
   for(let i=0;i<=n;i++){
     const y = pt + (h-pt-pb) * (i/n);
     const v = max - (max-min) * (i/n);
-    g += `<line x1="${pl}" y1="${y}" x2="${w-pr}" y2="${y}" stroke="#EEE" stroke-width="1"/>
-          <text x="${pl-4}" y="${y+3}" font-size="8" fill="${PDF_COR.txt}" text-anchor="end" font-family="Arial">${fmtY(v)}</text>`;
+    g += `<line x1="${pl}" y1="${y}" x2="${w-pr}" y2="${y}" stroke="${PDF_COR.claro}" stroke-width="1"/>
+          <text x="${pl-5}" y="${y+3}" font-size="8" fill="#9CA3AF" text-anchor="end" font-family="Arial">${fmtY(v)}</text>`;
   }
   return g;
 }
 
 function pdfBarChart(labels, vals, o={}){
-  const w=o.w||330, h=o.h||150, pl=28, pr=8, pt=16, pb=22;
+  const w=o.w||330, h=o.h||140, pl=26, pr=4, pt=14, pb=20;
   const max = Math.max(1, ...vals) * 1.15;
   const bw = (w-pl-pr) / vals.length;
-  let s = pdfGrid(w,h,pl,pr,pt,pb,0,max,4,v=>Math.round(v));
+  let s = pdfGrid(w,h,pl,pr,pt,pb,0,max,3,v=>Math.round(v));
   vals.forEach((v,i)=>{
-    const bh = (h-pt-pb) * (v/max), x = pl + i*bw + bw*0.18, y = h-pb-bh;
-    const cor = (o.colors && o.colors[i]) || o.color || PDF_COR.pri;
-    s += `<rect x="${x}" y="${y}" width="${bw*0.64}" height="${Math.max(bh,0)}" rx="2" fill="${cor}"/>
-          <text x="${x+bw*0.32}" y="${y-3}" font-size="9" font-weight="700" fill="${PDF_COR.dark}" text-anchor="middle" font-family="Arial">${o.fmtV?o.fmtV(v):v}</text>
-          <text x="${x+bw*0.32}" y="${h-pb+11}" font-size="8" fill="${PDF_COR.txt}" text-anchor="middle" font-family="Arial">${esc(labels[i])}</text>`;
+    const bh = (h-pt-pb) * (v/max), x = pl + i*bw + bw*0.25, y = h-pb-bh;
+    const cor = (o.colors && o.colors[i]) || o.color || PDF_COR.gris;
+    s += `<rect x="${x}" y="${y}" width="${bw*0.5}" height="${Math.max(bh,0)}" rx="1.5" fill="${cor}"/>
+          <text x="${x+bw*0.25}" y="${y-3}" font-size="8.5" font-weight="700" fill="${PDF_COR.dark}" text-anchor="middle" font-family="Arial">${o.fmtV?o.fmtV(v):v}</text>
+          <text x="${x+bw*0.25}" y="${h-pb+11}" font-size="8" fill="${PDF_COR.mid}" text-anchor="middle" font-family="Arial">${esc(labels[i])}</text>`;
   });
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
 }
 
 function pdfLineChart(labels, series, o={}){
-  const w=o.w||330, h=o.h||150, pl=30, pr=10, pt=16, pb=22;
+  const w=o.w||330, h=o.h||140, pl=30, pr=8, pt=14, pb=20;
   const all = series.flatMap(s=>s.vals).filter(v=>v!=null);
   let min = o.min!=null ? o.min : Math.min(...all), max = o.max!=null ? o.max : Math.max(...all);
   if(o.min==null || o.max==null){
@@ -2507,20 +2506,15 @@ function pdfLineChart(labels, series, o={}){
   const n = labels.length;
   const X = i => n===1 ? (pl+(w-pl-pr)/2) : pl + (w-pl-pr) * (i/(n-1));
   const Y = v => pt + (h-pt-pb) * (1 - (v-min)/(max-min));
-  let s = pdfGrid(w,h,pl,pr,pt,pb,min,max,4,o.fmtY);
+  let s = pdfGrid(w,h,pl,pr,pt,pb,min,max,3,o.fmtY);
   const step = n>8 ? Math.ceil(n/8) : 1;
-  labels.forEach((l,i)=>{ if(i%step===0 || i===n-1) s += `<text x="${X(i)}" y="${h-pb+11}" font-size="8" fill="${PDF_COR.txt}" text-anchor="middle" font-family="Arial">${esc(l)}</text>`; });
-  series.forEach((se,si)=>{
+  labels.forEach((l,i)=>{ if(i%step===0 || i===n-1) s += `<text x="${X(i)}" y="${h-pb+11}" font-size="8" fill="${PDF_COR.mid}" text-anchor="middle" font-family="Arial">${esc(l)}</text>`; });
+  series.forEach(se=>{
     const pts = se.vals.map((v,i)=> v==null ? null : [X(i), Y(v), v]).filter(Boolean);
     if(!pts.length) return;
-    if(pts.length>1){
-      if(series.length===1){
-        s += `<polygon points="${pts[0][0]},${h-pb} ${pts.map(p=>p[0]+','+p[1]).join(' ')} ${pts[pts.length-1][0]},${h-pb}" fill="${se.color}" opacity="0.15"/>`;
-      }
-      s += `<polyline points="${pts.map(p=>p[0]+','+p[1]).join(' ')}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    }
+    if(pts.length>1) s += `<polyline points="${pts.map(p=>p[0]+','+p[1]).join(' ')}" fill="none" stroke="${se.color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
     pts.forEach((p,pi)=>{
-      s += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#fff" stroke="${se.color}" stroke-width="2"/>`;
+      s += `<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="#fff" stroke="${se.color}" stroke-width="1.8"/>`;
       if(series.length===1 && (pts.length<=8 || pi===pts.length-1 || pi===0)){
         s += `<text x="${p[0]}" y="${p[1]-7}" font-size="8" font-weight="700" fill="${PDF_COR.dark}" text-anchor="middle" font-family="Arial">${o.fmtV?o.fmtV(p[2]):fmt(p[2])}</text>`;
       }
@@ -2528,59 +2522,60 @@ function pdfLineChart(labels, series, o={}){
   });
   let legenda = '';
   if(series.length>1){
-    legenda = `<div style="font-size:9px;color:${PDF_COR.txt};margin-top:2px">` +
-      series.map(se=>`<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${se.color};margin-right:3px"></span>${esc(se.name)}`).join('&nbsp;&nbsp;&nbsp;') + `</div>`;
+    legenda = `<div style="font-size:9px;color:${PDF_COR.mid};margin-top:2px">` +
+      series.map(se=>`<span style="display:inline-block;width:14px;height:2px;background:${se.color};margin-right:4px;vertical-align:middle"></span>${esc(se.name)}`).join('&nbsp;&nbsp;&nbsp;&nbsp;') + `</div>`;
   }
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${s}</svg>${legenda}`;
 }
 
 function pdfHBars(items, o={}){
-  const w=o.w||330, rowH=20, h=items.length*rowH+4, lw=92, pr=34;
+  const w=o.w||330, rowH=19, h=items.length*rowH+2, lw=92, pr=28;
   const max = Math.max(1, ...items.map(i=>i.v));
   let s = '';
   items.forEach((it,i)=>{
-    const y = i*rowH+2, bw = (w-lw-pr) * (it.v/max);
-    s += `<text x="0" y="${y+12}" font-size="9" fill="${PDF_COR.dark}" font-family="Arial">${esc(it.l.length>16 ? it.l.slice(0,15)+'…' : it.l)}</text>
-          <rect x="${lw}" y="${y+2}" width="${w-lw-pr}" height="11" rx="3" fill="#F3F4F6"/>
-          <rect x="${lw}" y="${y+2}" width="${Math.max(bw,2)}" height="11" rx="3" fill="${o.color||PDF_COR.pri}"/>
-          <text x="${w-pr+5}" y="${y+12}" font-size="9" font-weight="700" fill="${PDF_COR.dark}" font-family="Arial">${it.v}</text>`;
+    const y = i*rowH+1, bw = (w-lw-pr) * (it.v/max);
+    s += `<text x="0" y="${y+11}" font-size="9" fill="${PDF_COR.dark}" font-family="Arial">${esc(it.l.length>16 ? it.l.slice(0,15)+'…' : it.l)}</text>
+          <rect x="${lw}" y="${y+4}" width="${w-lw-pr}" height="4" rx="2" fill="${PDF_COR.claro}"/>
+          <rect x="${lw}" y="${y+4}" width="${Math.max(bw,3)}" height="4" rx="2" fill="${i===0 ? PDF_COR.pri : PDF_COR.dark}"/>
+          <text x="${w-pr+6}" y="${y+11}" font-size="9" font-weight="700" fill="${PDF_COR.dark}" font-family="Arial">${it.v}</text>`;
   });
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
 }
 
-function pdfGauge(pct, cor, centro, sub){
-  const S=130, r=48, c=2*Math.PI*r, off=c*(1-Math.min(100,pct)/100);
+function pdfGauge(pct, centro, sub){
+  const S=116, r=46, c=2*Math.PI*r, off=c*(1-Math.min(100,pct)/100);
   return `<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="${S/2}" cy="${S/2}" r="${r}" fill="none" stroke="#F3F4F6" stroke-width="14"/>
-    <circle cx="${S/2}" cy="${S/2}" r="${r}" fill="none" stroke="${cor}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 ${S/2} ${S/2})"/>
-    <text x="${S/2}" y="${S/2+4}" font-size="22" font-weight="800" fill="${PDF_COR.dark}" text-anchor="middle" font-family="Arial">${centro}</text>
-    <text x="${S/2}" y="${S/2+19}" font-size="8" fill="${PDF_COR.txt}" text-anchor="middle" font-family="Arial">${sub}</text></svg>`;
+    <circle cx="${S/2}" cy="${S/2}" r="${r}" fill="none" stroke="${PDF_COR.claro}" stroke-width="8"/>
+    <circle cx="${S/2}" cy="${S/2}" r="${r}" fill="none" stroke="${PDF_COR.pri}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 ${S/2} ${S/2})"/>
+    <text x="${S/2}" y="${S/2+6}" font-size="22" font-weight="800" fill="${PDF_COR.dark}" text-anchor="middle" font-family="Arial">${centro}</text>
+    <text x="${S/2}" y="${S/2+19}" font-size="8" fill="${PDF_COR.mid}" text-anchor="middle" font-family="Arial">${sub}</text></svg>`;
 }
 
 function pdfDonut(segs){
-  const S=130, r=48, c=2*Math.PI*r, tot = segs.reduce((t,s)=>t+s.v,0) || 1;
+  const S=116, r=46, c=2*Math.PI*r, tot = segs.reduce((t,s)=>t+s.v,0) || 1;
   let acc = 0, arcs = '';
   segs.forEach(sg=>{
     const len = c * (sg.v/tot);
-    arcs += `<circle cx="${S/2}" cy="${S/2}" r="${r}" fill="none" stroke="${sg.cor}" stroke-width="16" stroke-dasharray="${len} ${c-len}" stroke-dashoffset="${-acc}" transform="rotate(-90 ${S/2} ${S/2})"/>`;
+    if(len > 0) arcs += `<circle cx="${S/2}" cy="${S/2}" r="${r}" fill="none" stroke="${sg.cor}" stroke-width="8" stroke-dasharray="${len} ${c-len}" stroke-dashoffset="${-acc}" transform="rotate(-90 ${S/2} ${S/2})"/>`;
     acc += len;
   });
-  return `<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" xmlns="http://www.w3.org/2000/svg">${arcs}
-    <text x="${S/2}" y="${S/2+4}" font-size="20" font-weight="800" fill="${PDF_COR.dark}" text-anchor="middle" font-family="Arial">${tot}</text>
-    <text x="${S/2}" y="${S/2+17}" font-size="8" fill="${PDF_COR.txt}" text-anchor="middle" font-family="Arial">treinos</text></svg>`;
+  return `<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="${S/2}" cy="${S/2}" r="${r}" fill="none" stroke="${PDF_COR.claro}" stroke-width="8"/>${arcs}
+    <text x="${S/2}" y="${S/2+6}" font-size="22" font-weight="800" fill="${PDF_COR.dark}" text-anchor="middle" font-family="Arial">${tot}</text>
+    <text x="${S/2}" y="${S/2+19}" font-size="8" fill="${PDF_COR.mid}" text-anchor="middle" font-family="Arial">treinos</text></svg>`;
 }
 
 function pdfCard(titulo, sub, corpo){
-  return `<div style="width:349px;box-sizing:border-box;border:1px solid ${PDF_COR.cinza};border-radius:10px;padding:10px 10px 8px;background:#fff">
-    <div style="font-size:11px;font-weight:700;color:${PDF_COR.dark}">${titulo}</div>
-    <div style="font-size:9px;color:${PDF_COR.txt};margin:1px 0 6px;min-height:11px">${sub||''}</div>
+  return `<div style="width:349px;box-sizing:border-box;border-top:1px solid ${PDF_COR.linha};padding-top:9px">
+    <div style="font-size:10.5px;font-weight:700;color:${PDF_COR.dark}">${titulo}</div>
+    <div style="font-size:9px;color:${PDF_COR.mid};margin:2px 0 8px;min-height:11px">${sub||''}</div>
     ${corpo}</div>`;
 }
 
 function pdfSecao(t){
-  return `<div style="display:flex;align-items:center;gap:8px;margin:18px 0 10px">
-    <div style="width:4px;height:16px;background:${PDF_COR.pri};border-radius:2px"></div>
-    <div style="font-size:13px;font-weight:800;color:${PDF_COR.dark};letter-spacing:-0.01em">${t}</div></div>`;
+  return `<div style="margin:22px 0 10px;display:flex;align-items:center;gap:8px">
+    <div style="width:14px;height:3px;background:${PDF_COR.pri}"></div>
+    <div style="font-size:9.5px;font-weight:700;color:${PDF_COR.dark};letter-spacing:.12em;text-transform:uppercase">${t}</div></div>`;
 }
 
 function gerarRelatorioPDF(id, btn){
@@ -2590,7 +2585,6 @@ function gerarRelatorioPDF(id, btn){
   const hAsc = [...hList].reverse();                                              // cronológico
   const totalTreinos = hList.length;
   const mesAtual = mesAt();
-  const treinosMes = hList.filter(i => i.d && i.d.startsWith(mesAtual)).length;
   const musc = hAsc.filter(w => w.tipo !== 'corrida');
   const corr = hAsc.filter(w => w.tipo === 'corrida');
   let totalVolumeKg = 0; musc.forEach(w => totalVolumeKg += volW(w));
@@ -2603,11 +2597,8 @@ function gerarRelatorioPDF(id, btn){
   const cooperAtual = cooperList[0] || null;
   const cooperInicial = cooperList.length > 1 ? cooperList[cooperList.length - 1] : null;
   const paces = calcularPacesCooper(id);
-  const valorMensal = (perfil && perfil.valor) || 0;
-  const pago = pagou(id, mesAtual);
 
   /* ---------- Dados dos gráficos ---------- */
-  // 1) Treinos por semana (últimas 8)
   const seg = new Date(); seg.setHours(0,0,0,0); seg.setDate(seg.getDate() - ((seg.getDay()+6)%7));
   const semLabels = [], semVals = [];
   for(let i=7;i>=0;i--){
@@ -2620,7 +2611,6 @@ function gerarRelatorioPDF(id, btn){
   for(let i = semVals.length-1; i>=0; i--){ if(semVals[i] > 0) sequencia++; else if(i === semVals.length-1) continue; else break; }
   const mediaSem = semVals.reduce((a,b)=>a+b,0) / semVals.length;
 
-  // 2) Volume por treino (últimos 10 de musculação)
   const volSerie = musc.slice(-10).map(w => ({ l: dt(w.d), v: Math.round(volW(w)) }));
   let tendVol = null;
   if(musc.length >= 4){
@@ -2632,7 +2622,6 @@ function gerarRelatorioPDF(id, btn){
   }
   const melhorVol = musc.length ? musc.reduce((m,w)=> volW(w) > volW(m) ? w : m, musc[0]) : null;
 
-  // 3) Grupos musculares (séries de trabalho, últimos 30 treinos de musculação)
   const grp = {};
   musc.slice(-30).forEach(w => (w.ex||[]).forEach(x => {
     const g = (x.grupo || '').trim(); if(!g) return;
@@ -2640,190 +2629,188 @@ function gerarRelatorioPDF(id, btn){
   }));
   const grpItens = Object.entries(grp).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v).slice(0,7);
 
-  // 4) PSE e prontidão
   const pseSerie = hAsc.filter(w => w.pse != null).slice(-10);
   const mediaPse = pseSerie.length ? pseSerie.reduce((t,w)=>t+Number(w.pse),0)/pseSerie.length : null;
   const readSerie = hAsc.filter(w => w.readiness).slice(-10);
-
-  // 5) Peso / Cooper
   const anamAsc = [...anamList].reverse().filter(a => parseFloat(a.peso) > 0);
   const cooperAsc = [...cooperList].reverse().filter(c => c.dist > 0);
 
   /* ---------- Cards de gráficos ---------- */
   const cards = [];
   if(totalTreinos){
-    cards.push(pdfCard('Frequência semanal', `Últimas 8 semanas · média ${fmt(mediaSem)} treinos/sem`, pdfBarChart(semLabels, semVals)));
+    cards.push(pdfCard('Frequência semanal', `Últimas 8 semanas · média de ${fmt(mediaSem)} treinos por semana`,
+      pdfBarChart(semLabels, semVals, {colors: semVals.map((v,i)=> i===semVals.length-1 ? PDF_COR.pri : PDF_COR.gris)})));
 
-    const corAd = ad.pct >= 80 ? PDF_COR.verde : ad.pct >= 50 ? PDF_COR.ambar : PDF_COR.verm;
-    cards.push(pdfCard('Aderência do mês', `Meta baseada na frequência semanal da anamnese`,
-      `<div style="display:flex;align-items:center;gap:14px">${pdfGauge(ad.pct, corAd, ad.pct+'%', 'da meta')}
-        <div style="font-size:10px;color:#333;line-height:1.7">
-          <div><b style="font-size:16px">${ad.treinosMes}</b> <span style="color:${PDF_COR.txt}">de ${ad.metaMes} treinos</span></div>
-          <div style="color:${PDF_COR.txt}">Sequência: <b style="color:${PDF_COR.dark}">${sequencia}</b> sem. seguidas</div>
+    cards.push(pdfCard('Aderência do mês', 'Meta baseada na frequência informada na anamnese',
+      `<div style="display:flex;align-items:center;gap:16px">${pdfGauge(ad.pct, ad.pct+'%', 'da meta')}
+        <div style="font-size:10px;color:${PDF_COR.mid};line-height:1.8">
+          <div><b style="font-size:17px;color:${PDF_COR.dark}">${ad.treinosMes}</b> de ${ad.metaMes} treinos</div>
+          <div>Sequência: <b style="color:${PDF_COR.dark}">${sequencia}</b> ${sequencia===1?'semana':'semanas'}</div>
         </div></div>`));
 
     if(volSerie.length){
-      cards.push(pdfCard('Volume por treino (kg)', tendVol!==null ? `Tendência recente: <b style="color:${tendVol>=0?PDF_COR.verde:PDF_COR.verm}">${tendVol>=0?'▲ +':'▼ '}${tendVol}%</b> vs. treinos anteriores` : 'Últimos treinos de musculação',
-        pdfLineChart(volSerie.map(v=>v.l), [{name:'Volume', color:PDF_COR.azul, vals: volSerie.map(v=>v.v)}], {min:0, fmtV:v=>fmt(v), fmtY:v=>Math.round(v)})));
+      cards.push(pdfCard('Volume por treino (kg)', tendVol!==null ? `Tendência recente: <b style="color:${PDF_COR.dark}">${tendVol>=0?'▲ +':'▼ '}${tendVol}%</b>` : 'Últimos treinos de musculação',
+        pdfLineChart(volSerie.map(v=>v.l), [{name:'Volume', color:PDF_COR.dark, vals: volSerie.map(v=>v.v)}], {min:0, fmtV:v=>fmt(v), fmtY:v=>Math.round(v)})));
     }
 
-    cards.push(pdfCard('Tipos de treino', 'Distribuição de todo o histórico',
-      `<div style="display:flex;align-items:center;gap:14px">${pdfDonut([{v:musc.length,cor:PDF_COR.pri},{v:corr.length,cor:PDF_COR.azul}])}
-        <div style="font-size:10px;line-height:2">
-          <div><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${PDF_COR.pri};margin-right:5px"></span>Musculação <b>${musc.length}</b></div>
-          <div><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${PDF_COR.azul};margin-right:5px"></span>Corrida <b>${corr.length}</b></div>
+    cards.push(pdfCard('Tipos de treino', 'Todo o histórico',
+      `<div style="display:flex;align-items:center;gap:16px">${pdfDonut([{v:musc.length,cor:PDF_COR.pri},{v:corr.length,cor:PDF_COR.dark}])}
+        <div style="font-size:10px;line-height:2;color:${PDF_COR.mid}">
+          <div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${PDF_COR.pri};margin-right:6px"></span>Musculação <b style="color:${PDF_COR.dark}">${musc.length}</b></div>
+          <div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${PDF_COR.dark};margin-right:6px"></span>Corrida <b style="color:${PDF_COR.dark}">${corr.length}</b></div>
         </div></div>`));
 
     if(grpItens.length) cards.push(pdfCard('Séries por grupo muscular', 'Últimos 30 treinos de musculação', pdfHBars(grpItens)));
 
     if(pseSerie.length){
-      cards.push(pdfCard('Esforço percebido (PSE)', `Média ${fmt(mediaPse)}/10 · verde leve, amarelo moderado, vermelho intenso`,
-        pdfBarChart(pseSerie.map(w=>dt(w.d)), pseSerie.map(w=>Number(w.pse)), {colors: pseSerie.map(w => w.pse>=8 ? PDF_COR.verm : w.pse>=5 ? PDF_COR.pri : PDF_COR.verde)})));
+      cards.push(pdfCard('Esforço percebido (PSE)', `Média de ${fmt(mediaPse)}/10 · em amarelo, treinos muito intensos (8 ou mais)`,
+        pdfBarChart(pseSerie.map(w=>dt(w.d)), pseSerie.map(w=>Number(w.pse)), {colors: pseSerie.map(w => w.pse>=8 ? PDF_COR.pri : PDF_COR.gris)})));
     }
 
     if(readSerie.length){
-      cards.push(pdfCard('Disposição × Sono', 'Escala de 1 a 5 antes de cada treino',
+      cards.push(pdfCard('Disposição e sono', 'Escala de 1 a 5 antes de cada treino',
         pdfLineChart(readSerie.map(w=>dt(w.d)), [
-          {name:'Disposição', color:PDF_COR.verde, vals: readSerie.map(w=>Number(w.readiness.disp)||null)},
-          {name:'Sono', color:PDF_COR.azul, vals: readSerie.map(w=>Number(w.readiness.sono)||null)}
+          {name:'Disposição', color:PDF_COR.dark, vals: readSerie.map(w=>Number(w.readiness.disp)||null)},
+          {name:'Sono', color:'#9CA3AF', vals: readSerie.map(w=>Number(w.readiness.sono)||null)}
         ], {min:1, max:5, fmtY:v=>Math.round(v)})));
     }
   }
   if(anamAsc.length >= 2){
-    const p0 = parseFloat(anamAsc[0].peso), p1 = parseFloat(anamAsc[anamAsc.length-1].peso), dp = p1-p0;
-    cards.push(pdfCard('Evolução do peso (kg)', `Variação total: <b>${dp>=0?'+':''}${fmt(dp)} kg</b>`,
-      pdfLineChart(anamAsc.map(a=>dt(a.d)), [{name:'Peso', color:PDF_COR.ambar, vals: anamAsc.map(a=>parseFloat(a.peso))}])));
+    const dp = parseFloat(anamAsc[anamAsc.length-1].peso) - parseFloat(anamAsc[0].peso);
+    cards.push(pdfCard('Evolução do peso (kg)', `Variação total: <b style="color:${PDF_COR.dark}">${dp>=0?'+':''}${fmt(dp)} kg</b>`,
+      pdfLineChart(anamAsc.map(a=>dt(a.d)), [{name:'Peso', color:PDF_COR.dark, vals: anamAsc.map(a=>parseFloat(a.peso))}])));
   }
   if(cooperAsc.length >= 2){
     const c0 = cooperAsc[0], c1 = cooperAsc[cooperAsc.length-1];
-    cards.push(pdfCard('Teste de Cooper (m)', `Evolução: <b>${c1.dist-c0.dist>=0?'+':''}${c1.dist-c0.dist} m</b> · VO₂máx ${fmt(c0.vo2||0)} → ${fmt(c1.vo2||0)}`,
-      pdfLineChart(cooperAsc.map(c=>dt(c.d)), [{name:'Distância', color:PDF_COR.verde, vals: cooperAsc.map(c=>c.dist)}], {fmtV:v=>Math.round(v), fmtY:v=>Math.round(v)})));
+    cards.push(pdfCard('Teste de Cooper (m)', `Evolução: <b style="color:${PDF_COR.dark}">${c1.dist-c0.dist>=0?'+':''}${c1.dist-c0.dist} m</b> · VO₂máx ${fmt(c0.vo2||0)} → ${fmt(c1.vo2||0)}`,
+      pdfLineChart(cooperAsc.map(c=>dt(c.d)), [{name:'Distância', color:PDF_COR.dark, vals: cooperAsc.map(c=>c.dist)}], {fmtV:v=>Math.round(v), fmtY:v=>Math.round(v)})));
   }
   let graficosHTML = '';
   for(let i=0;i<cards.length;i+=2){
-    graficosHTML += `<div class="pdf-avoid" style="display:flex;gap:12px;margin-bottom:12px;align-items:stretch">${cards[i]}${cards[i+1] || '<div style="width:349px"></div>'}</div>`;
+    graficosHTML += `<div class="pdf-avoid" style="display:flex;gap:20px;margin-bottom:16px;align-items:flex-start">${cards[i]}${cards[i+1] || '<div style="width:349px"></div>'}</div>`;
   }
 
-  /* ---------- Destaques automáticos ---------- */
+  /* ---------- Destaques ---------- */
   const destaques = [];
   if(totalTreinos){
-    if(sequencia >= 2) destaques.push(`🔥 <b>${sequencia} semanas seguidas</b> treinando — ótima consistência.`);
-    if(ad.pct >= 100) destaques.push(`🎯 Meta mensal de treinos <b>batida</b> (${ad.treinosMes}/${ad.metaMes}).`);
-    else if(ad.pct < 50) destaques.push(`⚠️ Aderência do mês em <b>${ad.pct}%</b> — vale reforçar a rotina.`);
-    if(tendVol !== null) destaques.push(tendVol >= 0 ? `📈 Volume de carga <b>subiu ${tendVol}%</b> nos treinos recentes.` : `📉 Volume de carga <b>caiu ${Math.abs(tendVol)}%</b> nos treinos recentes.`);
-    if(melhorVol) destaques.push(`🏆 Maior volume: <b>${fmt(volW(melhorVol))} kg</b> em "${esc(melhorVol.n)}" (${dtFull(melhorVol.d)}).`);
-    if(mediaPse !== null && mediaPse >= 8.5) destaques.push(`🥵 PSE médio alto (<b>${fmt(mediaPse)}/10</b>) — atenção à recuperação.`);
+    if(sequencia >= 2) destaques.push(`<b>${sequencia} semanas seguidas</b> treinando. Ótima consistência.`);
+    if(ad.pct >= 100) destaques.push(`Meta mensal de treinos <b>atingida</b> (${ad.treinosMes}/${ad.metaMes}).`);
+    else if(ad.pct < 50) destaques.push(`Aderência do mês em <b>${ad.pct}%</b>. Vamos retomar a rotina.`);
+    if(tendVol !== null) destaques.push(tendVol >= 0 ? `Volume de carga <b>subiu ${tendVol}%</b> nos treinos recentes.` : `Volume de carga <b>caiu ${Math.abs(tendVol)}%</b> nos treinos recentes.`);
+    if(melhorVol) destaques.push(`Maior volume: <b>${fmt(volW(melhorVol))} kg</b> em "${esc(melhorVol.n)}" (${dtFull(melhorVol.d)}).`);
+    if(mediaPse !== null && mediaPse >= 8.5) destaques.push(`PSE médio alto (<b>${fmt(mediaPse)}/10</b>). Atenção à recuperação.`);
   }
   const destaquesHTML = destaques.length ? `
-    <div class="pdf-avoid" style="background:#FFFBEA;border:1px solid #F5E08A;border-radius:10px;padding:10px 14px;font-size:10.5px;line-height:1.8;color:#333">
-      ${destaques.map(d=>`<div>${d}</div>`).join('')}</div>` : '';
+    <div class="pdf-avoid" style="font-size:10.5px;line-height:1.9;color:#333">
+      ${destaques.map(d=>`<div style="display:flex;gap:8px"><span style="color:${PDF_COR.pri};font-weight:800">—</span><span>${d}</span></div>`).join('')}</div>` : '';
 
-  /* ---------- Anamnese / Cooper (resumo) ---------- */
+  /* ---------- Anamnese / Cooper ---------- */
+  const linhaInfo = (rot, val) => `<div style="display:flex;padding:4px 0;border-bottom:1px solid ${PDF_COR.claro}"><div style="width:130px;color:${PDF_COR.mid}">${rot}</div><div style="flex:1;color:${PDF_COR.dark}">${val}</div></div>`;
   let anamneseHTML = '';
   if(anamAtual){
     const imc = calcImcInfo(anamAtual.alt, anamAtual.peso);
-    anamneseHTML = `${pdfSecao('Avaliação / Anamnese')}
-      <div class="pdf-avoid" style="background:#F8F8F8;padding:10px 12px;border-radius:8px;font-size:10.5px;line-height:1.65">
-        <div><b>Data:</b> ${dtFull(anamAtual.d)} · <b>Peso:</b> ${anamAtual.peso} kg · <b>Altura:</b> ${anamAtual.alt} m · <b>IMC:</b> ${imc.text}</div>
-        <div><b>Objetivo:</b> ${esc(anamAtual.obj || '-')} · <b>Frequência:</b> ${esc(anamAtual.dias || '-')} · <b>Tempo/sessão:</b> ${esc(anamAtual.tempo || '-')}</div>
-        <div><b>Dores / limitações:</b> ${esc(anamAtual.dor || 'Nenhuma')}</div>
-        ${anamInicial ? `<div style="color:#555"><b>Desde a 1ª avaliação (${dtFull(anamInicial.d)}):</b> ${anamInicial.peso} kg → ${anamAtual.peso} kg</div>` : ''}
+    anamneseHTML = `${pdfSecao('Avaliação')}
+      <div class="pdf-avoid" style="font-size:10.5px">
+        ${linhaInfo('Data', dtFull(anamAtual.d))}
+        ${linhaInfo('Peso · Altura', `${anamAtual.peso} kg · ${anamAtual.alt} m`)}
+        ${linhaInfo('IMC', imc.text)}
+        ${linhaInfo('Objetivo', esc(anamAtual.obj || '-'))}
+        ${linhaInfo('Frequência · Tempo', `${esc(anamAtual.dias || '-')} · ${esc(anamAtual.tempo || '-')}`)}
+        ${linhaInfo('Dores / limitações', esc(anamAtual.dor || 'Nenhuma'))}
+        ${anamInicial ? linhaInfo('Desde ' + dtFull(anamInicial.d), `${anamInicial.peso} kg → ${anamAtual.peso} kg`) : ''}
       </div>`;
   }
   let cooperHTML = '';
   if(cooperAtual){
-    const zonas = paces ? ['Z1','Z2','Z3','Z4','Z5'].map((z,i)=>{
-      const cor = ['#93C5FD','#86EFAC','#FDE047','#FDBA74','#FCA5A5'][i];
-      return `<div style="flex:1;background:${cor};border-radius:6px;padding:5px 4px;text-align:center"><div style="font-size:9px;font-weight:800">${z}</div><div style="font-size:9px">${paces[z]}</div></div>`;
-    }).join('') : '';
-    cooperHTML = `${pdfSecao('Teste de Cooper · Ritmos por zona')}
-      <div class="pdf-avoid" style="background:#F8F8F8;padding:10px 12px;border-radius:8px;font-size:10.5px;line-height:1.65">
-        <div><b>Último teste (${dtFull(cooperAtual.d)}):</b> ${cooperAtual.dist} m · VO₂máx ${fmt(cooperAtual.vo2)} ml/kg/min</div>
-        ${cooperInicial ? `<div><b>1º teste (${dtFull(cooperInicial.d)}):</b> ${cooperInicial.dist} m · Evolução ${(cooperAtual.dist-cooperInicial.dist)>=0?'+':''}${cooperAtual.dist-cooperInicial.dist} m</div>` : ''}
-        ${zonas ? `<div style="display:flex;gap:6px;margin-top:8px">${zonas}</div>` : ''}
+    const zonas = paces ? ['Z1','Z2','Z3','Z4','Z5'].map(z =>
+      `<div style="flex:1;border:1px solid ${PDF_COR.linha};border-radius:4px;padding:6px 4px;text-align:center"><div style="font-size:9px;font-weight:800;color:${PDF_COR.dark}">${z}</div><div style="font-size:9px;color:${PDF_COR.mid};margin-top:1px">${paces[z]}</div></div>`).join('') : '';
+    cooperHTML = `${pdfSecao('Teste de Cooper')}
+      <div class="pdf-avoid" style="font-size:10.5px">
+        ${linhaInfo('Último teste', `${dtFull(cooperAtual.d)} · ${cooperAtual.dist} m · VO₂máx ${fmt(cooperAtual.vo2)}`)}
+        ${cooperInicial ? linhaInfo('1º teste', `${dtFull(cooperInicial.d)} · ${cooperInicial.dist} m (${(cooperAtual.dist-cooperInicial.dist)>=0?'+':''}${cooperAtual.dist-cooperInicial.dist} m)`) : ''}
+        ${zonas ? `<div style="display:flex;gap:6px;margin-top:10px">${zonas}</div>` : ''}
       </div>`;
   }
 
-  /* ---------- Histórico detalhado (15 mais recentes) ---------- */
+  /* ---------- Histórico ---------- */
   const historicoHTML = hList.slice(0, 15).map(w => {
     const isRun = w.tipo === 'corrida';
     const r = w.readiness;
-    const readinessLine = r ? `<div style="font-size:9.5px;color:#666;margin:3px 0 2px">Disposição: ${r.disp||'-'}/5 · Sono: ${r.sono||'-'}/5 · Dor: ${esc(r.dor || 'Nenhuma')}</div>` : '';
-    const pseLine = w.pse != null ? `<div style="font-size:9.5px;color:#666">Esforço geral (PSE): ${w.pse}/10</div>` : '';
+    const meta = [];
+    if(r) meta.push(`Disposição ${r.disp||'-'}/5`, `Sono ${r.sono||'-'}/5`, `Dor: ${esc(r.dor || 'Nenhuma')}`);
+    if(w.pse != null) meta.push(`PSE ${w.pse}/10`);
     const cm = (cms(id) || {})[w.id];
-    const comentLine = cm ? `<div style="font-size:9.5px;color:#1d4ed8;margin-top:3px;font-style:italic">Comentário do treinador: ${esc(cm)}</div>` : '';
+    const comentLine = cm ? `<div style="font-size:9.5px;color:${PDF_COR.mid};margin-top:4px;font-style:italic">Treinador: ${esc(cm)}</div>` : '';
     let body = '';
     if(isRun){
-      body = (w.ex || []).map(x => `<div style="margin:2px 0">• <b>${esc(x.e)}</b> — Zona ${esc(x.zona||'-')} · Alvo: ${esc(x.dist||x.alvo||'-')} · Realizado: <b>${esc(x.realizado||'Concluído')}</b></div>`).join('') || '<div style="color:#888">Sem blocos registrados</div>';
+      body = (w.ex || []).map(x => `<div style="margin:2px 0">${esc(x.e)} · Zona ${esc(x.zona||'-')} · Alvo ${esc(x.dist||x.alvo||'-')} · Realizado <b>${esc(x.realizado||'Concluído')}</b></div>`).join('') || `<div style="color:${PDF_COR.mid}">Sem blocos registrados</div>`;
     } else {
       body = (w.ex || []).map(x => {
         const seriesTxt = (x.s || []).map((s, si) => {
           const reps = (s.rf !== undefined && s.rf !== '') ? s.rf : (s.r || 0);
           const rpe = (s.rpef !== undefined && s.rpef !== '') ? s.rpef : (s.rpe || '');
           const tipo = s.t && s.t !== 'N' ? ` [${s.t}]` : '';
-          return `S${si+1}${tipo}: ${fmt(s.kg||0)}kg × ${reps}${rpe ? ' (RPE '+rpe+')' : ''}`;
-        }).join(' · ');
-        const nota = x.nota ? `<div style="font-size:9.5px;color:#555;margin-left:8px">Nota: ${esc(x.nota)}</div>` : '';
-        return `<div style="margin:3px 0"><b>${esc(x.e)}</b><br><span style="color:#444;font-size:10px">${seriesTxt || 'Sem séries'}</span>${nota}</div>`;
-      }).join('') || '<div style="color:#888">Sem exercícios registrados</div>';
+          return `${fmt(s.kg||0)}kg × ${reps}${tipo}${rpe ? ' (RPE '+rpe+')' : ''}`;
+        }).join('  ·  ');
+        const nota = x.nota ? `<div style="font-size:9.5px;color:${PDF_COR.mid}">Nota: ${esc(x.nota)}</div>` : '';
+        return `<div style="margin:4px 0"><b>${esc(x.e)}</b><div style="color:${PDF_COR.mid};font-size:9.5px">${seriesTxt || 'Sem séries'}</div>${nota}</div>`;
+      }).join('') || `<div style="color:${PDF_COR.mid}">Sem exercícios registrados</div>`;
     }
     return `
-      <div class="pdf-avoid" style="margin-bottom:10px;padding:8px 10px;border:1px solid #EEE;border-left:4px solid ${isRun ? PDF_COR.azul : PDF_COR.pri};border-radius:6px;font-size:10.5px">
-        <div style="font-size:11.5px;font-weight:700;color:#111">${isRun ? 'Corrida' : 'Musculação'} — ${esc(w.n)}</div>
-        <div style="font-size:10px;color:#555;margin:2px 0">${dtFull(w.d)} · Duração ${mmss(w.dur || 0)}${!isRun ? ' · Volume ' + fmt(volW(w)) + ' kg' : ''}</div>
-        ${readinessLine}${pseLine}
-        <div style="margin-top:5px">${body}</div>
+      <div class="pdf-avoid" style="padding:9px 0;border-bottom:1px solid ${PDF_COR.linha};font-size:10.5px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <div style="font-size:11px;font-weight:700">${esc(w.n)} <span style="font-weight:400;color:${PDF_COR.mid}">· ${isRun ? 'Corrida' : 'Musculação'}</span></div>
+          <div style="font-size:9.5px;color:${PDF_COR.mid}">${dtFull(w.d)} · ${mmss(w.dur || 0)}${!isRun ? ' · ' + fmt(volW(w)) + ' kg' : ''}</div>
+        </div>
+        ${meta.length ? `<div style="font-size:9px;color:#9CA3AF;margin:2px 0 4px">${meta.join(' · ')}</div>` : ''}
+        <div>${body}</div>
         ${comentLine}
       </div>`;
   }).join('');
 
-  /* ---------- Montagem do documento ---------- */
-  const kpi = (rot, val, sub, cor) => `
-    <div style="flex:1;background:#fff;border:1px solid ${PDF_COR.cinza};border-top:3px solid ${cor};border-radius:8px;padding:9px 6px;text-align:center">
-      <div style="font-size:8.5px;color:${PDF_COR.txt};text-transform:uppercase;letter-spacing:.05em">${rot}</div>
-      <div style="font-size:19px;font-weight:800;margin-top:3px;color:#111">${val}</div>
-      <div style="font-size:8.5px;color:#9CA3AF;min-height:10px">${sub||''}</div></div>`;
+  /* ---------- Montagem ---------- */
+  const kpi = (rot, val, sub, primeiro) => `
+    <div style="flex:1;padding:2px 0 2px ${primeiro?0:14}px;${primeiro?'':`border-left:1px solid ${PDF_COR.linha};`}">
+      <div style="font-size:8.5px;color:${PDF_COR.mid};text-transform:uppercase;letter-spacing:.08em">${rot}</div>
+      <div style="font-size:22px;font-weight:800;margin-top:4px;color:${PDF_COR.dark}">${val}</div>
+      <div style="font-size:8.5px;color:#9CA3AF;margin-top:1px">${sub||''}</div></div>`;
 
   const element = document.createElement('div');
   // IMPORTANTE: sem position:absolute / left negativo (causava PDF em branco)
   element.style.cssText = 'width:718px;box-sizing:border-box;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:11px;';
   element.innerHTML = `
-    <div style="background:#111;color:#fff;border-radius:12px;padding:16px 20px;margin-bottom:14px;border-bottom:4px solid ${PDF_COR.pri}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-end">
-        <div>
-          <div style="font-size:11px;color:${PDF_COR.pri};font-weight:700;letter-spacing:.12em;text-transform:uppercase">Reis Personal</div>
-          <div style="font-size:20px;font-weight:800;margin-top:3px">Relatório de Desempenho</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:14px;border-bottom:1px solid ${PDF_COR.dark}">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <div style="width:14px;height:3px;background:${PDF_COR.pri}"></div>
+          <div style="font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase">Reis Personal</div>
         </div>
-        <div style="text-align:right;font-size:10px;color:#D1D5DB">
-          <div>Gerado em ${new Date().toLocaleDateString('pt-BR')}</div>
-          <div>Referência: ${mesAtual.split('-').reverse().join('/')}</div>
-        </div>
+        <div style="font-size:24px;font-weight:800;letter-spacing:-0.02em">${esc(nomeAluno)}</div>
+        <div style="font-size:11px;color:${PDF_COR.mid};margin-top:3px">Relatório de desempenho</div>
+      </div>
+      <div style="text-align:right;font-size:9.5px;color:${PDF_COR.mid};line-height:1.6;padding-top:2px">
+        <div>Gerado em ${new Date().toLocaleDateString('pt-BR')}</div>
+        <div>Referência ${mesAtual.split('-').reverse().join('/')}</div>
       </div>
     </div>
 
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <div style="font-size:17px;font-weight:800">${esc(nomeAluno)}</div>
-      <div style="font-size:10px;padding:4px 10px;border-radius:999px;background:${pago?'#DCFCE7':'#FEF3C7'};color:${pago?'#166534':'#92400E'};font-weight:700">
-        Mensalidade R$ ${fmt(valorMensal)} · ${pago ? 'Pago' : 'Pendente'}</div>
-    </div>
-
-    <div style="display:flex;gap:8px;margin-bottom:12px">
-      ${kpi('Treinos no mês', treinosMes, 'meta ' + ad.metaMes, PDF_COR.pri)}
-      ${kpi('Total histórico', totalTreinos, musc.length + ' musc. · ' + corr.length + ' corr.', PDF_COR.azul)}
-      ${kpi('Volume total', fmt(totalVolumeKg/1000) + ' t', fmt(totalVolumeKg) + ' kg', PDF_COR.verde)}
-      ${kpi('Aderência', ad.pct + '%', ad.treinosMes + '/' + ad.metaMes + ' no mês', ad.pct>=80?PDF_COR.verde:ad.pct>=50?PDF_COR.ambar:PDF_COR.verm)}
+    <div style="display:flex;margin:18px 0 18px">
+      ${kpi('Treinos no mês', ad.treinosMes, 'meta ' + ad.metaMes, true)}
+      ${kpi('Total histórico', totalTreinos, musc.length + ' musc. · ' + corr.length + ' corr.')}
+      ${kpi('Volume total', fmt(totalVolumeKg/1000) + ' t', 'musculação')}
+      ${kpi('Aderência', ad.pct + '%', 'no mês atual')}
     </div>
 
     ${destaquesHTML}
 
-    ${totalTreinos ? pdfSecao('Painel de evolução') : ''}
+    ${totalTreinos ? pdfSecao('Evolução') : ''}
     ${graficosHTML}
 
     ${anamneseHTML}
     ${cooperHTML}
 
-    ${pdfSecao('Últimos treinos registrados (' + Math.min(15, totalTreinos) + ' de ' + totalTreinos + ')')}
-    <div>${historicoHTML || '<p style="color:#888">Nenhum treino registrado ainda.</p>'}</div>
+    ${pdfSecao('Últimos treinos (' + Math.min(15, totalTreinos) + ' de ' + totalTreinos + ')')}
+    <div>${historicoHTML || `<p style="color:${PDF_COR.mid}">Nenhum treino registrado ainda.</p>`}</div>
   `;
 
   const textoOriginal = btn ? btn.textContent : '';
