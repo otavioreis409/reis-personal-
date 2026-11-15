@@ -52,11 +52,12 @@
 :root{
   --bg:#09090B;
   --bg2:#121215;
-  --card:linear-gradient(145deg, #18181B 0%, #111114 100%);
+  --card:#141417;
+  --card-destaque:linear-gradient(145deg, #1C1C20 0%, #111114 100%);
   --elev:#202024;
   --pill:#27272A;
   --tx:#FAFAFA;
-  --mu:#A1A1AA;
+  --mu:#71717A;
   --mu2:#8A8A94;
   --ln:#27272A;
   --ln2:#3F3F46;
@@ -147,16 +148,28 @@ h2:first-child{margin-top:0}
 
 .card{
   background:var(--card);
-  border:1px solid var(--ln);
-  border-radius:24px;
-  padding:18px;
-  margin-bottom:14px;
-  box-shadow:var(--sh);
-  transition:transform .2s cubic-bezier(0.4, 0, 0.2, 1), border-color .2s;
+  border:0;
+  border-left:3px solid var(--ln2);
+  border-radius:12px;
+  padding:16px 18px;
+  margin-bottom:12px;
+  box-shadow:none;
+  transition:border-color .2s;
 }
 .card:hover{border-color:var(--ln2)}
 .card h3{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:-.01em}
 .mu{color:var(--mu);font-size:.82rem}
+
+/* ===== Card de destaque: só o elemento mais importante da tela usa isto ===== */
+.card.destaque{
+  background:var(--card-destaque);
+  border:1.5px solid var(--pri);
+  border-left:1.5px solid var(--pri);
+  border-radius:24px;
+  padding:20px;
+  box-shadow:var(--sh-float);
+}
+.card.destaque h3{font-size:1.25rem}
 
 .btn{
   display:block;
@@ -721,7 +734,7 @@ button:focus-visible,.btn:focus-visible{outline-offset:3px}
 .semana .hj{color:var(--tx)}
 .semana-t{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .semana-t b{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
-.card.hoje{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri),var(--sh)}
+.card.hoje{background:var(--card-destaque);border:1.5px solid var(--pri);border-left:1.5px solid var(--pri);border-radius:24px;padding:20px;box-shadow:var(--sh-float)}
 .vazio{text-align:center;padding:28px 12px}
 .vazio b{display:block;font-size:1rem;margin-bottom:4px}
 
@@ -729,12 +742,12 @@ button:focus-visible,.btn:focus-visible{outline-offset:3px}
 .top h1{font-family:var(--fd);font-size:1.7rem;letter-spacing:.01em;line-height:1}
 body:not(.is-coach) h2{font-family:var(--fd);font-size:1.7rem;font-weight:700;letter-spacing:.005em;margin:28px 0 12px}
 body:not(.is-coach) .card h3{font-family:var(--fd);font-size:1.35rem;font-weight:700;letter-spacing:.01em;line-height:1.1}
-body:not(.is-coach) .card{background:var(--bg2);border-radius:18px;box-shadow:none;padding:18px 18px 16px}
+body:not(.is-coach) .card{background:var(--bg2);border-radius:12px;box-shadow:none;padding:16px 18px}
 body:not(.is-coach) .card:hover{border-color:var(--ln)}
 .st b,.kpi-card b,.semana-t b{font-family:var(--fd);font-weight:700;letter-spacing:.01em}
 .semana-t b{font-size:2.1rem;line-height:1}
 .ola{font-family:var(--fd);font-size:2rem;font-weight:800;line-height:1;margin-bottom:14px}
-.card.hoje{background:linear-gradient(160deg,rgba(255,208,0,.12),transparent 65%),var(--bg2)!important}
+/* .card.hoje unificado acima, nesta linha não há mais regra duplicada */
 .btn.ini{background:var(--pri);color:var(--on-pri)}
 .tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 3px}
 .tabs button{border-top-width:3px}
@@ -797,7 +810,7 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 </head>
 <body>
 <div id="prBanner">🎉 Novo Recorde Pessoal Batido!</div>
-<div class="top"><div class="r"><h1>Reis <span>Personal</span></h1><div class="seg" id="seg"><button data-m="0" id="btnAluno">Aluno</button><button data-m="1" id="btnCoach">Treinador</button></div><button class="btn s g" id="btnInstalar" hidden style="margin:0;white-space:nowrap">📲 Instalar app</button></div><div id="who" class="mu"></div></div>
+<div class="top"><div class="r"><h1>Reis <span>Personal</span></h1><div class="seg" id="seg"><button data-m="0" id="btnAluno">Aluno</button><button data-m="1" id="btnCoach">Treinador</button></div><button class="btn s g" id="btnInstalar" hidden style="margin:0;white-space:nowrap;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3v13m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Instalar app</button></div><div id="who" class="mu"></div></div>
 <main id="app">
  <section id="vn" hidden>
   <div class="card">
@@ -807,7 +820,7 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
  </section>
  <section id="anamnese" hidden>
   <div class="card">
-   <h3 style="color:var(--pri); font-size:1.2rem; margin-bottom:6px">📋 Anamnese & Avaliação</h3>
+   <h3 style="color:var(--pri); font-size:1.2rem; margin-bottom:6px; display:flex; align-items:center; gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M8 11h8M8 15h5"/></svg>Anamnese &amp; Avaliação</h3>
    <p class="mu" style="margin-bottom:16px">Preencha os dados abaixo para atualizarmos seu perfil e acompanhamento de evolução.</p>
    
    <label class="mu" style="font-size:0.75rem">Altura (ex: 1.75)</label>
@@ -838,7 +851,7 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 
   <!-- Card de Aviso Rápido ao Coach -->
   <div class="card" style="border-left: 3px solid var(--pri); margin-top: 20px;">
-    <h3 style="color:var(--pri)">💬 Falar com o Coach (Aviso Rápido)</h3>
+    <h3 style="color:var(--pri); display:flex; align-items:center; gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 20l.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>Falar com o Coach (Aviso Rápido)</h3>
     <p class="mu" style="margin-top:4px">Sentiu alguma dor, quer ajustar algo ou tem dúvida? Mande direto para o painel do seu treinador.</p>
     <textarea class="t" id="msgAlunoCoachInput" rows="2" style="margin-top:10px" placeholder="Ex: Senti o ombro esquerdo estalar um pouco no supino hoje..."></textarea>
     <button class="btn s t" style="margin-top:10px; width:100%" data-msg-coach="salvar">Enviar Aviso ao Treinador</button>
@@ -846,7 +859,7 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 
   <div id="cooperSectionAluno" hidden>
     <div class="card" style="border-left: 3px solid var(--pri); margin-top: 20px;">
-      <h3 style="color:var(--pri)">🏃 Teste de Cooper (12 minutos)</h3>
+      <h3 style="color:var(--pri); display:flex; align-items:center; gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><circle cx="16" cy="5" r="1.8"/><path d="M11 21l2-6 3 2 2 5M6 14l4-3 2-4 4 2M9 7l-3 2"/></svg>Teste de Cooper (12 minutos)</h3>
       <p class="mu" style="margin-top:4px">Corra a maior distância possível em 12 minutos e registre abaixo para calcularmos suas zonas de treino aeróbico e evolução.</p>
       <div style="display:grid; grid-template-columns: 1fr auto; gap:10px; margin-top:10px">
         <input class="t" id="cooperDist" type="number" placeholder="Distância em metros (ex: 2400)">
@@ -857,7 +870,7 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
   </div>
 
   <div class="card" style="border-left: 3px solid var(--acc); margin-top: 20px;">
-    <h3 style="color:var(--acc)">💧 Hábitos & Hidratação Diária</h3>
+    <h3 style="color:var(--acc); display:flex; align-items:center; gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z"/></svg>Hábitos &amp; Hidratação Diária</h3>
     <div id="habResumo"></div>
     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:10px">
       <div>
@@ -875,7 +888,7 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
  <section id="v1" hidden><h2>Histórico</h2><div id="hs"></div></section>
  <section id="v2" hidden>
   <h2>Progresso da Musculação</h2>
-  <button class="btn t" id="btnRelatorio" style="margin-bottom:16px" onclick="if(me&&D.perfis[me])gerarRelatorioPDF(me,this)">📄 Baixar meu relatório (PDF)</button>
+  <button class="btn t" id="btnRelatorio" style="margin-bottom:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px" onclick="if(me&&D.perfis[me])gerarRelatorioPDF(me,this)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Baixar meu relatório (PDF)</button>
   <select id="sel"></select>
   <div class="st"><div><b id="p1">–</b><span class="mu">Melhor 1RM est.</span></div><div><b id="p2">–</b><span class="mu">Maior carga</span></div><div><b id="p3">–</b><span class="mu">Treinos</span></div></div>
   <div class="card" id="ch"></div>
