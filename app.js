@@ -942,7 +942,7 @@ function mostrarToastDesfazer(msg, aoDesfazer, aoConfirmar){
   }, 5000);
 }
 
-function resumoSemanaHTML(){
+function semanaCalcHTML(){
   const nomes=['S','T','Q','Q','S','S','D'];
   const seg=new Date();seg.setHours(0,0,0,0);seg.setDate(seg.getDate()-((seg.getDay()+6)%7));
   const feitos=new Set(hist(me).map(w=>w.d));
@@ -951,8 +951,18 @@ function resumoSemanaHTML(){
     return '<div class="'+(f?'ok ':'')+(iso===hj?'hj':'')+'"><i></i>'+l+'</div>'});
   const ad=aderenciaAluno(me,mesAt());
   const meta=Math.max(1,Math.round(ad.metaMes/4));
-  return '<div class="card"><div class="ola">Olá, '+esc(((D.perfis[me]||{}).n||'').split(' ')[0])+'</div><div class="semana-t"><div><div class="mu">Esta semana</div><b>'+n+' <span class="mu">de '+meta+' treinos</span></b></div>'+
-    '<div class="mu" style="text-align:right">Mês: '+ad.pct+'%<br>'+ad.treinosMes+'/'+ad.metaMes+'</div></div><div class="semana">'+dias.join('')+'</div></div>';
+  return {n, meta, dias, ad};
+}
+// Faixa da semana dentro do cartão do treino de hoje
+function semanaDentroHTML(){
+  const {n, meta, dias} = semanaCalcHTML();
+  return '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span class="mu" style="font-size:.78rem">Esta semana</span><b style="font-family:var(--fd);font-size:1.05rem">'+n+' <span class="mu" style="font-weight:400">de '+meta+'</span></b></div>'+
+    '<div class="semana" style="margin-top:8px">'+dias.join('')+'</div>';
+}
+// Cabeçalho da tela: só saudação e aderência do mês
+function resumoSemanaHTML(){
+  const {ad} = semanaCalcHTML();
+  return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px"><span class="mu">Olá, '+esc(((D.perfis[me]||{}).n||'').split(' ')[0])+'</span><span class="mu" style="font-size:.8rem">Mês: '+ad.pct+'% · '+ad.treinosMes+'/'+ad.metaMes+'</span></div>';
 }
 
 
@@ -1161,13 +1171,14 @@ function viewA(){
    }
  }
 
- $('rt').innerHTML = _dispHTML + (R.length?R.map(r=>{
+ const _temHoje = R.some(_ehHoje);
+ $('rt').innerHTML = _dispHTML + (R.length && !_temHoje ? '<div class="card">'+semanaDentroHTML()+'</div>' : '') + (R.length?R.map(r=>{
    const isRun = r.tipo === 'corrida';
    const diaSemanaBadge = r.diaSemana ? `<span class="bd" style="background:var(--acc-t);color:var(--acc)">📅 ${esc(r.diaSemana)}</span>` : '';
    const _h=_ehHoje(r);return '<div class="card'+(_h?' hoje':'')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>'+(_h?'<span class="bd" style="background:var(--pri);color:var(--on-pri);margin-bottom:6px">Treino de hoje</span>':'')+
      '<h3>'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3>'+
      '<div style="margin-top:6px">'+diaSemanaBadge+(isRun?' <span class="bd run">Corrida</span>':'')+'</div>'+
-   '</div></div><button class="btn s t ini" style="margin-top:14px; width:100%" data-r="'+r.id+'">Iniciar rotina</button></div>';
+   '</div></div>'+(_h?semanaDentroHTML():'')+'<button class="btn s t ini" style="margin-top:14px; width:100%" data-r="'+r.id+'">Iniciar rotina</button></div>';
  }).join(''):'<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>');
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
