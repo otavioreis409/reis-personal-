@@ -339,6 +339,21 @@ tr.d .ty{
   background:var(--ok-t);
   color:var(--ok);
 }
+
+/* ===== Séries em cartões (mobile-first) ===== */
+.sets{display:grid;gap:10px;margin-top:10px}
+.sr{display:grid;grid-template-columns:36px 1fr 1fr 1fr 46px;gap:8px;align-items:end;padding:10px;border:1px solid var(--ln);border-radius:16px;background:var(--bg2);transition:border-color .2s,background .2s}
+.sr .ty{width:36px;height:36px;font-size:.85rem;margin-bottom:4px}
+.sf{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sf span{font-size:.62rem;font-weight:700;color:var(--mu2);text-transform:uppercase;letter-spacing:.05em;text-align:center}
+.sf input{width:100%;height:44px;text-align:center;padding:4px;border:1px solid transparent;border-radius:12px;background:var(--bg);color:var(--tx);font-size:1rem;font-weight:700;font-family:inherit;font-variant-numeric:tabular-nums;transition:border-color .15s,background .15s}
+.sf input:focus{border-color:var(--pri);background:var(--elev);outline:none}
+.sr .ck{width:46px;height:44px;border-radius:12px;font-size:1.1rem}
+.sr-meta{grid-column:1/-1;font-size:.74rem;color:var(--mu);margin-top:-2px}
+.sr.d{border-color:rgba(34,197,94,.4)}
+.sr.d .ty{background:var(--ok-t);color:var(--ok)}
+.sr.d .ck{background:var(--ok);border-color:var(--ok);color:var(--on-ok);box-shadow:0 0 14px rgba(34,197,94,.4)}
+.wt-right{display:flex;align-items:center;gap:6px}
 .tA{color:var(--ta)!important;background:var(--pri-t)!important}
 .tF{color:var(--tf)!important;background:var(--danger-t)!important}
 .tD{color:var(--acc)!important;background:var(--acc-t)!important}
@@ -763,6 +778,7 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
  <section id="v1" hidden><h2>Histórico</h2><div id="hs"></div></section>
  <section id="v2" hidden>
   <h2>Progresso da Musculação</h2>
+  <button class="btn t" id="btnRelatorio" style="margin-bottom:16px" onclick="if(me&&D.perfis[me])gerarRelatorioPDF(me,this)">📄 Baixar meu relatório (PDF)</button>
   <select id="sel"></select>
   <div class="st"><div><b id="p1">–</b><span class="mu">Melhor 1RM est.</span></div><div><b id="p2">–</b><span class="mu">Maior carga</span></div><div><b id="p3">–</b><span class="mu">Treinos</span></div></div>
   <div class="card" id="ch"></div>
@@ -938,10 +954,90 @@ function calcularPacesCooper(alunoId){
   return out;
 }
 
+/* ===== Tempo por relógio real (resiste a tela bloqueada / aba em segundo plano) ===== */
+let restFim = 0, audioCtx = null, wakeLock = null;
+let somOn = localStorage.getItem('reis_som') !== '0';
+
+function durAtual(){ return W && W.ini ? Math.max(0, Math.floor((Date.now() - W.ini) / 1000)) : (W ? (W.dur || 0) : 0); }
+
 function iniciarCronometro(){
   clearInterval(tk);
-  tk = setInterval(()=>{ W.dur++; if($('wt-t')) $('wt-t').textContent = mmss(W.dur); saveActiveWorkout(); }, 1000);
+  if(W && !W.ini){ W.ini = Date.now() - (W.dur || 0) * 1000; saveActiveWorkout(); }
+  const tick = () => { if(!W) return; W.dur = durAtual(); const el = $('wt-t'); if(el) el.textContent = mmss(W.dur); };
+  tick();
+  tk = setInterval(tick, 1000);
+  pedirWakeLock();
 }
+
+function pararDescanso(){ clearInterval(window.restTimer); restFim = 0; rest = 0; }
+function pararSessao(){ clearInterval(tk); pararDescanso(); soltarWakeLock(); }
+
+function restTick(){
+  if(!restFim) return;
+  const falta = Math.ceil((restFim - Date.now()) / 1000);
+  if(falta <= 0){
+    const atraso = Date.now() - restFim;
+    clearInterval(window.restTimer); restFim = 0; rest = 0;
+    if(atraso < 3000) avisarFimDescanso();   // se acabou com a tela apagada, não apita ao voltar
+    const barra = document.querySelector('#w .rest');
+    if(barra){ barra.innerHTML = '<span style="padding-right:12px">✅ Descanso acabou!</span>'; setTimeout(() => { if(!rest) barra.remove(); }, 2500); }
+  } else {
+    rest = falta;
+    const el = $('rest-t'); if(el) el.textContent = 'Descanso: ' + mmss(falta);
+  }
+}
+
+function prepararAudio(){
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    if(!audioCtx) audioCtx = new AC();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+  }catch(e){}
+}
+function bip(vezes = 3){
+  if(!audioCtx) return;
+  try{
+    const t0 = audioCtx.currentTime + 0.02;
+    for(let i = 0; i < vezes; i++){
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = i === vezes - 1 ? 1175 : 880;
+      o.connect(g); g.connect(audioCtx.destination);
+      const ini = t0 + i * 0.22;
+      g.gain.setValueAtTime(0.0001, ini);
+      g.gain.exponentialRampToValueAtTime(0.4, ini + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ini + 0.17);
+      o.start(ini); o.stop(ini + 0.2);
+    }
+  }catch(e){}
+}
+function avisarFimDescanso(){
+  if(!somOn) return;
+  try{ if(navigator.vibrate) navigator.vibrate([250, 120, 250]); }catch(e){}
+  bip();
+}
+function alternarSom(){
+  somOn = !somOn;
+  localStorage.setItem('reis_som', somOn ? '1' : '0');
+  const b = $('btnSom'); if(b) b.textContent = somOn ? '🔔' : '🔕';
+  if(somOn){ prepararAudio(); try{ navigator.vibrate && navigator.vibrate(60); }catch(e){} }
+}
+
+async function pedirWakeLock(){
+  try{
+    if(!W || document.hidden || wakeLock || !('wakeLock' in navigator)) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  }catch(e){ wakeLock = null; }
+}
+function soltarWakeLock(){ try{ if(wakeLock) wakeLock.release(); }catch(e){} wakeLock = null; }
+
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden || !W) return;
+  const el = $('wt-t'); if(el){ W.dur = durAtual(); el.textContent = mmss(W.dur); }
+  restTick();
+  pedirWakeLock();
+});
 
 async function loadFromCloud(){
   try {
@@ -966,7 +1062,11 @@ async function loadFromCloud(){
   if(savedW && !W){
     try {
       const parsed = JSON.parse(savedW);
-      if(parsed && parsed.ex){ W = parsed; iniciarCronometro(); renderW(); }
+      if(parsed && parsed.ex){
+        W = parsed;
+        if(W.ini && W.ult && Date.now() - W.ult > 3*3600*1000) W.ini = Date.now() - (W.ult - W.ini); // treino esquecido aberto: não conta o intervalo
+        iniciarCronometro(); renderW();
+      }
     } catch(err){ console.error("Erro ao restaurar treino ativo", err); }
   }
 
@@ -997,6 +1097,7 @@ async function savePartial(key, subKey, data){
 
 function saveActiveWorkout(){
   if(W && me){
+    W.ult = Date.now();
     localStorage.setItem('reis_treino_ativo_' + me, JSON.stringify(W));
   }
 }
@@ -1640,6 +1741,7 @@ function start(r, readinessData){
     tipo: r.tipo || 'musculacao',
     d: hoje(),
     dur: 0,
+    ini: Date.now(),
     readiness: readinessData || { disp: 3, sono: 3, dor: 'Nenhuma' },
     ex: JSON.parse(JSON.stringify(r.ex))
   };
@@ -1705,10 +1807,10 @@ function abrirRpeInfo(){
 function renderW(){
   const w = W;
   const isRun = w.tipo === 'corrida';
-  let h = `<div class="wt"><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-timer" id="wt-t">${mmss(w.dur)}</div></div>`;
+  let h = `<div class="wt"><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><button class="x" id="btnSom" onclick="alternarSom()" aria-label="Som e vibração do descanso">${somOn?'🔔':'🔕'}</button><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
   
   if(rest > 0){
-    h += `<div class="rest"><span id="rest-t">Descanso: ${mmss(rest)}</span><button class="x" onclick="clearInterval(window.restTimer);rest=0;renderW()">Pular</button></div>`;
+    h += `<div class="rest"><span id="rest-t">Descanso: ${mmss(rest)}</span><button class="x" onclick="pararDescanso();renderW()">Pular</button></div>`;
   }
 
   h += `<main style="padding-top:16px">`;
@@ -1749,22 +1851,25 @@ function renderW(){
           ${x.v ? '<a class="vd" href="'+esc(x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}
         </div>
         <div class="mu" style="margin-top:2px">⏱️ Descanso sugerido: <b>${descansoSeg}s</b> após cada série (💡 Carga e repetições sugeridas baseadas no último treino)</div>
-        <table>
-          <tr><th>S</th><th>Kg</th><th>Reps (Alvo)</th><th>Reps (Feito)</th><th>RPE (Alvo)</th><th>RPE (Feito)</th><th>Ok</th></tr>`;
-      
+        <div class="sets">`;
+
       x.s.forEach((s, si)=>{
-        h += `<tr class="${s.done?'d':''}">
-          <td><button class="ty ${s.t==='A'?'tA':s.t==='F'?'tF':s.t==='D'?'tD':''}" onclick="toggleSerieTipo(${xi}, ${si})">${s.t||(si+1)}</button></td>
-          <td><input type="number" step="0.5" value="${s.kg!==undefined&&s.kg!==null?s.kg:''}" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></td>
-          <td><input type="text" class="readonly-presc" value="${esc(s.r!==undefined?s.r:'')}" readonly tabindex="-1" title="Prescrito pelo treinador"></td>
-          <td><input type="text" value="${esc(s.rf!==undefined?s.rf:(s.r||''))}" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></td>
-          <td><input type="text" class="readonly-presc" value="${esc(s.rpe!==undefined?s.rpe:'')}" readonly tabindex="-1" title="Prescrito pelo treinador" style="max-width:45px"></td>
-          <td><input type="text" value="${esc(s.rpef!==undefined?s.rpef:(s.rpe||''))}" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()" style="max-width:45px"></td>
-          <td><button class="ck" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button></td>
-        </tr>`;
+        const kgV = s.kg!==undefined&&s.kg!==null ? s.kg : '';
+        const metaTxt = [
+          (s.r!==undefined&&s.r!=='') ? 'Meta: ' + esc(s.r) + ' reps' : '',
+          (s.rpe!==undefined&&s.rpe!=='') ? 'RPE ' + esc(s.rpe) : ''
+        ].filter(Boolean).join(' · ');
+        h += `<div class="sr ${s.done?'d':''}">
+          <button class="ty ${s.t==='A'?'tA':s.t==='F'?'tF':s.t==='D'?'tD':''}" onclick="toggleSerieTipo(${xi}, ${si})">${s.t||(si+1)}</button>
+          <label class="sf"><span>Kg</span><input type="number" inputmode="decimal" step="0.5" value="${kgV}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></label>
+          <label class="sf"><span>Reps</span><input type="text" inputmode="numeric" value="${esc(s.rf!==undefined?s.rf:(s.r||''))}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
+          <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:(s.rpe||''))}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
+          <button class="ck" aria-label="Concluir série" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
+          ${metaTxt ? `<div class="sr-meta">${metaTxt}</div>` : ''}
+        </div>`;
       });
-      
-      h += `</table>
+
+      h += `</div>
         <div style="margin-top:10px">
           <input class="t" placeholder="Nota ou observação para o treinador..." value="${esc(x.nota||'')}" oninput="W.ex[${xi}].nota=this.value;saveActiveWorkout()">
           <input class="t" placeholder="Link do seu vídeo executando (opcional)" value="${esc(x.videoAluno||'')}" style="margin-top:6px" oninput="W.ex[${xi}].videoAluno=this.value;saveActiveWorkout()">
@@ -1774,7 +1879,7 @@ function renderW(){
   }
 
   h += `<button class="btn t" style="margin-top:20px" onclick="solicitarPseFinalizacao()">Finalizar Treino</button>
-        <button class="btn g" style="margin-top:10px" onclick="if(confirm('Cancelar treino atual?')){clearInterval(tk);clearInterval(window.restTimer);rest=0;W=null;localStorage.removeItem('reis_treino_ativo_'+me);$('w').hidden=true;view()}">Cancelar Treino</button>
+        <button class="btn g" style="margin-top:10px" onclick="if(confirm('Cancelar treino atual?')){pararSessao();W=null;localStorage.removeItem('reis_treino_ativo_'+me);$('w').hidden=true;view()}">Cancelar Treino</button>
         </main>`;
 
   const sc = $('w').scrollTop;
@@ -1796,19 +1901,12 @@ function toggleSerieDone(xi, si, tempoDescanso){
   const s = W.ex[xi].s[si];
   s.done = !s.done;
   saveActiveWorkout();
-  clearInterval(window.restTimer);
-  rest = 0;
+  pararDescanso();
   if(s.done && tempoDescanso > 0){
+    prepararAudio();   // precisa nascer de um toque do aluno para o bip funcionar depois
     rest = tempoDescanso;
-    window.restTimer = setInterval(()=>{
-      rest--;
-      if(rest <= 0){
-        clearInterval(window.restTimer);
-        rest = 0;
-        const barra = document.querySelector('#w .rest');
-        if(barra) barra.remove();
-      } else if($('rest-t')) $('rest-t').textContent = 'Descanso: ' + mmss(rest);
-    }, 1000);
+    restFim = Date.now() + tempoDescanso * 1000;
+    window.restTimer = setInterval(restTick, 500);
   }
   renderW();
 }
@@ -1840,9 +1938,9 @@ function solicitarPseFinalizacao(){
 async function concluirFinalizacaoTreino(){
   const pseVal = parseInt($('selectPseFinal').value) || 7;
   $('modalCheckin').hidden = true;
-  clearInterval(tk);
-  clearInterval(window.restTimer);
-  rest = 0;
+  W.dur = durAtual();
+  pararSessao();
+  delete W.ini; delete W.ult;
 
   if(W.tipo === 'corrida'){
     W.ex.forEach((x, i)=>{
@@ -3026,7 +3124,7 @@ function gerarRelatorioPDF(id, btn){
     margin: [10, 10, 14, 10],
     filename: 'Relatorio_' + slugify(nomeAluno) + '.pdf',
     image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+    html2canvas: { scale: (window.innerWidth < 700 ? 1.5 : 2), useCORS: true, logging: false, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
     pagebreak: { mode: ['css', 'legacy'], avoid: '.pdf-avoid' }
   }).from(element).toPdf().get('pdf').then(pdf => {
