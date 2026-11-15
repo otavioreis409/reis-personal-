@@ -761,3 +761,11 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 .chat-b{max-width:80%;padding:10px 12px;border-radius:14px;margin:6px 0;background:var(--bg2);border:1px solid var(--ln)}
 .chat-b.eu{align-self:flex-end;background:var(--pri-t);border-color:transparent}
 .chat-b.coach{align-self:flex-start}
+
+/* Treinos em quadradinhos */
+.treino-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin-top:12px}
+.treino-q{aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:6px;padding:12px;background:var(--bg2);border:1px solid var(--ln);border-radius:14px;color:var(--tx);text-align:left;cursor:pointer;font:inherit;min-width:0;overflow:hidden}
+.treino-q:active{transform:scale(.98)}
+.treino-q-ico{font-size:1.4rem;line-height:1}
+.treino-q-nome{font-family:var(--fd);font-size:1.1rem;font-weight:700;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.treino-q-dia{font-size:.72rem;color:var(--mu2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
