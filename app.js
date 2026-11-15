@@ -1070,6 +1070,29 @@ const primeiroNome = u => (((D.perfis[u] || {}).n) || '—').split(' ')[0];
 const gruposDoAluno = u => Object.values(D.grupos || {}).filter(g => (g.membros || []).includes(u));
 const convitesRecebidos = u => Object.values(D.convites || {}).filter(c => c.para === u && c.status === 'pendente');
 
+
+function rankingVisualHTML(geral, eu){
+  const lider = geral[0];
+  const pct = lider && lider.score > 0 ? Math.min(100, Math.round(eu.score / lider.score * 100)) : 0;
+  const acima = eu.posicao > 1 ? geral[eu.posicao - 2] : null;
+  const falta = acima ? Math.max(0, acima.score - eu.score) : 0;
+  const msg = acima
+    ? 'Faltam ' + falta + ' pontos para o ' + acima.posicao + 'º lugar.'
+    : 'Você está na liderança do mês. Mantenha o ritmo.';
+  const nome = r => r.u === me ? 'Você' : esc(primeiroNome(r.u));
+  const pod = (r, cls) => r
+    ? '<div class="rkp-pod ' + cls + (r.u === me ? ' eu' : '') + '"><div class="rkp-av">' + r.posicao + '</div><b>' + nome(r) + '</b><span>' + r.score + '</span></div>'
+    : '<div></div>';
+  const podio = '<div class="rkp-podio">' + pod(geral[1], '') + pod(geral[0], 'p1') + pod(geral[2], '') + '</div>';
+  const resto = geral.slice(3).map(r =>
+    '<div class="rkp-item' + (r.u === me ? ' eu' : '') + '"><span class="rkp-pos">' + r.posicao + '</span><span class="rkp-nm">' + nome(r) + '</span><span class="rkp-pt">' + r.score + ' pts</span></div>'
+  ).join('');
+  return '<div class="rk-hero"><small>Sua posição no mês</small>'
+    + '<b>' + eu.posicao + 'º <span>de ' + geral.length + '</span></b>'
+    + '<div class="rk-barra" role="img" aria-label="' + pct + '% da pontuação do líder"><i style="width:' + pct + '%"></i></div>'
+    + '<p>' + msg + '</p></div>'
+    + podio + resto;
+}
 function renderRankingAluno(){
   const box = $('rankAlunoBox'); if(!box || !me) return;
   if(!(D.rankingHabilitado && D.rankingHabilitado[me])){
@@ -1080,7 +1103,7 @@ function renderRankingAluno(){
   const geral = calcularRankingMes(mes);
   const eu = geral.find(r => r.u === me);
   const minhaParte = eu
-    ? `<div class="st">
+    ? `${rankingVisualHTML(geral, eu)}<div class="st">
          <div><b>${eu.posicao}º</b><span class="mu">de ${geral.length}</span></div>
          <div><b>${eu.score}</b><span class="mu">Pontos</span></div>
          <div><b>${eu.adesaoPct}%</b><span class="mu">Adesão</span></div>
@@ -1495,6 +1518,66 @@ function renderProgressoAluno(){
   $('ch').innerHTML = chartHtml;
 }
 
+
+// ===== Etapa 2: Resumo do treino ao finalizar =====
+function proximoTreinoResumo(){
+  const lista = rts(me);
+  const pref = ['dom','seg','ter','qua','qui','sex','sab'];
+  const diaHoje = new Date().getDay();
+  for(let k = 1; k <= 7; k++){
+    const dia = pref[(diaHoje + k) % 7];
+    const r = lista.find(x => x.diaSemana && norm(x.diaSemana).startsWith(dia));
+    if(r) return { r, k };
+  }
+  return null;
+}
+function mostrarResumoTreino(w, isPR){
+  const el = $('modalResumo'); if(!el || !me) return;
+  window.resumoTreinoAtual = w;
+  const ehCorrida = w.tipo === 'corrida';
+  let volume = 0, feitas = 0, total = 0;
+  (w.ex || []).forEach(x => (x.s || []).forEach(s => {
+    total++;
+    if(serieFeita(s)){ feitas++; volume += (s.kg || 0) * repsDe(s); }
+  }));
+  const minutos = Math.max(1, Math.round((w.dur || 0) / 60));
+  const datas = new Set(hist(me).map(h => h.d));
+  let seq = 0;
+  for(let i = 0; i < 365; i++){
+    if(datas.has(hoje(Date.now() - i * 864e5))) seq++;
+    else if(i === 0) continue;
+    else break;
+  }
+  const prox = proximoTreinoResumo();
+  const proxHTML = prox
+    ? `<div class="res-linha"><span>${prox.k === 1 ? 'Amanhã' : esc(prox.r.diaSemana || '')}</span>${esc(prox.r.n)}</div>`
+    : `<div class="res-linha"><span>Próximo</span>Confira sua ficha com o treinador</div>`;
+  const tiles = [
+    !ehCorrida ? `<div><small>Volume total</small><b>${Math.round(volume).toLocaleString('pt-BR')} kg</b></div>` : '',
+    !ehCorrida ? `<div><small>Séries feitas</small><b>${feitas}/${total}</b></div>` : '',
+    `<div><small>Duração</small><b>${minutos} min</b></div>`,
+    `<div><small>Dias seguidos</small><b>${seq}</b></div>`
+  ].join('');
+  el.innerHTML = `
+    <div class="res-topo">
+      <small>Treino concluído</small>
+      <b>${esc(w.n)}</b>
+    </div>
+    ${isPR ? `<div class="res-pr"><b>Novo recorde pessoal</b><span>Você superou sua melhor força em um dos exercícios.</span></div>` : ''}
+    <div class="res-kpis">${tiles}</div>
+    <div class="res-h">Próximo treino</div>
+    ${proxHTML}
+    <button class="btn t" style="margin-top:18px" onclick="fecharResumoTreino(true)">Compartilhar treino</button>
+    <button class="btn g" style="margin-top:8px" onclick="fecharResumoTreino(false)">Voltar ao início</button>`;
+  el.hidden = false;
+}
+function fecharResumoTreino(compartilhar){
+  const el = $('modalResumo'); if(el) el.hidden = true;
+  const w = window.resumoTreinoAtual;
+  window.resumoTreinoAtual = null;
+  if(compartilhar && w) abrirCompartilhar(w);
+}
+
 function fecharCheckin(){ $('modalCheckin').hidden = true; }
 
 // Abre o treino; se já houver um em andamento, retoma em vez de iniciar outro
@@ -1627,102 +1710,125 @@ function cortarTexto(g, txt, maxW){ if(g.measureText(txt).width <= maxW) return 
 function carregarImg(src){ return new Promise(res => { if(!src) return res(null); const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
 
 async function gerarImagemTreino(w, formato){
-  const CW = 1080, CH = formato === 'feed' ? 1350 : 1920, PAD = 90;
+  const feed = formato === 'feed';
+  const CW = 1080, CH = feed ? 1350 : 1920, PAD = 84;
+  const SAFE_T = feed ? 70 : 240;    // área do Stories ocupada pela interface do app
+  const SAFE_B = feed ? 70 : 280;
   const c = document.createElement('canvas'); c.width = CW; c.height = CH;
   const g = c.getContext('2d');
   const FD = '"Barlow Condensed","Plus Jakarta Sans",Arial,sans-serif', FH = '"Plus Jakarta Sans",Arial,sans-serif';
   const isRun = w.tipo === 'corrida';
   const exs = (w.ex || []).map(x => {
     const ss = isRun ? [] : work(x.s || []).filter(serieFeita);
-    return { n: x.e, nSer: ss.length, max: Math.max(0, ...ss.map(s => s.kg || 0)), real: x.realizado };
+    return { n: x.e, nSer: ss.length, max: Math.max(0, ...ss.map(s => s.kg || 0)),
+             vol: ss.reduce((t, s) => t + (s.kg || 0) * repsDe(s), 0), real: x.realizado };
   });
   const lista = isRun ? exs : exs.filter(e => e.nSer > 0);
   const totSeries = exs.reduce((n, e) => n + e.nSer, 0);
   const vol = isRun ? 0 : Math.round(volW(w));
   const durTxt = (w.dur || 0) >= 60 ? Math.round(w.dur / 60) + ' min' : mmss(w.dur || 0);
+  const primeiro = (((D.perfis[me] || {}).n) || '').split(' ')[0];
 
-  const bg = g.createLinearGradient(0, 0, 0, CH); bg.addColorStop(0, '#15151A'); bg.addColorStop(1, '#09090B');
+  // fundo
+  const bg = g.createLinearGradient(0, 0, 0, CH); bg.addColorStop(0, '#17171C'); bg.addColorStop(1, '#09090B');
   g.fillStyle = bg; g.fillRect(0, 0, CW, CH);
-  const gl = g.createRadialGradient(CW * .92, CH * .06, 0, CW * .92, CH * .06, CW * .85);
-  gl.addColorStop(0, 'rgba(255,208,0,0.30)'); gl.addColorStop(1, 'rgba(255,208,0,0)');
+  const gl = g.createRadialGradient(CW * .95, CH * .18, 0, CW * .95, CH * .18, CW * .9);
+  gl.addColorStop(0, 'rgba(255,208,0,0.26)'); gl.addColorStop(1, 'rgba(255,208,0,0)');
   g.fillStyle = gl; g.fillRect(0, 0, CW, CH);
 
-  let y = formato === 'feed' ? 90 : 150;
+  let y = SAFE_T;
+  // marca
   const logo = await carregarImg(LOGO_URL);
   if(logo){
-    const lh = 110, lw = Math.min(560, logo.width * lh / logo.height);
-    g.drawImage(logo, PAD, y, lw, lh); y += lh;
+    const lh = 84, lw = Math.min(420, logo.width * lh / logo.height);
+    g.drawImage(logo, PAD, y, lw, lh);
   } else {
-    rrPath(g, PAD, y, 96, 96, 26); g.fillStyle = '#FFD000'; g.fill();
-    g.fillStyle = '#09090B'; g.font = '800 72px ' + FD; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('R', PAD + 48, y + 52);
+    rrPath(g, PAD, y, 84, 84, 22); g.fillStyle = '#FFD000'; g.fill();
+    g.fillStyle = '#09090B'; g.font = '800 62px ' + FD; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('R', PAD + 42, y + 46);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.font = '800 62px ' + FH; g.fillStyle = '#FAFAFA';
-    g.fillText('Reis ', PAD + 122, y + 68);
-    const wd = g.measureText('Reis ').width;
-    g.fillStyle = '#FFD000'; g.fillText('Personal', PAD + 122 + wd, y + 68);
-    y += 96;
+    g.font = '800 52px ' + FH; g.fillStyle = '#FAFAFA'; g.fillText('Reis ', PAD + 104, y + 62);
+    const wd = g.measureText('Reis ').width; g.fillStyle = '#FFD000'; g.fillText('Personal', PAD + 104 + wd, y + 62);
   }
-  y += formato === 'feed' ? 56 : 90;
+  y += 84 + (feed ? 60 : 110);
 
-  const selo = w.pr ? 'NOVO RECORDE  ·  TREINO CONCLUÍDO' : 'TREINO CONCLUÍDO';
-  g.font = '700 28px ' + FH; const sw = g.measureText(selo).width + 56;
-  rrPath(g, PAD, y, sw, 60, 30);
+  // selo
+  const selo = w.pr ? 'NOVO RECORDE' : 'TREINO CONCLUÍDO';
+  g.font = '800 26px ' + FH; const sw = g.measureText(selo).width + 52;
+  rrPath(g, PAD, y, sw, 56, 28);
   if(w.pr){ g.fillStyle = '#FFD000'; g.fill(); g.fillStyle = '#09090B'; }
-  else { g.fillStyle = 'rgba(255,255,255,0.08)'; g.fill(); g.fillStyle = '#FAFAFA'; }
-  g.fillText(selo, PAD + 28, y + 40);
-  y += 60 + (formato === 'feed' ? 40 : 60);
+  else { g.fillStyle = 'rgba(255,255,255,0.10)'; g.fill(); g.fillStyle = '#FAFAFA'; }
+  g.fillText(selo, PAD + 26, y + 37);
+  y += 56 + (feed ? 34 : 56);
 
+  // título e quem treinou
   const titulo = String(w.n || 'Treino').toUpperCase();
-  const sz = fitFont(g, titulo, CW - 2 * PAD, formato === 'feed' ? 130 : 160, 800, FD);
-  g.fillStyle = '#FAFAFA'; g.fillText(titulo, PAD, y + sz * .8); y += sz + 8;
-  g.font = '600 34px ' + FH; g.fillStyle = '#A1A1AA'; g.fillText(dtFull(w.d), PAD, y + 34);
-  y += 34 + (formato === 'feed' ? 44 : 84);
+  const tsz = fitFont(g, titulo, CW - 2 * PAD, feed ? 124 : 176, 800, FD);
+  g.fillStyle = '#FAFAFA'; g.font = '800 ' + tsz + 'px ' + FD;
+  g.fillText(cortarTexto(g, titulo, CW - 2 * PAD), PAD, y + tsz * .86);
+  y += tsz + (feed ? 14 : 22);
+  g.font = '600 34px ' + FH; g.fillStyle = '#A1A1AA';
+  g.fillText((primeiro ? primeiro + '  ·  ' : '') + dtFull(w.d), PAD, y + 34);
+  y += 34 + (feed ? 44 : 80);
 
-  g.font = '700 32px ' + FH; g.fillStyle = '#A1A1AA'; g.fillText(isRun ? 'DURAÇÃO' : 'VOLUME TOTAL', PAD, y); y += 14;
-  const heroTxt = isRun ? durTxt : vol.toLocaleString('pt-BR'), unid = isRun ? '' : ' kg';
-  const hs = fitFont(g, heroTxt, CW - 2 * PAD - (unid ? 190 : 0), formato === 'feed' ? 210 : 270, 800, FD);
-  g.fillStyle = '#FFD000'; g.fillText(heroTxt, PAD, y + hs * .82);
-  if(unid){ const hw = g.measureText(heroTxt).width; g.font = '700 84px ' + FD; g.fillStyle = '#FAFAFA'; g.fillText(unid, PAD + hw + 8, y + hs * .82); }
-  y += hs + (formato === 'feed' ? 28 : 56);
+  // destaque principal
+  g.font = '700 28px ' + FH; g.fillStyle = '#A1A1AA';
+  g.fillText(isRun ? 'DURAÇÃO' : 'VOLUME TOTAL', PAD, y); y += 10;
+  const heroTxt = isRun ? durTxt : vol.toLocaleString('pt-BR');
+  const hs = fitFont(g, heroTxt, CW - 2 * PAD - (isRun ? 0 : 210), feed ? 200 : 260, 800, FD);
+  g.fillStyle = '#FFD000'; g.font = '800 ' + hs + 'px ' + FD;
+  g.fillText(heroTxt, PAD, y + hs * .84);
+  if(!isRun){ const hw = g.measureText(heroTxt).width; g.font = '800 78px ' + FD; g.fillStyle = '#FAFAFA'; g.fillText('kg', PAD + hw + 12, y + hs * .84); }
+  y += hs + (feed ? 26 : 50);
 
-  const itensStat = isRun ? [[durTxt, 'DURAÇÃO']] : [[durTxt, 'DURAÇÃO'], [String(totSeries), 'SÉRIES'], [String(lista.length), 'EXERCÍCIOS']];
+  // três números
   if(!isRun){
-    const gap = 24, bw = (CW - 2 * PAD - 2 * gap) / 3, bh = formato === 'feed' ? 130 : 170;
-    itensStat.forEach(([v, l], k) => {
+    const itens = [[durTxt, 'DURAÇÃO'], [String(totSeries), 'SÉRIES'], [String(lista.length), 'EXERCÍCIOS']];
+    const gap = 18, bw = (CW - 2 * PAD - 2 * gap) / 3, bh = feed ? 124 : 150;
+    itens.forEach(([v, l], k) => {
       const bx = PAD + k * (bw + gap);
-      rrPath(g, bx, y, bw, bh, 28); g.fillStyle = 'rgba(255,255,255,0.06)'; g.fill();
-      g.textAlign = 'center'; g.fillStyle = '#FAFAFA'; g.font = '800 ' + (formato === 'feed' ? 56 : 72) + 'px ' + FD;
-      g.fillText(v, bx + bw / 2, y + bh * .55);
-      g.fillStyle = '#A1A1AA'; g.font = '700 24px ' + FH; g.fillText(l, bx + bw / 2, y + bh * .85);
+      rrPath(g, bx, y, bw, bh, 26); g.fillStyle = 'rgba(255,255,255,0.07)'; g.fill();
+      g.textAlign = 'center'; g.fillStyle = '#FAFAFA'; g.font = '800 ' + (feed ? 52 : 64) + 'px ' + FD;
+      g.fillText(v, bx + bw / 2, y + bh * .56);
+      g.fillStyle = '#A1A1AA'; g.font = '700 22px ' + FH; g.fillText(l, bx + bw / 2, y + bh * .86);
       g.textAlign = 'left';
     });
-    y += bh + (formato === 'feed' ? 40 : 70);
+    y += bh + (feed ? 44 : 64);
   }
 
-  const rodape = CH - (formato === 'feed' ? 110 : 270);
-  g.font = '800 30px ' + FH; g.fillStyle = '#FFD000'; g.fillText(isRun ? 'SESSÃO' : 'EXERCÍCIOS', PAD, y); y += 22;
-  const RH = 76, maxRows = Math.max(1, Math.floor((rodape - y - 10) / RH));
+  // lista de exercícios com barra de volume
+  const rodapeY = CH - SAFE_B;
+  g.font = '800 26px ' + FH; g.fillStyle = '#FFD000';
+  g.fillText(isRun ? 'SESSÃO' : 'EXERCÍCIOS', PAD, y); y += 18;
+  const RH = isRun ? 84 : (feed ? 118 : 126);
+  const maxRows = Math.max(1, Math.floor((rodapeY - 40 - y) / RH));
   let linhas = lista, extra = 0;
   if(linhas.length > maxRows){ extra = linhas.length - (maxRows - 1); linhas = linhas.slice(0, maxRows - 1); }
+  const maxVol = Math.max(1, ...lista.map(e => e.vol));
   linhas.forEach((e, k) => {
-    const ry = y + k * RH;
-    g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2; g.beginPath(); g.moveTo(PAD, ry); g.lineTo(CW - PAD, ry); g.stroke();
-    const dir = isRun ? String(e.real || 'Concluído') : (e.nSer + ' série' + (e.nSer > 1 ? 's' : '') + (e.max > 0 ? ' · ' + fmt(e.max) + ' kg' : ''));
-    g.font = '600 30px ' + FH; g.fillStyle = '#A1A1AA'; g.textAlign = 'right';
-    const dirTxt = cortarTexto(g, dir, 420); g.fillText(dirTxt, CW - PAD, ry + RH / 2 + 11);
-    const dw = g.measureText(dirTxt).width;
+    const ry = y + k * RH + 14;
     g.textAlign = 'left'; g.font = '700 34px ' + FH; g.fillStyle = '#FAFAFA';
-    g.fillText(cortarTexto(g, String(e.n || ''), CW - 2 * PAD - dw - 30), PAD, ry + RH / 2 + 12);
+    const dir = isRun ? String(e.real || 'Concluído') : (e.nSer + ' × ' + (e.max > 0 ? fmt(e.max) + ' kg' : 'peso livre'));
+    g.font = '600 26px ' + FH; const dirW = g.measureText(dir).width;
+    g.textAlign = 'right'; g.fillStyle = '#A1A1AA'; g.fillText(dir, CW - PAD, ry + 30); g.textAlign = 'left';
+    g.font = '700 34px ' + FH; g.fillStyle = '#FAFAFA';
+    g.fillText(cortarTexto(g, String(e.n || ''), CW - 2 * PAD - dirW - 24), PAD, ry + 30);
+    if(!isRun){
+      const bw = CW - 2 * PAD, bh = 14, by = ry + 56;
+      rrPath(g, PAD, by, bw, bh, 7); g.fillStyle = 'rgba(255,255,255,0.09)'; g.fill();
+      const fw = Math.max(bh, bw * (e.vol / maxVol));
+      rrPath(g, PAD, by, fw, bh, 7); g.fillStyle = '#FFD000'; g.fill();
+    }
   });
   if(extra > 0){
-    const ry = y + linhas.length * RH;
-    g.strokeStyle = 'rgba(255,255,255,0.10)'; g.beginPath(); g.moveTo(PAD, ry); g.lineTo(CW - PAD, ry); g.stroke();
-    g.font = '700 30px ' + FH; g.fillStyle = '#A1A1AA'; g.fillText('+ ' + extra + ' exercício' + (extra > 1 ? 's' : ''), PAD, ry + RH / 2 + 10);
+    const ry = y + linhas.length * RH + 14;
+    g.font = '700 28px ' + FH; g.fillStyle = '#A1A1AA';
+    g.fillText('+ ' + extra + ' exercício' + (extra > 1 ? 's' : ''), PAD, ry + 30);
   }
 
-  g.textAlign = 'center'; g.font = '700 32px ' + FH; g.fillStyle = '#A1A1AA';
-  g.fillText(MARCA_HANDLE || 'Reis Personal', CW / 2, CH - (formato === 'feed' ? 50 : 170));
+  // rodapé
+  g.textAlign = 'center'; g.font = '700 30px ' + FH; g.fillStyle = '#A1A1AA';
+  g.fillText(MARCA_HANDLE || 'Reis Personal', CW / 2, CH - SAFE_B + 40);
   g.textAlign = 'left';
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
@@ -2064,7 +2170,7 @@ async function concluirFinalizacaoTreino(){
     }
   }
 
-  setTimeout(() => abrirCompartilhar(treinoSalvo), isPR ? 1200 : 300);
+  setTimeout(() => mostrarResumoTreino(treinoSalvo, isPR), isPR ? 1200 : 300);
 }
 
 const GRUPOS_EX = ['Todos', 'Peitoral', 'Costas', 'Pernas', 'Glúteos', 'Ombros', 'Bíceps', 'Tríceps', 'Panturrilhas', 'Abdômen', 'Antebraço', 'Cardio'];
