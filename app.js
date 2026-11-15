@@ -1,11 +1,12 @@
 // CONFIGURAÇÃO DO FIREBASE
 const firebaseConfig = {
-  apiKey: "AIzaSySvC7FTIGdIe5o6XThAnPrudwWiEWoo",
+  apiKey: "AIzaSyBSvc7FTIGdIe6o8xThAnPrudeXUiERW6o",
   authDomain: "reis-personal-1f7f8.firebaseapp.com",
   projectId: "reis-personal-1f7f8",
-  storageBucket: "reis-personal-1f7f8.appspot.com",
-  messagingSenderId: "540725921414",
-  appId: "1:540725921414:web:44918158a512fc6d20501f"
+  storageBucket: "reis-personal-1f7f8.firebasestorage.app",
+  messagingSenderId: "560725921614",
+  appId: "1:560725921614:web:44918158a512fc5d20581f",
+  measurementId: "G-7QNF1N9S6R"
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
@@ -114,14 +115,16 @@ let urlAluno = urlParams.get('aluno');
 let me = urlAluno ? ('aluno_' + slugify(urlAluno)) : '';
 let currentUser = null;
 
-auth.onAuthStateChanged(user => {
-  currentUser = user;
-  if(user && !coachView){
-    me = user.uid;
-    urlAluno = user.email;
-  }
-
+// Espera o Firebase informar se já existe alguém logado (isso é assíncrono)
+const authReady = new Promise(resolve => {
+  const unsub = auth.onAuthStateChanged(user => { currentUser = user; unsub(); resolve(); });
+  setTimeout(resolve, 5000); // segurança: nunca travar o app
 });
+function acharAlunoPorEmail(email){
+  email = String(email || '').trim().toLowerCase();
+  const k = Object.keys(D.perfis || {}).find(k => String((D.perfis[k] || {}).email || '').trim().toLowerCase() === email);
+  return k || ('aluno_' + slugify(email.split('@')[0]));
+}
 
 let coachView = !urlAluno && localStorage.getItem('reis_coach') === '1', coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null;
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
@@ -468,34 +471,59 @@ document.addEventListener('visibilitychange', () => {
   pedirWakeLock();
 });
 function mostrarTelaLogin(){
-  document.body.innerHTML = `
-    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);padding:24px">
+  if(document.getElementById('loginOverlay')){ document.getElementById('loginOverlay').style.display='flex'; return; }
+  const ov = document.createElement('div');
+  ov.id = 'loginOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px';
+  ov.innerHTML = `
       <div style="width:100%;max-width:360px">
         <h1 style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--pri);text-align:center;margin-bottom:4px">Reis <span style="color:var(--tx)">Personal</span></h1>
         <p style="text-align:center;color:var(--mu);margin-bottom:24px;font-size:.9rem">Acesse seus treinos</p>
-        <input class="t" id="loginEmail" type="email" placeholder="Seu e-mail" style="margin-bottom:10px">
-        <input class="t" id="loginSenha" type="password" placeholder="Sua senha" style="margin-bottom:6px">
+        <input class="t" id="loginEmail" type="email" autocomplete="username" placeholder="Seu e-mail" style="margin-bottom:10px">
+        <input class="t" id="loginSenha" type="password" autocomplete="current-password" placeholder="Sua senha" style="margin-bottom:6px">
         <div id="loginErro" style="color:var(--danger);font-size:.82rem;margin-bottom:10px;display:none"></div>
-        <button class="btn t" id="btnEntrar" style="margin-bottom:0">Entrar</button>
-      </div>
-    </div>`;
-  document.getElementById('btnEntrar').onclick = async () => {
+        <button class="btn t" id="btnEntrar" style="margin-bottom:10px">Entrar</button>
+        <button class="btn g" id="btnSouCoach">Sou o treinador</button>
+      </div>`;
+  document.body.appendChild(ov);
+
+  const MSG = {
+    'auth/invalid-email': 'E-mail inválido.',
+    'auth/user-not-found': 'E-mail ou senha incorretos.',
+    'auth/wrong-password': 'E-mail ou senha incorretos.',
+    'auth/invalid-credential': 'E-mail ou senha incorretos.',
+    'auth/invalid-login-credentials': 'E-mail ou senha incorretos.',
+    'auth/user-disabled': 'Este usuário foi desativado.',
+    'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
+    'auth/network-request-failed': 'Sem conexão com a internet.',
+    'auth/operation-not-allowed': 'Login por e-mail/senha não está ativado no Firebase.',
+    'auth/invalid-api-key': 'Chave da API do Firebase inválida. Confira o firebaseConfig.',
+    'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Chave da API do Firebase inválida. Confira o firebaseConfig.'
+  };
+  const entrar = async () => {
     const email = document.getElementById('loginEmail').value.trim();
     const senha = document.getElementById('loginSenha').value;
     const erro = document.getElementById('loginErro');
     const btn = document.getElementById('btnEntrar');
-    if(!email || !senha){ erro.textContent='Preencha e-mail e senha.'; erro.style.display='block'; return; }
-    btn.textContent='Entrando...'; btn.disabled=true;
+    if(!email || !senha){ erro.textContent = 'Preencha e-mail e senha.'; erro.style.display = 'block'; return; }
+    btn.textContent = 'Entrando...'; btn.disabled = true; erro.style.display = 'none';
     try{
       await auth.signInWithEmailAndPassword(email, senha);
+      location.reload();   // recarrega já logado: o Firebase guarda a sessão
     } catch(e){
-      erro.textContent='E-mail ou senha incorretos.'; erro.style.display='block';
-      btn.textContent='Entrar'; btn.disabled=false;
+      console.error('Erro de login:', e.code, e.message);
+      erro.textContent = (MSG[e.code] || 'Não foi possível entrar.') + ' (' + (e.code || 'erro') + ')';
+      erro.style.display = 'block';
+      btn.textContent = 'Entrar'; btn.disabled = false;
     }
   };
+  document.getElementById('btnEntrar').onclick = entrar;
+  ov.addEventListener('keydown', e => { if(e.key === 'Enter') entrar(); });
+  document.getElementById('btnSouCoach').onclick = () => { ov.style.display = 'none'; abrirModalLoginCoach(); };
 }
 
 async function loadFromCloud(){
+  await authReady;
   if(!currentUser && !coachView && !urlAluno){ mostrarTelaLogin(); return; }
   try {
     const doc = await db.collection('app').doc('reis_db').get();
@@ -507,10 +535,17 @@ async function loadFromCloud(){
     alert('Não foi possível carregar os dados da nuvem. Verifique a conexão e recarregue a página. Nada será salvo até lá, para não apagar seus dados.');
   }
 
+  // Aluno logado com e-mail/senha: descobre qual perfil é o dele
+  if(currentUser && !urlParams.get('aluno') && !coachView){
+    me = acharAlunoPorEmail(currentUser.email);
+    urlAluno = (D.perfis[me] && D.perfis[me].n) || currentUser.email;
+    $('seg').style.display = 'none';
+  }
+
   montarBanco();
   migrarBibliotecaLocal();
 
-  if(urlAluno && !D.perfis[me]){
+  if(urlAluno && !D.perfis[me] && !currentUser){
     D.perfis[me] = {n: urlAluno.charAt(0).toUpperCase() + urlAluno.slice(1), valor: 150};
     save();
   }
@@ -593,14 +628,16 @@ function abrirModalLoginCoach(){
     <input class="t" id="loginCoachSenha" type="password" placeholder="Senha" autocomplete="current-password" style="margin-bottom:8px">
     <div id="loginCoachErro" class="mu" style="color:var(--danger);margin-bottom:10px;display:none">Senha incorreta. Tente novamente.</div>
     <button class="btn t" id="btnLoginCoachOk" style="margin-bottom:8px">Entrar</button>
-    <button class="btn g" onclick="$('modalCheckin').hidden=true">Cancelar</button>
+    <button class="btn g" onclick="$('modalCheckin').hidden=true;var o=$('loginOverlay');if(o)o.style.display='flex'">Cancelar</button>
   </div>`;
   modal.hidden = false;
   const input = $('loginCoachSenha');
   const tentar = () => {
     if(input.value === senhaCoachAtual()){
       coachView = true; localStorage.setItem('reis_coach', '1'); open = null; ed = null; edTpl = null;
-      modal.hidden = true; view();
+      modal.hidden = true;
+      const ov = $('loginOverlay'); if(ov) ov.remove();
+      if(isLoaded) view(); else loadFromCloud();
     } else {
       $('loginCoachErro').style.display = 'block';
       input.value = ''; input.focus();
@@ -719,7 +756,11 @@ function view(){
 [0,1,2,3,4].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on', +x.dataset.v===tab));
  $('seg').hidden = !!urlAluno;
- $('who').textContent = coachView ? 'Painel do Treinador' : '';
+ if(coachView) $('who').textContent = 'Painel do Treinador';
+ else if(currentUser){
+   $('who').innerHTML = esc(currentUser.email) + ' · <a href="#" id="btnSair" style="color:var(--pri)">Sair</a>';
+   $('btnSair').onclick = ev => { ev.preventDefault(); auth.signOut().then(() => location.reload()); };
+ } else $('who').textContent = '';
 
  if(invalidLink || showAnamnese) return;
  coachView ? viewC() : viewA();
@@ -3443,9 +3484,10 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   const nome = prompt('Digite o nome do novo aluno:');
   if(nome && nome.trim()){
    const valorMensal = prompt('Qual o valor da mensalidade deste aluno (R$)?', '150');
+   const emailAluno = (prompt('E-mail de login do aluno (deve ser o mesmo criado no Firebase). Deixe vazio se ele usa só o link:', '') || '').trim().toLowerCase();
    const slug = slugify(nome);
    const novoId = 'aluno_' + slug;
-   D.perfis[novoId] = {n: nome.trim(), valor: parseFloat(valorMensal) || 150};
+   D.perfis[novoId] = {n: nome.trim(), valor: parseFloat(valorMensal) || 150, ...(emailAluno ? {email: emailAluno} : {})};
    D.anamneseHabilitada[novoId] = true;
    await save();
    view();
