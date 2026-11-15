@@ -378,6 +378,20 @@ tr.d .ty{
   color:var(--ok);
 }
 
+
+/* ===== Bi-set / Tri-set ===== */
+.bloco{border:1.5px solid var(--pri);border-radius:24px;padding:14px;margin-bottom:14px;background:linear-gradient(145deg,rgba(255,208,0,.09),rgba(255,208,0,.02))}
+.bloco-tag{display:inline-block;background:var(--pri);color:var(--on-pri);font-weight:800;font-size:.75rem;padding:4px 12px;border-radius:9999px;letter-spacing:.02em}
+.bloco-ex{display:grid;gap:8px;margin:12px 0 10px}
+.bloco-ex > div{display:flex;align-items:center;gap:10px;font-size:.95rem;font-weight:700}
+.ltr{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;background:var(--pri);color:var(--on-pri);font-size:.78rem;font-weight:800;flex:none}
+.bloco-how{font-size:.84rem;color:var(--tx);background:var(--bg2);border-radius:12px;padding:10px 12px;line-height:1.55}
+.rodada{margin-top:16px;padding-top:12px;border-top:1px dashed var(--ln2)}
+.rodada-t{font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--pri);margin-bottom:6px}
+.sr-nome{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.9rem;margin:10px 0 6px}
+.rodada .sr{margin-bottom:2px}
+.rodada-d{margin-top:8px;font-size:.8rem;color:var(--mu)}
+
 /* ===== Séries em cartões (mobile-first) ===== */
 .sets{display:grid;gap:10px;margin-top:10px}
 .sr{display:grid;grid-template-columns:36px 1fr 1fr 1fr 46px;gap:8px;align-items:end;padding:10px;border:1px solid var(--ln);border-radius:16px;background:var(--bg2);transition:border-color .2s,background .2s}
@@ -858,6 +872,7 @@ const db = firebase.firestore();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>(Math.round(n*10)/10).toString().replace('.',','),e1=(l,r)=>r<=1?l:l*(1+r/30);
+const descansoDe=v=>{const n=parseInt(v);return Number.isFinite(n)&&n>=0?n:90};
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const dt=d=>d?d.split('-').reverse().slice(0,2).join('/'):'--/--';
 const dtFull=d=>d?d.split('-').reverse().join('/'):'Data não registrada';
@@ -1851,6 +1866,97 @@ function abrirRpeInfo(){
   modal.hidden = false;
 }
 
+function antSeriesDe(nome){
+  const antEx = hist(me).find(a => a.ex && a.ex.some(e => e.e === nome && e.s && e.s.length));
+  return antEx ? antEx.ex.find(e => e.e === nome && e.s && e.s.length).s : [];
+}
+
+/* Agrupa exercícios consecutivos em bi-set (2) / tri-set (3). "… A" sempre inicia um novo bloco. */
+function montarBlocos(ex){
+  const itens = []; let aberto = null;
+  ex.forEach((x, xi) => {
+    const g = String(x.grupo || '').trim();
+    if(!g){ aberto = null; itens.push({xis:[xi]}); return; }
+    const max = /^bi/i.test(g) ? 2 : 3;
+    const inicia = / A$/i.test(g);
+    if(aberto && !inicia && aberto.max === max && aberto.xis.length < max) aberto.xis.push(xi);
+    else { aberto = {xis:[xi], max}; itens.push(aberto); }
+  });
+  const total = {}, cont = {};
+  itens.forEach(b => { if(b.xis.length > 1){ b.label = b.xis.length === 2 ? 'Bi-set' : 'Tri-set'; total[b.label] = (total[b.label] || 0) + 1; } });
+  itens.forEach(b => { if(b.label){ cont[b.label] = (cont[b.label] || 0) + 1; b.n = cont[b.label]; b.total = total[b.label]; } });
+  return itens;
+}
+
+function serieRowHTML(xi, si, descansoSeg, antS){
+  const s = W.ex[xi].s[si];
+  const kgV = s.kg!==undefined&&s.kg!==null ? s.kg : '';
+  const metaTxt = [
+    (s.r!==undefined&&s.r!=='') ? 'Meta: ' + esc(s.r) + ' reps' : '',
+    (s.rpe!==undefined&&s.rpe!=='') ? 'RPE ' + esc(s.rpe) : '',
+    (antS[si] && antS[si].kg && String(antS[si].rf) !== '0') ? 'Última vez: ' + fmt(antS[si].kg) + ' kg × ' + esc(antS[si].rf !== undefined ? antS[si].rf : (antS[si].r || '?')) : ''
+  ].filter(Boolean).join(' · ');
+  return `<div class="sr ${s.done?'d':''}">
+          <button class="ty ${s.t==='A'?'tA':s.t==='F'?'tF':s.t==='D'?'tD':''}" onclick="toggleSerieTipo(${xi}, ${si})">${s.t||(si+1)}</button>
+          <label class="sf"><span>Kg</span><input type="number" inputmode="decimal" step="0.5" value="${kgV}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></label>
+          <label class="sf"><span>Reps</span><input type="text" inputmode="numeric" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
+          <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:'')}" placeholder="${esc(s.rpe||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
+          <button class="ck" aria-label="Concluir série" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
+          ${metaTxt ? `<div class="sr-meta">${metaTxt}</div>` : ''}
+        </div>`;
+}
+
+function notasHTML(xi, titulo){
+  const x = W.ex[xi];
+  return `<div style="margin-top:10px">
+          ${titulo ? '<div class="mu" style="margin-bottom:4px"><b>' + titulo + '</b></div>' : ''}
+          <input class="t" placeholder="Nota ou observação para o treinador..." value="${esc(x.nota||'')}" oninput="W.ex[${xi}].nota=this.value;saveActiveWorkout()">
+          <input class="t" placeholder="Link do seu vídeo executando (opcional)" value="${esc(x.videoAluno||'')}" style="margin-top:6px" oninput="W.ex[${xi}].videoAluno=this.value;saveActiveWorkout()">
+        </div>`;
+}
+
+function exercicioHTML(xi){
+  const x = W.ex[xi];
+  const descansoSeg = descansoDe(x.descanso);
+  const antS = antSeriesDe(x.e);
+  let h = `<div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center">
+          <h3>${esc(x.e)}</h3>
+          ${x.v ? '<a class="vd" href="'+esc(x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}
+        </div>
+        <div class="mu" style="margin-top:2px">⏱️ ${descansoSeg > 0 ? 'Descanso sugerido: <b>' + descansoSeg + 's</b> após cada série' : '<b>Sem descanso</b> entre as séries'} (💡 Carga e repetições sugeridas baseadas no último treino)</div>
+        <div class="sets">`;
+  x.s.forEach((s, si) => { h += serieRowHTML(xi, si, descansoSeg, antS); });
+  return h + `</div>${notasHTML(xi)}</div>`;
+}
+
+/* Bi-set / Tri-set: mostrado por RODADAS (A → B → C), descanso só depois do último exercício */
+function blocoHTML(b){
+  const L = ['A','B','C'];
+  const xs = b.xis.map(i => ({ i, x: W.ex[i] }));
+  const nRod = Math.max(...xs.map(o => (o.x.s || []).length));
+  const descBloco = descansoDe(xs[xs.length - 1].x.descanso);
+  const seq = xs.map((o, k) => L[k]).join(' → ');
+  let h = `<div class="bloco">
+    <span class="bloco-tag">⚡ ${b.label} ${b.n} de ${b.total}</span>
+    <div class="bloco-ex">${xs.map((o, k) => `<div><span class="ltr">${L[k]}</span><span>${esc(o.x.e)}</span>${o.x.v ? ' <a class="vd" style="margin-top:0" href="'+esc(o.x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}</div>`).join('')}</div>
+    <div class="bloco-how">Faça <b>${seq}</b> em sequência, <b>sem descansar</b> entre os exercícios. ${descBloco > 0 ? 'Só depois do último, descanse <b>' + descBloco + 's</b>.' : 'Pode emendar direto na próxima rodada.'} Repita por <b>${nRod} rodada${nRod > 1 ? 's' : ''}</b>.</div>`;
+  for(let r = 0; r < nRod; r++){
+    const presentes = xs.filter(o => o.x.s && o.x.s[r]);
+    const ultimo = presentes[presentes.length - 1];
+    h += `<div class="rodada"><div class="rodada-t">Rodada ${r + 1} de ${nRod}</div>`;
+    xs.forEach((o, k) => {
+      if(!(o.x.s && o.x.s[r])) return;
+      const desc = (ultimo && ultimo.i === o.i) ? descansoDe(o.x.descanso) : 0;
+      h += `<div class="sr-nome"><span class="ltr">${L[k]}</span>${esc(o.x.e)}</div>` + serieRowHTML(o.i, r, desc, antSeriesDe(o.x.e));
+    });
+    if(r < nRod - 1) h += `<div class="rodada-d">${descBloco > 0 ? '⏱️ Descanse ' + descBloco + 's e vá para a rodada ' + (r + 2) : '➡️ Siga direto para a rodada ' + (r + 2)}</div>`;
+    h += `</div>`;
+  }
+  h += `<div style="margin-top:14px">${xs.map((o, k) => notasHTML(o.i, L[k] + ' · ' + esc(o.x.e))).join('')}</div></div>`;
+  return h;
+}
+
 function renderW(){
   const w = W;
   const isRun = w.tipo === 'corrida';
@@ -1889,45 +1995,7 @@ function renderW(){
   } else {
     h += `<div style="margin-bottom:12px"><button class="btn g" style="width:100%; font-size:0.85rem; padding:10px" onclick="abrirRpeInfo()">ℹ️ O que é o RPE? (Clique para entender)</button></div>`;
 
-    w.ex.forEach((x, xi)=>{
-      const grupoBadge = x.grupo ? `<div style="background:var(--pri-t); border-left:3px solid var(--pri); padding:8px 12px; border-radius:10px; margin-bottom:8px; font-size:0.82rem; font-weight:700; color:var(--pri)">⚡ ${esc(x.grupo)}: Faça este exercício logo após o anterior (sem descanso entre eles)!</div>` : '';
-      const descansoSeg = parseInt(x.descanso) || 90;
-      const antEx = hist(me).find(a => a.ex && a.ex.some(e => e.e === x.e && e.s && e.s.length));
-      const antS = antEx ? antEx.ex.find(e => e.e === x.e && e.s && e.s.length).s : [];
-
-      h += `${grupoBadge}
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center">
-          <h3>${esc(x.e)}</h3>
-          ${x.v ? '<a class="vd" href="'+esc(x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}
-        </div>
-        <div class="mu" style="margin-top:2px">⏱️ Descanso sugerido: <b>${descansoSeg}s</b> após cada série (💡 Carga e repetições sugeridas baseadas no último treino)</div>
-        <div class="sets">`;
-
-      x.s.forEach((s, si)=>{
-        const kgV = s.kg!==undefined&&s.kg!==null ? s.kg : '';
-        const metaTxt = [
-          (s.r!==undefined&&s.r!=='') ? 'Meta: ' + esc(s.r) + ' reps' : '',
-          (s.rpe!==undefined&&s.rpe!=='') ? 'RPE ' + esc(s.rpe) : ''
-          , (antS[si] && antS[si].kg && String(antS[si].rf) !== '0') ? 'Última vez: ' + fmt(antS[si].kg) + ' kg × ' + esc(antS[si].rf !== undefined ? antS[si].rf : (antS[si].r || '?')) : ''
-        ].filter(Boolean).join(' · ');
-        h += `<div class="sr ${s.done?'d':''}">
-          <button class="ty ${s.t==='A'?'tA':s.t==='F'?'tF':s.t==='D'?'tD':''}" onclick="toggleSerieTipo(${xi}, ${si})">${s.t||(si+1)}</button>
-          <label class="sf"><span>Kg</span><input type="number" inputmode="decimal" step="0.5" value="${kgV}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></label>
-          <label class="sf"><span>Reps</span><input type="text" inputmode="numeric" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
-          <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:'')}" placeholder="${esc(s.rpe||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
-          <button class="ck" aria-label="Concluir série" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
-          ${metaTxt ? `<div class="sr-meta">${metaTxt}</div>` : ''}
-        </div>`;
-      });
-
-      h += `</div>
-        <div style="margin-top:10px">
-          <input class="t" placeholder="Nota ou observação para o treinador..." value="${esc(x.nota||'')}" oninput="W.ex[${xi}].nota=this.value;saveActiveWorkout()">
-          <input class="t" placeholder="Link do seu vídeo executando (opcional)" value="${esc(x.videoAluno||'')}" style="margin-top:6px" oninput="W.ex[${xi}].videoAluno=this.value;saveActiveWorkout()">
-        </div>
-      </div>`;
-    });
+    montarBlocos(w.ex).forEach(b => { h += b.label ? blocoHTML(b) : exercicioHTML(b.xis[0]); });
   }
 
   h += `<button class="btn t" style="margin-top:20px" onclick="solicitarPseFinalizacao()">Finalizar Treino</button>
@@ -2337,7 +2405,7 @@ Diretrizes:
 2. Você decide livremente a quantidade de exercícios, de séries por exercício, as repetições (número ou faixa), o RPE alvo e o descanso em segundos de cada exercício. Não existe quantidade fixa nem lista obrigatória.
 3. Use nomes convencionais em português. Se um exercício da lista abaixo for equivalente ao que você quer, use exatamente o nome da lista (reaproveita o link cadastrado). Exercícios fora da lista são permitidos.
 4. Respeite as limitações e dores do aluno.
-5. Bi-set/tri-set é opcional: use "grupo" como "Bi-set A", "Bi-set B" ou "Tri-set" (exercícios do mesmo grupo ficam em sequência); caso contrário deixe "".
+5. Bi-set/tri-set é opcional: use "grupo" como "Bi-set A" e "Bi-set B" (par de exercícios seguidos) ou "Tri-set A", "Tri-set B" e "Tri-set C" (trio seguido); o descanso que vale é o do último exercício do bloco; caso contrário deixe "".
 6. A carga (kg) deve ser sempre 0: o app sugere a carga a partir do último treino do aluno.
 
 Lista da biblioteca: [${BANCO_EXER.map(e => e.n).join('; ')}]
@@ -2373,8 +2441,8 @@ Responda SOMENTE com JSON válido neste formato:
         e: b ? b.n : String(item.nome).trim(),
         v: (b && b.v) || '',
         m: b ? b.m : (item.grupoMuscular || 'Outros'),
-        grupo: ['Bi-set A', 'Bi-set B', 'Tri-set'].includes(item.grupo) ? item.grupo : '',
-        descanso: Math.min(600, parseInt(item.descanso) || 90),
+        grupo: ['Bi-set A', 'Bi-set B', 'Tri-set A', 'Tri-set B', 'Tri-set C', 'Tri-set'].includes(item.grupo) ? item.grupo : '',
+        descanso: Math.min(600, descansoDe(item.descanso)),
         s: series
       };
     });
@@ -2488,12 +2556,13 @@ function exEditorHTML(x, i, tpl){
   const serieIn = (si, f, tipo, ph, st) => { const v = (x.s[si] || {})[f]; return `<input class="t" type="${tipo}" ${f === 'kg' ? 'step="0.5"' : ''} data-ex="${i}" data-s="${si}" data-sf="${f}" value="${esc(v !== undefined && v !== null ? v : '')}" placeholder="${ph}" style="padding:6px; min-height:36px; text-align:center${st}">`; };
   return `<div class="edr">
     <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px">
-      <select data-ex="${i}" data-f="grupo" style="max-width:130px; font-size:0.75rem; padding:6px">${opt('', 'Exercício Normal')}${opt('Bi-set A', 'Bi-set A')}${opt('Bi-set B', 'Bi-set B')}${opt('Tri-set', 'Tri-set / Super')}</select>
+      <select data-ex="${i}" data-f="grupo" style="max-width:150px; font-size:0.75rem; padding:6px">${opt('', 'Exercício Normal')}${opt('Bi-set A', 'Bi-set A (1º)')}${opt('Bi-set B', 'Bi-set B (2º)')}${opt('Tri-set A', 'Tri-set A (1º)')}${opt('Tri-set B', 'Tri-set B (2º)')}${opt('Tri-set C', 'Tri-set C (3º)')}${x.grupo === 'Tri-set' ? opt('Tri-set', 'Tri-set (antigo)') : ''}</select>
       <input class="t" data-ex="${i}" data-f="e" value="${esc(x.e)}" placeholder="Nome do exercício" style="flex:1">
       <button class="btn s t" style="margin:0; white-space:nowrap" onclick="abrirBuscaExercicios(${i}, ${tpl})">🔍 Buscar / Cadastrar</button>
     </div>
+    ${x.grupo ? '<div class="mu" style="font-size:0.72rem; background:var(--pri-t); border-radius:10px; padding:8px 10px">⚡ Em bi/tri-set só vale o <b>descanso do último exercício</b> do bloco (depois de cada rodada). Os anteriores seguem direto, sem descanso.</div>' : ''}
     <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Link do vídeo</label><input class="t" type="text" data-ex="${i}" data-f="v" value="${esc(x.v || '')}" placeholder="https://..."></div>
-    <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Descanso (segundos)</label><input class="t" type="number" data-ex="${i}" data-f="descanso" value="${esc(x.descanso || 90)}" style="max-width:120px"></div>
+    <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Descanso (segundos)</label><input class="t" type="number" data-ex="${i}" data-f="descanso" value="${esc(x.descanso !== undefined && x.descanso !== null && x.descanso !== '' ? x.descanso : 90)}" min="0" style="max-width:120px"></div>
     <p class="mu" style="margin:10px 0 4px; font-weight:700">Prescrição por Série (Alvo):</p>
     ${(x.s || []).map((s, si) => `<div style="display:flex; gap:6px; align-items:center; margin-bottom:6px">
       <span class="mu" style="font-size:0.75rem; width:45px">Série ${si + 1}</span>
@@ -2980,7 +3049,7 @@ function gerarRelatorioPDF(id, btn){
 
   const grp = {};
   musc.slice(-30).forEach(w => (w.ex||[]).forEach(x => {
-    const g = (x.grupo || '').trim(); if(!g) return;
+    const g = (x.m || '').trim(); if(!g) return;
     grp[g] = (grp[g]||0) + work(x.s||[]).length;
   }));
   const grpItens = Object.entries(grp).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v).slice(0,7);
@@ -3315,7 +3384,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     e: x.e,
     v: x.v || '',
     grupo: x.grupo || '',
-    descanso: x.descanso || 90,
+    descanso: descansoDe(x.descanso),
     s: x.s ? x.s.map(s=>({kg: s.kg!==undefined&&s.kg!==null?s.kg:0, r: s.r!==undefined?s.r:'', rpe: s.rpe!==undefined?s.rpe:''})) : [{kg:0, r:'10', rpe:''}]
   }))};
  }
@@ -3346,7 +3415,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
       e: x.e.trim(),
       v: /^https?:\/\//i.test((x.v||'').trim())?(x.v||'').trim():'',
       grupo: String(x.grupo||'').trim(),
-      descanso: parseInt(x.descanso) || 90,
+      descanso: descansoDe(x.descanso),
       s: x.s.map(s=>({
         kg: s.kg !== undefined && s.kg !== '' && !isNaN(parseFloat(String(s.kg).replace(',','.'))) ? parseFloat(String(s.kg).replace(',','.')) : 0,
         r: String(s.r||'').trim(),
