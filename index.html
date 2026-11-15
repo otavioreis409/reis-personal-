@@ -872,6 +872,7 @@ const db = firebase.firestore();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>(Math.round(n*10)/10).toString().replace('.',','),e1=(l,r)=>r<=1?l:l*(1+r/30);
+const serieFeita=s=>String(s.rf)!=='0';   // rf '0' = série pulada (gravada ao finalizar)
 const descansoDe=v=>{const n=parseInt(v);return Number.isFinite(n)&&n>=0?n:90};
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const dt=d=>d?d.split('-').reverse().slice(0,2).join('/'):'--/--';
@@ -884,7 +885,7 @@ const mesAt=()=>hoje().slice(0,7);
 const repsDe=s=>parseFloat(s.rf!==undefined&&s.rf!==''?s.rf:(s.r||0))||0;
 const volW=w=>w.ex.reduce((t,x)=>t+work(x.s).reduce((b,s)=>b+(s.kg||0)*repsDe(s),0),0);
 const novaSerie=()=>({kg:0,r:'10',rpe:''});
-const novoEx=()=>({e:'',v:'',grupo:'',descanso:90,s:[novaSerie(),novaSerie(),novaSerie()]});
+const novoEx=()=>({e:'',v:'',liga:false,descanso:90,s:[novaSerie(),novaSerie(),novaSerie()]});
 const novoExRun=(e='',dist='',zona='Z2')=>({e,dist,zona});
 const pagou=(u,m)=>Boolean(D.financeiro&&D.financeiro[u]&&D.financeiro[u][m]);
 
@@ -1063,6 +1064,7 @@ function prepararAudio(){
 function bip(vezes = 3){
   if(!audioCtx) return;
   try{
+    if(audioCtx.state === 'suspended') audioCtx.resume();
     const t0 = audioCtx.currentTime + 0.02;
     for(let i = 0; i < vezes; i++){
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -1088,12 +1090,17 @@ function alternarSom(){
   if(somOn){ prepararAudio(); try{ navigator.vibrate && navigator.vibrate(60); }catch(e){} }
 }
 
+let pedindoWL = false;
 async function pedirWakeLock(){
   try{
-    if(!W || document.hidden || wakeLock || !('wakeLock' in navigator)) return;
-    wakeLock = await navigator.wakeLock.request('screen');
-    wakeLock.addEventListener('release', () => { wakeLock = null; });
-  }catch(e){ wakeLock = null; }
+    if(!W || document.hidden || wakeLock || pedindoWL || !('wakeLock' in navigator)) return;
+    pedindoWL = true;
+    const lock = await navigator.wakeLock.request('screen');
+    pedindoWL = false;
+    if(!W){ lock.release(); return; }   // treino acabou enquanto o pedido estava pendente
+    wakeLock = lock;
+    lock.addEventListener('release', () => { if(wakeLock === lock) wakeLock = null; });
+  }catch(e){ pedindoWL = false; wakeLock = null; }
 }
 function soltarWakeLock(){ try{ if(wakeLock) wakeLock.release(); }catch(e){} wakeLock = null; }
 
@@ -1123,6 +1130,22 @@ async function loadFromCloud(){
     save();
   }
 
+  if(me){
+    const chavePend = 'reis_pend_' + me;
+    try{
+      const pend = JSON.parse(localStorage.getItem(chavePend) || 'null');
+      if(pend && pend.id){
+        if(!D.treinos[me]) D.treinos[me] = {h: []};
+        if(!D.treinos[me].h) D.treinos[me].h = [];
+        if(D.treinos[me].h.some(w => w.id === pend.id)) localStorage.removeItem(chavePend);
+        else {
+          D.treinos[me].h.unshift(pend);
+          savePartial('treinos', me, D.treinos[me]).then(ok => { if(ok) localStorage.removeItem(chavePend); }).catch(() => {});
+        }
+      }
+    }catch(e){}
+  }
+
   const savedW = localStorage.getItem('reis_treino_ativo_' + me);
   if(savedW && !W){
     try {
@@ -1139,14 +1162,15 @@ async function loadFromCloud(){
 }
 
 async function save(){ 
-  if(!isLoaded) return; 
+  if(!isLoaded) return false; 
   try {
     await db.collection('app').doc('reis_db').set(D);
-  } catch(e){ console.error("Erro ao salvar nuvem", e); }
+    return true;
+  } catch(e){ console.error("Erro ao salvar nuvem", e); return false; }
 }
 
 async function savePartial(key, subKey, data){
-  if(!isLoaded) return;
+  if(!isLoaded) return false;
   try {
     if(subKey){
       if(!D[key]) D[key] = {};
@@ -1155,8 +1179,9 @@ async function savePartial(key, subKey, data){
     } else {
       await db.collection('app').doc('reis_db').update({ [key]: D[key] });
     }
+    return true;
   } catch(e) {
-    await save();
+    return await save();
   }
 }
 
@@ -1287,6 +1312,7 @@ function histHTML(h,o){return h.length?h.map((w, idx)=>{
         : w.ex.map(x=>'<div><b>'+esc(x.e)+'</b><br><span class="mu">'+x.s.map(s=>(s.t&&s.t!=='N'?'<b style="color:var(--pri)">'+s.t+'</b> ':'')+fmt(s.kg||0)+'kg×'+(String(s.rf)==='0'?'pulada':(s.rf!==undefined&&s.rf!==''?s.rf:s.r))+' (RPE: '+(s.rpef!==undefined&&s.rpef!==''?s.rpef:'-')+')').join(' · ')+'</span>'+(x.nota?'<div class="mu" style="color:var(--acc);margin-top:2px">💬 '+esc(x.nota)+'</div>':'')+(x.videoAluno?'<div style="margin-top:2px"><a class="vd" href="'+esc(x.videoAluno)+'" target="_blank" rel="noopener">▶ Ver vídeo</a></div>':'')+'</div>').join('')
       )+
       (o.coach?'<textarea class="t" id="c'+idx+'_'+w.id+'" rows="2" style="margin-top:8px" placeholder="Comentário para o aluno…">'+esc(cm||'')+'</textarea><button class="btn s g" style="margin-top:6px" data-c="cm" data-w="'+w.id+'" data-c-idx="'+idx+'">Salvar comentário</button>':(cm?'<div class="cm">💬 Treinador: '+esc(cm)+'</div>':''))+
+      (o.del?'<button class="btn s t" style="margin-top:10px" onclick="compartilharPorIdx('+idx+')">📸 Compartilhar</button> ':'')+
       (o.del?'<button class="x" style="margin-top:6px; color:var(--danger)" data-h="'+w.id+'" data-h-idx="'+idx+'">Apagar registro</button>':'')+
     '</div>'+
   '</div>';
@@ -1652,7 +1678,7 @@ function renderProgressoAluno(){
             const kg = s.kg || 0;
             const reps = repsDe(s);
             const rpef = s.rpef !== undefined && s.rpef !== '' ? s.rpef : s.rpe;
-            if(kg > maiorCarga) maiorCarga = kg;
+            if(serieFeita(s) && kg > maiorCarga) maiorCarga = kg;
             if(kg >= 0 && reps > 0){
               const rm = calcularRmEfetivo(kg, reps, rpef);
               if(rm > melhorRm) melhorRm = rm;
@@ -1672,7 +1698,7 @@ function renderProgressoAluno(){
   hList.forEach(w => {
     w.ex.forEach(x => {
       if(x.e === exercicioSelecionado && x.s){
-        const maxKgTreino = Math.max(...x.s.map(s => s.kg || 0));
+        const maxKgTreino = Math.max(0, ...x.s.filter(serieFeita).map(s => s.kg || 0));
         if(!isNaN(maxKgTreino) && maxKgTreino > 0){
           pontos.push({data: dt(w.d), rawDate: w.d, kg: maxKgTreino, treinoNome: w.n, series: x.s});
         }
@@ -1733,6 +1759,7 @@ function renderProgressoAluno(){
         const kg = s.kg || 0;
         const reps = repsDe(s);
         const rpef = s.rpef !== undefined && s.rpef !== '' ? s.rpef : s.rpe;
+        if(!serieFeita(s)) return 'S' + (idx+1) + ': <span class="mu">pulada</span>';
         return `S${idx+1}: <b>${fmt(kg)}kg × ${reps} reps</b> ${rpef ? '(RPE: ' + rpef + ')' : ''}`;
       }).join(' · ');
 
@@ -1866,15 +1893,183 @@ function abrirRpeInfo(){
   modal.hidden = false;
 }
 
+/* ===== Compartilhar treino (Instagram / WhatsApp) ===== */
+const LOGO_URL = '';        // opcional: URL ou data:image da sua logo (PNG com fundo transparente). Vazio = usa o "R" + nome do app
+const MARCA_HANDLE = '';    // opcional: ex. '@seuperfil' (aparece no rodapé da imagem)
+let shareCtx = { w: null, formato: 'story', blob: null, url: '' };
+
+function rrPath(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function fitFont(g, txt, maxW, px, peso, fam){ let s = px; g.font = peso + ' ' + s + 'px ' + fam; while(s > 28 && g.measureText(txt).width > maxW){ s -= 2; g.font = peso + ' ' + s + 'px ' + fam; } return s; }
+function cortarTexto(g, txt, maxW){ if(g.measureText(txt).width <= maxW) return txt; let s = txt; while(s.length > 1 && g.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; }
+function carregarImg(src){ return new Promise(res => { if(!src) return res(null); const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
+
+async function gerarImagemTreino(w, formato){
+  const CW = 1080, CH = formato === 'feed' ? 1350 : 1920, PAD = 90;
+  const c = document.createElement('canvas'); c.width = CW; c.height = CH;
+  const g = c.getContext('2d');
+  const FD = '"Barlow Condensed","Plus Jakarta Sans",Arial,sans-serif', FH = '"Plus Jakarta Sans",Arial,sans-serif';
+  const isRun = w.tipo === 'corrida';
+  const exs = (w.ex || []).map(x => {
+    const ss = isRun ? [] : work(x.s || []).filter(serieFeita);
+    return { n: x.e, nSer: ss.length, max: Math.max(0, ...ss.map(s => s.kg || 0)), real: x.realizado };
+  });
+  const lista = isRun ? exs : exs.filter(e => e.nSer > 0);
+  const totSeries = exs.reduce((n, e) => n + e.nSer, 0);
+  const vol = isRun ? 0 : Math.round(volW(w));
+  const durTxt = (w.dur || 0) >= 60 ? Math.round(w.dur / 60) + ' min' : mmss(w.dur || 0);
+
+  // fundo
+  const bg = g.createLinearGradient(0, 0, 0, CH); bg.addColorStop(0, '#15151A'); bg.addColorStop(1, '#09090B');
+  g.fillStyle = bg; g.fillRect(0, 0, CW, CH);
+  const gl = g.createRadialGradient(CW * .92, CH * .06, 0, CW * .92, CH * .06, CW * .85);
+  gl.addColorStop(0, 'rgba(255,208,0,0.30)'); gl.addColorStop(1, 'rgba(255,208,0,0)');
+  g.fillStyle = gl; g.fillRect(0, 0, CW, CH);
+
+  let y = formato === 'feed' ? 90 : 150;
+  // logo
+  const logo = await carregarImg(LOGO_URL);
+  if(logo){
+    const lh = 110, lw = Math.min(560, logo.width * lh / logo.height);
+    g.drawImage(logo, PAD, y, lw, lh); y += lh;
+  } else {
+    rrPath(g, PAD, y, 96, 96, 26); g.fillStyle = '#FFD000'; g.fill();
+    g.fillStyle = '#09090B'; g.font = '800 72px ' + FD; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('R', PAD + 48, y + 52);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.font = '800 62px ' + FH; g.fillStyle = '#FAFAFA';
+    g.fillText('Reis ', PAD + 122, y + 68);
+    const wd = g.measureText('Reis ').width;
+    g.fillStyle = '#FFD000'; g.fillText('Personal', PAD + 122 + wd, y + 68);
+    y += 96;
+  }
+  y += formato === 'feed' ? 56 : 90;
+
+  // selo
+  const selo = w.pr ? 'NOVO RECORDE  ·  TREINO CONCLUÍDO' : 'TREINO CONCLUÍDO';
+  g.font = '700 28px ' + FH; const sw = g.measureText(selo).width + 56;
+  rrPath(g, PAD, y, sw, 60, 30);
+  if(w.pr){ g.fillStyle = '#FFD000'; g.fill(); g.fillStyle = '#09090B'; }
+  else { g.fillStyle = 'rgba(255,255,255,0.08)'; g.fill(); g.fillStyle = '#FAFAFA'; }
+  g.fillText(selo, PAD + 28, y + 40);
+  y += 60 + (formato === 'feed' ? 40 : 60);
+
+  // título e data
+  const titulo = String(w.n || 'Treino').toUpperCase();
+  const sz = fitFont(g, titulo, CW - 2 * PAD, formato === 'feed' ? 130 : 160, 800, FD);
+  g.fillStyle = '#FAFAFA'; g.fillText(titulo, PAD, y + sz * .8); y += sz + 8;
+  g.font = '600 34px ' + FH; g.fillStyle = '#A1A1AA'; g.fillText(dtFull(w.d), PAD, y + 34);
+  y += 34 + (formato === 'feed' ? 44 : 84);
+
+  // destaque
+  g.font = '700 32px ' + FH; g.fillStyle = '#A1A1AA'; g.fillText(isRun ? 'DURAÇÃO' : 'VOLUME TOTAL', PAD, y); y += 14;
+  const heroTxt = isRun ? durTxt : vol.toLocaleString('pt-BR'), unid = isRun ? '' : ' kg';
+  const hs = fitFont(g, heroTxt, CW - 2 * PAD - (unid ? 190 : 0), formato === 'feed' ? 210 : 270, 800, FD);
+  g.fillStyle = '#FFD000'; g.fillText(heroTxt, PAD, y + hs * .82);
+  if(unid){ const hw = g.measureText(heroTxt).width; g.font = '700 84px ' + FD; g.fillStyle = '#FAFAFA'; g.fillText(unid, PAD + hw + 8, y + hs * .82); }
+  y += hs + (formato === 'feed' ? 28 : 56);
+
+  // cartões de números
+  const itensStat = isRun ? [[durTxt, 'DURAÇÃO']] : [[durTxt, 'DURAÇÃO'], [String(totSeries), 'SÉRIES'], [String(lista.length), 'EXERCÍCIOS']];
+  if(!isRun){
+    const gap = 24, bw = (CW - 2 * PAD - 2 * gap) / 3, bh = formato === 'feed' ? 130 : 170;
+    itensStat.forEach(([v, l], k) => {
+      const bx = PAD + k * (bw + gap);
+      rrPath(g, bx, y, bw, bh, 28); g.fillStyle = 'rgba(255,255,255,0.06)'; g.fill();
+      g.textAlign = 'center'; g.fillStyle = '#FAFAFA'; g.font = '800 ' + (formato === 'feed' ? 56 : 72) + 'px ' + FD;
+      g.fillText(v, bx + bw / 2, y + bh * .55);
+      g.fillStyle = '#A1A1AA'; g.font = '700 24px ' + FH; g.fillText(l, bx + bw / 2, y + bh * .85);
+      g.textAlign = 'left';
+    });
+    y += bh + (formato === 'feed' ? 40 : 70);
+  }
+
+  // lista de exercícios
+  const rodape = CH - (formato === 'feed' ? 110 : 270);
+  g.font = '800 30px ' + FH; g.fillStyle = '#FFD000'; g.fillText(isRun ? 'SESSÃO' : 'EXERCÍCIOS', PAD, y); y += 22;
+  const RH = 76, maxRows = Math.max(1, Math.floor((rodape - y - 10) / RH));
+  let linhas = lista, extra = 0;
+  if(linhas.length > maxRows){ extra = linhas.length - (maxRows - 1); linhas = linhas.slice(0, maxRows - 1); }
+  linhas.forEach((e, k) => {
+    const ry = y + k * RH;
+    g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2; g.beginPath(); g.moveTo(PAD, ry); g.lineTo(CW - PAD, ry); g.stroke();
+    const dir = isRun ? String(e.real || 'Concluído') : (e.nSer + ' série' + (e.nSer > 1 ? 's' : '') + (e.max > 0 ? ' · ' + fmt(e.max) + ' kg' : ''));
+    g.font = '600 30px ' + FH; g.fillStyle = '#A1A1AA'; g.textAlign = 'right';
+    const dirTxt = cortarTexto(g, dir, 420); g.fillText(dirTxt, CW - PAD, ry + RH / 2 + 11);
+    const dw = g.measureText(dirTxt).width;
+    g.textAlign = 'left'; g.font = '700 34px ' + FH; g.fillStyle = '#FAFAFA';
+    g.fillText(cortarTexto(g, String(e.n || ''), CW - 2 * PAD - dw - 30), PAD, ry + RH / 2 + 12);
+  });
+  if(extra > 0){
+    const ry = y + linhas.length * RH;
+    g.strokeStyle = 'rgba(255,255,255,0.10)'; g.beginPath(); g.moveTo(PAD, ry); g.lineTo(CW - PAD, ry); g.stroke();
+    g.font = '700 30px ' + FH; g.fillStyle = '#A1A1AA'; g.fillText('+ ' + extra + ' exercício' + (extra > 1 ? 's' : ''), PAD, ry + RH / 2 + 10);
+  }
+
+  // rodapé
+  g.textAlign = 'center'; g.font = '700 32px ' + FH; g.fillStyle = '#A1A1AA';
+  g.fillText(MARCA_HANDLE || 'Reis Personal', CW / 2, CH - (formato === 'feed' ? 50 : 170));
+  g.textAlign = 'left';
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+
+async function prepararShare(){
+  try{
+    if(document.fonts && document.fonts.load){
+      await document.fonts.load('800 80px "Barlow Condensed"');
+      await document.fonts.load('700 34px "Plus Jakarta Sans"');
+      await document.fonts.load('800 60px "Plus Jakarta Sans"');
+    }
+  }catch(e){}
+  shareCtx.blob = await gerarImagemTreino(shareCtx.w, shareCtx.formato);
+  if(shareCtx.url) URL.revokeObjectURL(shareCtx.url);
+  shareCtx.url = URL.createObjectURL(shareCtx.blob);
+  const on = f => shareCtx.formato === f ? 'on' : '';
+  const modal = $('modalCheckin');
+  modal.innerHTML = `<div class="modal-box" style="text-align:center">
+    <h3 style="color:var(--pri);margin-bottom:4px">📸 Compartilhar treino</h3>
+    <p class="mu" style="margin-bottom:10px">Imagem pronta para Instagram e WhatsApp</p>
+    <div class="seg" style="width:max-content;margin:0 auto 12px"><button class="${on('story')}" onclick="trocarFormatoShare('story')">Story 9:16</button><button class="${on('feed')}" onclick="trocarFormatoShare('feed')">Feed 4:5</button></div>
+    <img src="${shareCtx.url}" alt="Prévia do treino" style="max-width:100%;max-height:50vh;border-radius:16px;border:1px solid var(--ln)">
+    <button class="btn t" style="margin-top:14px" onclick="enviarShare()">Compartilhar / Salvar imagem</button>
+    <button class="btn g" style="margin-top:8px" onclick="fecharShare()">Fechar</button>
+  </div>`;
+  modal.hidden = false;
+}
+function abrirCompartilhar(w){
+  if(!w) return;
+  shareCtx.w = w; shareCtx.formato = 'story';
+  prepararShare().catch(e => { console.error('Erro ao gerar imagem', e); alert('Não foi possível gerar a imagem agora.'); });
+}
+function trocarFormatoShare(f){ shareCtx.formato = f; prepararShare().catch(() => {}); }
+function fecharShare(){ $('modalCheckin').hidden = true; if(shareCtx.url){ URL.revokeObjectURL(shareCtx.url); shareCtx.url = ''; } }
+async function enviarShare(){
+  if(!shareCtx.blob) return;
+  const nome = 'treino-' + (shareCtx.w.d || hoje()) + '.png';
+  try{
+    const file = new File([shareCtx.blob], nome, { type: 'image/png' });
+    if(navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file], title: 'Meu treino' }); return; }
+  }catch(e){ if(e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = shareCtx.url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  alert('Imagem salva! Agora é só postar no Instagram (Stories ou Feed).');
+}
+function compartilharPorIdx(idx){ abrirCompartilhar(hist(me)[idx]); }
+
 function antSeriesDe(nome){
   const antEx = hist(me).find(a => a.ex && a.ex.some(e => e.e === nome && e.s && e.s.length));
   return antEx ? antEx.ex.find(e => e.e === nome && e.s && e.s.length).s : [];
 }
 
-/* Agrupa exercícios consecutivos em bi-set (2) / tri-set (3). "… A" sempre inicia um novo bloco. */
+/* Agrupa exercícios em blocos. Novo modelo: x.liga=true "gruda" o exercício no anterior (sem limite de exercícios nem de blocos).
+   Fichas antigas (x.grupo "Bi-set A/B", "Tri-set A/B/C") continuam sendo entendidas. */
 function montarBlocos(ex){
   const itens = []; let aberto = null;
   ex.forEach((x, xi) => {
+    if(x.liga !== undefined){
+      aberto = null;
+      if(x.liga && itens.length) itens[itens.length - 1].xis.push(xi);
+      else itens.push({xis:[xi]});
+      return;
+    }
     const g = String(x.grupo || '').trim();
     if(!g){ aberto = null; itens.push({xis:[xi]}); return; }
     const max = /^bi/i.test(g) ? 2 : 3;
@@ -1883,23 +2078,32 @@ function montarBlocos(ex){
     else { aberto = {xis:[xi], max}; itens.push(aberto); }
   });
   const total = {}, cont = {};
-  itens.forEach(b => { if(b.xis.length > 1){ b.label = b.xis.length === 2 ? 'Bi-set' : 'Tri-set'; total[b.label] = (total[b.label] || 0) + 1; } });
+  itens.forEach(b => { if(b.xis.length > 1){ b.label = b.xis.length === 2 ? 'Bi-set' : b.xis.length === 3 ? 'Tri-set' : 'Circuito'; total[b.label] = (total[b.label] || 0) + 1; } });
   itens.forEach(b => { if(b.label){ cont[b.label] = (cont[b.label] || 0) + 1; b.n = cont[b.label]; b.total = total[b.label]; } });
   return itens;
 }
+/* converte fichas antigas (grupo) para o modelo novo (liga) ao abrir o editor */
+function migrarLiga(ex){
+  if(!ex || !ex.some(x => x.liga === undefined)) return;
+  montarBlocos(ex).forEach(b => b.xis.forEach((xi, k) => { ex[xi].liga = k > 0; }));
+  ex.forEach(x => { delete x.grupo; });
+}
+const letraEx = k => k < 26 ? String.fromCharCode(65 + k) : String(k + 1);
 
 function serieRowHTML(xi, si, descansoSeg, antS){
   const s = W.ex[xi].s[si];
   const kgV = s.kg!==undefined&&s.kg!==null ? s.kg : '';
+  const rTxt = String(s.r === undefined || s.r === null ? '' : s.r).trim();
+  const ehTempo = /\d\s*(seg|s|min|m)\b/i.test(rTxt), soNumero = /^\d+([\-–]\d+)?$/.test(rTxt);
   const metaTxt = [
-    (s.r!==undefined&&s.r!=='') ? 'Meta: ' + esc(s.r) + ' reps' : '',
+    rTxt ? 'Meta: ' + esc(rTxt) + (soNumero ? ' reps' : '') : '',
     (s.rpe!==undefined&&s.rpe!=='') ? 'RPE ' + esc(s.rpe) : '',
     (antS[si] && antS[si].kg && String(antS[si].rf) !== '0') ? 'Última vez: ' + fmt(antS[si].kg) + ' kg × ' + esc(antS[si].rf !== undefined ? antS[si].rf : (antS[si].r || '?')) : ''
   ].filter(Boolean).join(' · ');
   return `<div class="sr ${s.done?'d':''}">
           <button class="ty ${s.t==='A'?'tA':s.t==='F'?'tF':s.t==='D'?'tD':''}" onclick="toggleSerieTipo(${xi}, ${si})">${s.t||(si+1)}</button>
           <label class="sf"><span>Kg</span><input type="number" inputmode="decimal" step="0.5" value="${kgV}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></label>
-          <label class="sf"><span>Reps</span><input type="text" inputmode="numeric" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
+          <label class="sf"><span>${ehTempo ? 'Tempo' : 'Reps'}</span><input type="text" inputmode="${ehTempo ? 'text' : 'numeric'}" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
           <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:'')}" placeholder="${esc(s.rpe||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
           <button class="ck" aria-label="Concluir série" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
           ${metaTxt ? `<div class="sr-meta">${metaTxt}</div>` : ''}
@@ -1926,34 +2130,33 @@ function exercicioHTML(xi){
         </div>
         <div class="mu" style="margin-top:2px">⏱️ ${descansoSeg > 0 ? 'Descanso sugerido: <b>' + descansoSeg + 's</b> após cada série' : '<b>Sem descanso</b> entre as séries'} (💡 Carga e repetições sugeridas baseadas no último treino)</div>
         <div class="sets">`;
-  x.s.forEach((s, si) => { h += serieRowHTML(xi, si, descansoSeg, antS); });
+  (x.s || []).forEach((s, si) => { h += serieRowHTML(xi, si, descansoSeg, antS); });
   return h + `</div>${notasHTML(xi)}</div>`;
 }
 
-/* Bi-set / Tri-set: mostrado por RODADAS (A → B → C), descanso só depois do último exercício */
+/* Bi-set / Tri-set / Circuito: mostrado por RODADAS; cada exercício usa o seu próprio descanso (0 = emenda direto) */
 function blocoHTML(b){
-  const L = ['A','B','C'];
   const xs = b.xis.map(i => ({ i, x: W.ex[i] }));
   const nRod = Math.max(...xs.map(o => (o.x.s || []).length));
-  const descBloco = descansoDe(xs[xs.length - 1].x.descanso);
-  const seq = xs.map((o, k) => L[k]).join(' → ');
+  const descs = xs.map(o => descansoDe(o.x.descanso));
+  const seq = xs.map((o, k) => letraEx(k)).join(' → ');
+  const comoDesc = descs.some(d => d > 0)
+    ? 'Descanso depois de cada exercício: <b>' + xs.map((o, k) => letraEx(k) + ' ' + (descs[k] > 0 ? descs[k] + 's' : 'direto')).join(' · ') + '</b>.'
+    : '<b>Sem descanso</b> entre eles: emende direto até o fim de cada rodada.';
   let h = `<div class="bloco">
     <span class="bloco-tag">⚡ ${b.label} ${b.n} de ${b.total}</span>
-    <div class="bloco-ex">${xs.map((o, k) => `<div><span class="ltr">${L[k]}</span><span>${esc(o.x.e)}</span>${o.x.v ? ' <a class="vd" style="margin-top:0" href="'+esc(o.x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}</div>`).join('')}</div>
-    <div class="bloco-how">Faça <b>${seq}</b> em sequência, <b>sem descansar</b> entre os exercícios. ${descBloco > 0 ? 'Só depois do último, descanse <b>' + descBloco + 's</b>.' : 'Pode emendar direto na próxima rodada.'} Repita por <b>${nRod} rodada${nRod > 1 ? 's' : ''}</b>.</div>`;
+    <div class="bloco-ex">${xs.map((o, k) => `<div><span class="ltr">${letraEx(k)}</span><span>${esc(o.x.e)}</span>${o.x.v ? ' <a class="vd" style="margin-top:0" href="'+esc(o.x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}</div>`).join('')}</div>
+    <div class="bloco-how">Faça <b>${seq}</b> em sequência. ${comoDesc} Repita por <b>${nRod} rodada${nRod > 1 ? 's' : ''}</b>.</div>`;
   for(let r = 0; r < nRod; r++){
-    const presentes = xs.filter(o => o.x.s && o.x.s[r]);
-    const ultimo = presentes[presentes.length - 1];
     h += `<div class="rodada"><div class="rodada-t">Rodada ${r + 1} de ${nRod}</div>`;
     xs.forEach((o, k) => {
       if(!(o.x.s && o.x.s[r])) return;
-      const desc = (ultimo && ultimo.i === o.i) ? descansoDe(o.x.descanso) : 0;
-      h += `<div class="sr-nome"><span class="ltr">${L[k]}</span>${esc(o.x.e)}</div>` + serieRowHTML(o.i, r, desc, antSeriesDe(o.x.e));
+      const d = descs[k];
+      h += `<div class="sr-nome"><span class="ltr">${letraEx(k)}</span>${esc(o.x.e)}${d > 0 ? ' <span class="mu" style="font-weight:600">· descanso ' + d + 's</span>' : ''}</div>` + serieRowHTML(o.i, r, d, antSeriesDe(o.x.e));
     });
-    if(r < nRod - 1) h += `<div class="rodada-d">${descBloco > 0 ? '⏱️ Descanse ' + descBloco + 's e vá para a rodada ' + (r + 2) : '➡️ Siga direto para a rodada ' + (r + 2)}</div>`;
     h += `</div>`;
   }
-  h += `<div style="margin-top:14px">${xs.map((o, k) => notasHTML(o.i, L[k] + ' · ' + esc(o.x.e))).join('')}</div></div>`;
+  h += `<div style="margin-top:14px">${xs.map((o, k) => notasHTML(o.i, letraEx(k) + ' · ' + esc(o.x.e))).join('')}</div></div>`;
   return h;
 }
 
@@ -2059,6 +2262,7 @@ function solicitarPseFinalizacao(){
 }
 
 async function concluirFinalizacaoTreino(){
+  if(!W) return;
   const pseVal = parseInt($('selectPseFinal').value) || 7;
   $('modalCheckin').hidden = true;
   W.dur = durAtual();
@@ -2085,12 +2289,17 @@ async function concluirFinalizacaoTreino(){
     return antigo > 0 && melhorRm([{ex: [x]}], x.e) > antigo;
   });
 
+  if(isPR) W.pr = true;
   if(!D.treinos[me]) D.treinos[me]  = {h: []};
   D.treinos[me].h.unshift(W);
   
-  await savePartial('treinos', me, D.treinos[me]);
-  
+  // Cópia de segurança local até a nuvem confirmar (sem internet o envio fica pendente e é reenviado ao abrir o app)
+  const chavePend = 'reis_pend_' + me;
+  try{ localStorage.setItem(chavePend, JSON.stringify(W)); }catch(e){}
+  savePartial('treinos', me, D.treinos[me]).then(ok => { if(ok) localStorage.removeItem(chavePend); }).catch(() => {});
+
   localStorage.removeItem('reis_treino_ativo_' + me);
+  const treinoSalvo = W;
   W = null;
   $('w').hidden = true;
   view();
@@ -2109,6 +2318,8 @@ async function concluirFinalizacaoTreino(){
       });
     }
   }
+
+  setTimeout(() => abrirCompartilhar(treinoSalvo), isPR ? 1200 : 300);
 }
 
 const GRUPOS_EX = ['Todos', 'Peitoral', 'Costas', 'Pernas', 'Glúteos', 'Ombros', 'Bíceps', 'Tríceps', 'Panturrilhas', 'Abdômen', 'Antebraço', 'Cardio'];
@@ -2405,13 +2616,13 @@ Diretrizes:
 2. Você decide livremente a quantidade de exercícios, de séries por exercício, as repetições (número ou faixa), o RPE alvo e o descanso em segundos de cada exercício. Não existe quantidade fixa nem lista obrigatória.
 3. Use nomes convencionais em português. Se um exercício da lista abaixo for equivalente ao que você quer, use exatamente o nome da lista (reaproveita o link cadastrado). Exercícios fora da lista são permitidos.
 4. Respeite as limitações e dores do aluno.
-5. Bi-set/tri-set é opcional: use "grupo" como "Bi-set A" e "Bi-set B" (par de exercícios seguidos) ou "Tri-set A", "Tri-set B" e "Tri-set C" (trio seguido); o descanso que vale é o do último exercício do bloco; caso contrário deixe "".
+5. Bi-set/tri-set é opcional: Bi-set/tri-set/circuito é opcional; para fazer um exercício logo depois do anterior (bi-set, tri-set ou circuito, sem limite) use "liga": true; o descanso de cada exercício vale (0 = emendar direto); caso contrário "liga": false.
 6. A carga (kg) deve ser sempre 0: o app sugere a carga a partir do último treino do aluno.
 
 Lista da biblioteca: [${BANCO_EXER.map(e => e.n).join('; ')}]
 
 Responda SOMENTE com JSON válido neste formato:
-{"nomeTreino":"...","diaSemana":"${DIAS_SEMANA.join('|')}","exercicios":[{"nome":"...","grupoMuscular":"Peitoral|Costas|Pernas|Glúteos|Ombros|Bíceps|Tríceps|Panturrilhas|Abdômen|Antebraço|Cardio|Outros","grupo":"","descanso":90,"series":[{"kg":0,"r":"8-10","rpe":"8"}]}]}`;
+{"nomeTreino":"...","diaSemana":"${DIAS_SEMANA.join('|')}","exercicios":[{"nome":"...","grupoMuscular":"Peitoral|Costas|Pernas|Glúteos|Ombros|Bíceps|Tríceps|Panturrilhas|Abdômen|Antebraço|Cardio|Outros","liga":false,"descanso":90,"series":[{"kg":0,"r":"8-10","rpe":"8"}]}]}`;
 
   const btn = $('btnGerarIA');
   btn.textContent = '🤖 Gemini processando...'; btn.disabled = true;
@@ -2441,7 +2652,7 @@ Responda SOMENTE com JSON válido neste formato:
         e: b ? b.n : String(item.nome).trim(),
         v: (b && b.v) || '',
         m: b ? b.m : (item.grupoMuscular || 'Outros'),
-        grupo: ['Bi-set A', 'Bi-set B', 'Tri-set A', 'Tri-set B', 'Tri-set C', 'Tri-set'].includes(item.grupo) ? item.grupo : '',
+        liga: item.liga === true,
         descanso: Math.min(600, descansoDe(item.descanso)),
         s: series
       };
@@ -2554,13 +2765,13 @@ function atualizarListaAlunos(){ $('listaAlunos').innerHTML = htmlListaAlunos();
 function exEditorHTML(x, i, tpl){
   const opt = (v, t) => `<option value="${v}" ${(x.grupo || '') === v ? 'selected' : ''}>${t}</option>`;
   const serieIn = (si, f, tipo, ph, st) => { const v = (x.s[si] || {})[f]; return `<input class="t" type="${tipo}" ${f === 'kg' ? 'step="0.5"' : ''} data-ex="${i}" data-s="${si}" data-sf="${f}" value="${esc(v !== undefined && v !== null ? v : '')}" placeholder="${ph}" style="padding:6px; min-height:36px; text-align:center${st}">`; };
-  return `<div class="edr">
+  return `<div class="edr" ${x.liga ? 'style="border-left:3px solid var(--pri)"' : ''}>
+    ${i > 0 ? '<button class="btn g" style="margin:0 0 8px; padding:8px 12px; min-height:36px; font-size:0.8rem; ' + (x.liga ? 'border-color:var(--pri); color:var(--pri)' : '') + '" data-c="ligar" data-ex="' + i + '">' + (x.liga ? '🔗 Ligado ao exercício anterior (toque para desligar)' : '➕ Ligar ao exercício anterior (bi-set / tri-set / circuito)') + '</button>' : ''}
     <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px">
-      <select data-ex="${i}" data-f="grupo" style="max-width:150px; font-size:0.75rem; padding:6px">${opt('', 'Exercício Normal')}${opt('Bi-set A', 'Bi-set A (1º)')}${opt('Bi-set B', 'Bi-set B (2º)')}${opt('Tri-set A', 'Tri-set A (1º)')}${opt('Tri-set B', 'Tri-set B (2º)')}${opt('Tri-set C', 'Tri-set C (3º)')}${x.grupo === 'Tri-set' ? opt('Tri-set', 'Tri-set (antigo)') : ''}</select>
       <input class="t" data-ex="${i}" data-f="e" value="${esc(x.e)}" placeholder="Nome do exercício" style="flex:1">
       <button class="btn s t" style="margin:0; white-space:nowrap" onclick="abrirBuscaExercicios(${i}, ${tpl})">🔍 Buscar / Cadastrar</button>
     </div>
-    ${x.grupo ? '<div class="mu" style="font-size:0.72rem; background:var(--pri-t); border-radius:10px; padding:8px 10px">⚡ Em bi/tri-set só vale o <b>descanso do último exercício</b> do bloco (depois de cada rodada). Os anteriores seguem direto, sem descanso.</div>' : ''}
+    ${x.liga ? '<div class="mu" style="font-size:0.72rem; background:var(--pri-t); border-radius:10px; padding:8px 10px">⚡ Feito logo depois do exercício anterior, sem limite de exercícios no bloco. Vale o <b>descanso de cada exercício</b>: use <b>0</b> para emendar direto no próximo.</div>' : ''}
     <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Link do vídeo</label><input class="t" type="text" data-ex="${i}" data-f="v" value="${esc(x.v || '')}" placeholder="https://..."></div>
     <div style="margin-top:8px"><label class="mu" style="font-size:0.75rem">Descanso (segundos)</label><input class="t" type="number" data-ex="${i}" data-f="descanso" value="${esc(x.descanso !== undefined && x.descanso !== null && x.descanso !== '' ? x.descanso : 90)}" min="0" style="max-width:120px"></div>
     <p class="mu" style="margin:10px 0 4px; font-weight:700">Prescrição por Série (Alvo):</p>
@@ -2684,7 +2895,7 @@ function viewC(){
      h += `<div class="card" style="border: 2px solid var(--pri)">
        <h3 style="color:var(--pri)">Editar Template</h3>
        <input class="t" id="tplNome" value="${esc(edTpl.n)}" placeholder="Nome do modelo (ex: Hipertrofia A)" style="margin-bottom:12px">
-       ${edTpl.ex.map((x, i) => exEditorHTML(x, i, true)).join('')}
+       ${(migrarLiga(edTpl.ex), edTpl.ex).map((x, i) => exEditorHTML(x, i, true)).join('')}
        <button class="btn g" style="margin-top:10px" data-c="addE">+ Adicionar Exercício</button>
        <div style="margin-top:14px; display:flex; gap:8px">
          <button class="btn t" onclick="salvarTemplateEditado()">Salvar Template</button>
@@ -2795,7 +3006,7 @@ function viewC(){
        '<button class="x" data-c="rmE" data-i="'+i+'" style="margin-top:8px">Remover bloco</button></div>').join('')+
        '<button class="btn g" style="margin-top:10px" data-c="addERun">+ Bloco de Corrida</button>';
    } else {
-     h += ed.ex.map((x,i)=>exEditorHTML(x,i,false)).join('')+
+     h += (migrarLiga(ed.ex), ed.ex).map((x,i)=>exEditorHTML(x,i,false)).join('')+
      '<button class="btn g" style="margin-top:10px" data-c="addE">+ Exercício</button>';
    }
    h+='<div style="margin-top:12px"><button class="btn s" data-c="saveR">Salvar rotina</button><button class="btn s g" data-c="cancelR">Cancelar</button></div></div>';
@@ -3049,7 +3260,7 @@ function gerarRelatorioPDF(id, btn){
 
   const grp = {};
   musc.slice(-30).forEach(w => (w.ex||[]).forEach(x => {
-    const g = (x.m || '').trim(); if(!g) return;
+    const g = String(x.m || ((typeof BANCO_EXER !== 'undefined' && BANCO_EXER.find(b => b.n === x.e)) || {}).m || '').trim(); if(!g) return;
     grp[g] = (grp[g]||0) + work(x.s||[]).length;
   }));
   const grpItens = Object.entries(grp).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v).slice(0,7);
@@ -3177,6 +3388,7 @@ function gerarRelatorioPDF(id, btn){
     } else {
       body = (w.ex || []).map(x => {
         const seriesTxt = (x.s || []).map((s, si) => {
+          if(String(s.rf) === '0') return 'pulada';
           const reps = (s.rf !== undefined && s.rf !== '') ? s.rf : (s.r || 0);
           const rpe = (s.rpef !== undefined && s.rpef !== '') ? s.rpef : (s.rpe || '');
           const tipo = s.t && s.t !== 'N' ? ` [${s.t}]` : '';
@@ -3383,7 +3595,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   ed={rid:r.id, tipo:r.tipo||'musculacao', n:r.n, diaSemana:r.diaSemana||'Segunda-feira', ex:r.ex.map(x=>({
     e: x.e,
     v: x.v || '',
-    grupo: x.grupo || '',
+    ...(x.liga !== undefined ? {liga: !!x.liga} : {grupo: x.grupo || ''}),
     descanso: descansoDe(x.descanso),
     s: x.s ? x.s.map(s=>({kg: s.kg!==undefined&&s.kg!==null?s.kg:0, r: s.r!==undefined?s.r:'', rpe: s.rpe!==undefined?s.rpe:''})) : [{kg:0, r:'10', rpe:''}]
   }))};
@@ -3391,6 +3603,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='dupR'){ const o = rts(u).find(x => String(x.id) === id); if(o){ const cp = JSON.parse(JSON.stringify(o)); cp.id = Date.now() + Math.random(); cp.n = o.n + ' (cópia)'; await saveR([...rts(u), cp]); alert('Rotina duplicada. Edite a cópia para ajustar.'); } }
  else if(c==='delR') await saveR(rts(u).filter(x=>String(x.id)!==id));
  else if(c==='addE') (open ? ed : edTpl).ex.push(novoEx());
+ else if(c==='ligar'){ const E = (open ? ed : edTpl).ex[b.dataset.ex]; E.liga = !E.liga; }
  else if(c==='addS') (open ? ed : edTpl).ex[b.dataset.ex].s.push(novaSerie());
  else if(c==='rmS') (open ? ed : edTpl).ex[b.dataset.ex].s.splice(b.dataset.si, 1);
  else if(c==='addERun') ed.ex.push(novoExRun());
@@ -3414,7 +3627,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     const ex=ed.ex.filter(x=>x.e.trim()).map(x=>({
       e: x.e.trim(),
       v: /^https?:\/\//i.test((x.v||'').trim())?(x.v||'').trim():'',
-      grupo: String(x.grupo||'').trim(),
+      ...(x.liga !== undefined ? {liga: !!x.liga} : {grupo: String(x.grupo||'').trim()}),
       descanso: descansoDe(x.descanso),
       s: x.s.map(s=>({
         kg: s.kg !== undefined && s.kg !== '' && !isNaN(parseFloat(String(s.kg).replace(',','.'))) ? parseFloat(String(s.kg).replace(',','.')) : 0,
