@@ -1048,11 +1048,12 @@ function view(){
  coachView ? viewC() : viewA();
 }
 
-function histHTML(h,o){return h.length?h.map(w=>{
+function histHTML(h,o){return h.length?h.map((w, idx)=>{
   const isRun = w.tipo === 'corrida';
   const vol = isRun ? 0 : volW(w);
   const cm=(o.cm||{})[w.id];
-  const cardId = 'hist_card_' + (o.prefixo || 'aluno_') + w.id;
+  // Usa índice + id para garantir ID único no DOM (evita conflito quando treinos antigos compartilhavam o mesmo id da rotina)
+  const cardId = 'hist_card_' + (o.prefixo || 'aluno_') + idx + '_' + w.id;
   return '<div class="card">'+
     '<div class="hist-summary-row" onclick="const d=document.getElementById(\''+cardId+'\');d.hidden=!d.hidden;">'+
       '<div>'+
@@ -1067,8 +1068,8 @@ function histHTML(h,o){return h.length?h.map(w=>{
         ? w.ex.map(x=>'<div><b>'+esc(x.e)+'</b> <span class="mu">('+esc(x.zona||'Livre')+' · Alvo: '+esc(x.alvo||'-')+') — <b>'+esc(x.realizado||'Concluído')+'</b></span></div>').join('')
         : w.ex.map(x=>'<div><b>'+esc(x.e)+'</b><br><span class="mu">'+x.s.map(s=>(s.t&&s.t!=='N'?'<b style="color:var(--pri)">'+s.t+'</b> ':'')+fmt(s.kg||0)+'kg×'+(s.rf!==undefined&&s.rf!==''?s.rf:s.r)+' (RPE: '+(s.rpef!==undefined&&s.rpef!==''?s.rpef:'-')+')').join(' · ')+'</span>'+(x.nota?'<div class="mu" style="color:var(--acc);margin-top:2px">💬 '+esc(x.nota)+'</div>':'')+(x.videoAluno?'<div style="margin-top:2px"><a class="vd" href="'+esc(x.videoAluno)+'" target="_blank" rel="noopener">▶ Ver vídeo</a></div>':'')+'</div>').join('')
       )+
-      (o.coach?'<textarea class="t" id="c'+w.id+'" rows="2" style="margin-top:8px" placeholder="Comentário para o aluno…">'+esc(cm||'')+'</textarea><button class="btn s g" style="margin-top:6px" data-c="cm" data-w="'+w.id+'">Salvar comentário</button>':(cm?'<div class="cm">💬 Treinador: '+esc(cm)+'</div>':''))+
-      (o.del?'<button class="x" style="margin-top:6px; color:var(--danger)" data-h="'+w.id+'">Apagar registro</button>':'')+
+      (o.coach?'<textarea class="t" id="c'+idx+'_'+w.id+'" rows="2" style="margin-top:8px" placeholder="Comentário para o aluno…">'+esc(cm||'')+'</textarea><button class="btn s g" style="margin-top:6px" data-c="cm" data-w="'+w.id+'" data-c-idx="'+idx+'">Salvar comentário</button>':(cm?'<div class="cm">💬 Treinador: '+esc(cm)+'</div>':''))+
+      (o.del?'<button class="x" style="margin-top:6px; color:var(--danger)" data-h="'+w.id+'" data-h-idx="'+idx+'">Apagar registro</button>':'')+
     '</div>'+
   '</div>';
 }).join(''):'<p class="mu">Nenhum treino finalizado ainda.</p>'}
@@ -1235,17 +1236,8 @@ function viewA(){
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
  
- // Permitir apagar treino a treino no histórico do aluno
+ // Permitir apagar treino a treino no histórico do aluno (exclusão tratada pelo listener global com data-h / data-h-idx)
  $('hs').innerHTML=histHTML(hist(me),{del:1,cm:cms(me),prefixo:'aluno_'});
- 
- document.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{
-   if(confirm('Deseja apagar este registro de treino do seu histórico?')){
-     const h=hist(me).filter(w=>w.id!=b.dataset.h);
-     D.treinos[me]={h};
-     await savePartial('treinos', me, D.treinos[me]);
-     view();
-   }
- });
  
  const cur=$('sel').value,L=[...new Set(hist(me).filter(h=>h.tipo!=='corrida').flatMap(h=>h.ex.map(x=>x.e)))].sort();
  $('sel').innerHTML=L.map(e=>'<option'+(e===cur?' selected':'')+'>'+esc(e)+'</option>').join('');
@@ -1532,7 +1524,8 @@ function confirmarCheckinEStart(){
 
 function start(r, readinessData){
   W = {
-    id: r.id,
+    id: Date.now() + Math.floor(Math.random() * 10000), // ID único da sessão (não da rotina)
+    rotinaId: r.id,
     n: r.n,
     tipo: r.tipo || 'musculacao',
     d: hoje(),
@@ -2446,10 +2439,19 @@ document.addEventListener('click', async e => {
   const bH = e.target.closest('[data-h]');
   if(bH){
     const hId = bH.dataset.h;
+    const hIdx = bH.dataset.hIdx; // índice na lista renderizada (mais seguro com IDs duplicados antigos)
     if(confirm('Deseja apagar este registro específico do histórico?')){
       const targetUser = coachView ? open : me;
       if(targetUser && D.treinos[targetUser] && D.treinos[targetUser].h){
-        D.treinos[targetUser].h = D.treinos[targetUser].h.filter(w => String(w.id) !== String(hId));
+        if(hIdx !== undefined && hIdx !== ''){
+          const idx = parseInt(hIdx, 10);
+          if(!isNaN(idx) && idx >= 0 && idx < D.treinos[targetUser].h.length){
+            D.treinos[targetUser].h.splice(idx, 1);
+          }
+        } else {
+          // fallback para dados antigos sem data-h-idx
+          D.treinos[targetUser].h = D.treinos[targetUser].h.filter(w => String(w.id) !== String(hId));
+        }
         await savePartial('treinos', targetUser, D.treinos[targetUser]);
         view();
       }
@@ -2672,7 +2674,10 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   ed=null;
  }
  else if(c==='cm'){
-  const w=b.dataset.w,t=document.getElementById('c'+w).value.trim();
+  const w=b.dataset.w;
+  const cIdx = b.dataset.cIdx;
+  const ta = document.getElementById(cIdx !== undefined ? ('c'+cIdx+'_'+w) : ('c'+w));
+  const t = (ta ? ta.value : '').trim();
   const m={...cms(u)};
   if(t) m[w]=t; else delete m[w];
   D.coment[u]={c:m}; 
