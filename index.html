@@ -2551,102 +2551,90 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
       </div>`;
   }
 
-  // Abre janela de impressão (método confiável: o usuário salva como PDF no diálogo do navegador)
-  const htmlRelatorio = `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<title>Relatório - ${esc(nomeAluno)}</title>
-<style>
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0;
-    background: #ffffff !important;
-    color: #111111 !important;
-    color-scheme: light !important;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 12px;
-    line-height: 1.45;
-  }
-  body { padding: 24px 28px; }
-  h4 { margin: 18px 0 8px; border-bottom: 1px solid #dddddd; padding-bottom: 4px; font-size: 13px; color: #111111; }
-  table { width: 100%; border-collapse: collapse; }
-  .kpi td { width: 25%; background: #f5f5f5; padding: 10px 8px; text-align: center; vertical-align: top; }
-  .muted { color: #555555; font-size: 11px; }
-  .footer { margin-top: 20px; padding-top: 10px; border-top: 1px solid #eeeeee; font-size: 9px; color: #999999; text-align: center; }
-  @media print {
-    body { padding: 12px; }
-    .no-print { display: none !important; }
-  }
-</style>
-</head>
-<body>
-  <div class="no-print" style="margin-bottom:16px; padding:10px 14px; background:#FFF8E1; border:1px solid #FFD000; border-radius:8px; font-size:13px">
-    <b>Para salvar o PDF:</b> na janela de impressão, escolha <b>“Salvar como PDF”</b> ou <b>“Microsoft Print to PDF”</b> e clique em Salvar.
-    <button onclick="window.print()" style="margin-left:12px; padding:6px 14px; background:#FFD000; border:0; border-radius:6px; font-weight:700; cursor:pointer">Imprimir / Salvar PDF</button>
-  </div>
+  const element = document.createElement('div');
+  // Largura em px (A4 ~794px a 96dpi). Elemento fixo no topo, opaco para o html2canvas capturar corretamente.
+  element.style.cssText = 'position:fixed; left:0; top:0; width:794px; padding:28px 32px; background:#ffffff; color:#111111; font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:1.45; box-sizing:border-box; z-index:99999;';
 
-  <div style="border-bottom:3px solid #FFD000; padding-bottom:10px; margin-bottom:14px">
-    <div style="font-size:20px; font-weight:800; color:#111111">Reis Personal</div>
-    <div style="font-size:13px; color:#555555; margin-top:2px">Relatório de Desempenho</div>
-  </div>
+  element.innerHTML = `
+    <div style="border-bottom:3px solid #FFD000; padding-bottom:10px; margin-bottom:14px">
+      <div style="font-size:20px; font-weight:800; color:#111111">Reis Personal</div>
+      <div style="font-size:13px; color:#555555; margin-top:2px">Relatório de Desempenho</div>
+    </div>
 
-  <table style="margin-bottom:14px">
-    <tr>
-      <td style="vertical-align:top">
-        <div style="font-size:16px; font-weight:700; color:#111111">${esc(nomeAluno)}</div>
-        <div class="muted">Relatório gerado em ${new Date().toLocaleDateString('pt-BR')}</div>
-      </td>
-      <td style="vertical-align:top; text-align:right" class="muted">
-        Mensalidade: R$ ${fmt(valorMensal)} · ${pago ? 'Pago' : 'Pendente'} (${mesAtual})
-      </td>
-    </tr>
-  </table>
+    <table style="width:100%; border-collapse:collapse; margin-bottom:14px">
+      <tr>
+        <td style="vertical-align:top">
+          <div style="font-size:16px; font-weight:700; color:#111111">${esc(nomeAluno)}</div>
+          <div style="font-size:11px; color:#555555; margin-top:2px">Relatório gerado em ${new Date().toLocaleDateString('pt-BR')}</div>
+        </td>
+        <td style="vertical-align:top; text-align:right; font-size:11px; color:#555555">
+          Mensalidade: R$ ${fmt(valorMensal)} · ${pago ? 'Pago' : 'Pendente'} (${mesAtual})
+        </td>
+      </tr>
+    </table>
 
-  <table class="kpi" style="margin-bottom:16px">
-    <tr>
-      <td>
-        <div style="font-size:10px; color:#666666">TREINOS NO MÊS</div>
-        <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${treinosMes}</div>
-      </td>
-      <td>
-        <div style="font-size:10px; color:#666666">TOTAL HISTÓRICO</div>
-        <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${totalTreinos}</div>
-      </td>
-      <td>
-        <div style="font-size:10px; color:#666666">VOLUME TOTAL</div>
-        <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${fmt(totalVolumeKg)} kg</div>
-      </td>
-      <td>
-        <div style="font-size:10px; color:#666666">ADERÊNCIA</div>
-        <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${ad.pct}%</div>
-        <div style="font-size:9px; color:#888888">${ad.treinosMes}/${ad.metaMes} meta</div>
-      </td>
-    </tr>
-  </table>
+    <table style="width:100%; border-collapse:collapse; margin-bottom:16px">
+      <tr>
+        <td style="width:25%; background:#f5f5f5; border-radius:8px; padding:10px 8px; text-align:center">
+          <div style="font-size:10px; color:#666666">TREINOS NO MÊS</div>
+          <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${treinosMes}</div>
+        </td>
+        <td style="width:25%; background:#f5f5f5; border-radius:8px; padding:10px 8px; text-align:center">
+          <div style="font-size:10px; color:#666666">TOTAL HISTÓRICO</div>
+          <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${totalTreinos}</div>
+        </td>
+        <td style="width:25%; background:#f5f5f5; border-radius:8px; padding:10px 8px; text-align:center">
+          <div style="font-size:10px; color:#666666">VOLUME TOTAL</div>
+          <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${fmt(totalVolumeKg)} kg</div>
+        </td>
+        <td style="width:25%; background:#f5f5f5; border-radius:8px; padding:10px 8px; text-align:center">
+          <div style="font-size:10px; color:#666666">ADERÊNCIA</div>
+          <div style="font-size:18px; font-weight:800; color:#111111; margin-top:2px">${ad.pct}%</div>
+          <div style="font-size:9px; color:#888888">${ad.treinosMes}/${ad.metaMes} meta</div>
+        </td>
+      </tr>
+    </table>
 
-  ${anamneseHTML}
-  ${cooperHTML}
+    ${anamneseHTML}
+    ${cooperHTML}
 
-  <h4>Últimos treinos registrados (${Math.min(15, hList.length)} de ${totalTreinos})</h4>
-  <div style="color:#111111">${historicoHTML || '<p style="color:#888888">Nenhum treino registrado ainda.</p>'}</div>
+    <h4 style="margin:18px 0 8px; border-bottom:1px solid #dddddd; padding-bottom:4px; font-size:13px; color:#111111">Últimos treinos registrados (${Math.min(15, hList.length)} de ${totalTreinos})</h4>
+    <div style="color:#111111">${historicoHTML || '<p style="color:#888888">Nenhum treino registrado ainda.</p>'}</div>
 
-  <div class="footer">Relatório gerado pelo app Reis Personal · ${new Date().toLocaleString('pt-BR')}</div>
+    <div style="margin-top:20px; padding-top:10px; border-top:1px solid #eeeeee; font-size:9px; color:#999999; text-align:center">
+      Relatório gerado pelo app Reis Personal · ${new Date().toLocaleString('pt-BR')}
+    </div>
+  `;
 
-  <script>
-    window.onload = function(){ setTimeout(function(){ window.print(); }, 300); };
-  </script>
-</body>
-</html>`;
+  document.body.appendChild(element);
 
-  const win = window.open('', '_blank', 'noopener,noreferrer,width=900,height=700');
-  if(!win){
-    alert('O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente de novo.');
-    return;
-  }
-  win.document.open();
-  win.document.write(htmlRelatorio);
-  win.document.close();
+  // Pequeno delay para o browser layoutar o conteúdo antes da captura
+  setTimeout(() => {
+    const opt = {
+      margin: [10, 10, 12, 10],
+      filename: 'Relatorio_' + slugify(nomeAluno) + '.pdf',
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff',
+        windowWidth: 794,
+        scrollX: 0,
+        scrollY: 0
+      },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'] }
+    };
+
+    html2pdf().set(opt).from(element).save().then(() => {
+      if(element.parentNode) document.body.removeChild(element);
+    }).catch(err => {
+      console.error('Erro ao gerar PDF', err);
+      if(element.parentNode) document.body.removeChild(element);
+      alert('Não foi possível gerar o PDF. Tente novamente.');
+    });
+  }, 150);
  }
  else if(c==='duplicarTreinos'){
   const alunoOrigemId = id;
