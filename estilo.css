@@ -162,6 +162,7 @@ h2:first-child{margin-top:0}
   font-size:.85rem;
   margin-right:8px;
 }
+
 .tabs{
   position:fixed;
   bottom:0;
@@ -240,13 +241,14 @@ h2:first-child{margin-top:0}
   padding:6px 6px 6px 18px;
   display:inline-flex;
   align-items:center;
-  gap:6px;
+  gap:12px;
   font-weight:800;
   font-size:.95rem;
   font-variant-numeric:tabular-nums;
   box-shadow:var(--sh-float);
   z-index:25;
 }
+.rest{gap:6px}
 .rest > span{margin-right:6px}
 .rest .x{
   background:var(--bg);
@@ -336,6 +338,7 @@ tr.d .ty{
   background:var(--ok-t);
   color:var(--ok);
 }
+
 /* ===== Bi-set / Tri-set ===== */
 .bloco{border:1.5px solid var(--pri);border-radius:24px;padding:14px;margin-bottom:14px;background:linear-gradient(145deg,rgba(255,208,0,.09),rgba(255,208,0,.02))}
 .bloco-tag{display:inline-block;background:var(--pri);color:var(--on-pri);font-weight:800;font-size:.75rem;padding:4px 12px;border-radius:9999px;letter-spacing:.02em}
@@ -349,7 +352,7 @@ tr.d .ty{
 .rodada .sr{margin-bottom:2px}
 .rodada-d{margin-top:8px;font-size:.8rem;color:var(--mu)}
 
-/* ===== Séries em cartões ===== */
+/* ===== Séries em cartões (mobile-first) ===== */
 .sets{display:grid;gap:10px;margin-top:10px}
 .sr{display:grid;grid-template-columns:36px 1fr 1fr 1fr 46px;gap:8px;align-items:end;padding:10px;border:1px solid var(--ln);border-radius:16px;background:var(--bg2);transition:border-color .2s,background .2s}
 .sr .ty{width:36px;height:36px;font-size:.85rem;margin-bottom:4px}
@@ -454,3 +457,307 @@ svg.ic-inline{width:1em;height:1em}
 .bd.warn{background:var(--wn-bg);color:var(--wn-tx);border-color:transparent}
 .bd.ok{background:var(--ok-t);color:var(--ok);border-color:transparent}
 .bd.run{background:var(--acc-t);color:var(--acc);border-color:transparent}
+
+/* Histórico Compacto & Acordeão */
+.hist-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+}
+.hist-details {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ln);
+  font-size: 0.85rem;
+  display: grid;
+  gap: 8px;
+}
+
+/* Quadro Comparativo Pré vs Pós */
+.pre-pos-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+@media (max-width: 600px) {
+  .pre-pos-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.pre-pos-box {
+  background: var(--bg2);
+  border: 1px solid var(--ln2);
+  border-radius: 14px;
+  padding: 12px;
+  font-size: 0.84rem;
+}
+.pre-pos-box.atual {
+  border-color: var(--pri);
+  background: rgba(255, 208, 0, 0.04);
+}
+.delta-bar {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--elev);
+  border-left: 3px solid var(--ok);
+  font-size: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Banner PR */
+#prBanner {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-100px);
+  background: var(--pri);
+  color: var(--on-pri);
+  padding: 12px 24px;
+  border-radius: 99px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  box-shadow: 0 10px 30px rgba(255,208,0,0.4);
+  z-index: 999;
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+#prBanner.show {
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Modais */
+#modalRpeInfo, #modalCheckin, #modalAplicarTemplate, #modalBuscaEx, #modalIA {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(10px);
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+.modal-box {
+  background: var(--bg2);
+  border: 1px solid var(--ln2);
+  border-radius: 24px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  box-shadow: var(--sh-float);
+  overflow-y: auto;
+}
+.muscle-chips-container {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 0 12px 0;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--ln);
+}
+.muscle-chip {
+  background: var(--pill);
+  border: 1px solid var(--ln2);
+  color: var(--mu);
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.muscle-chip.on {
+  background: var(--pri);
+  color: var(--on-pri);
+  border-color: var(--pri);
+  font-weight: 700;
+}
+.ex-list-scroll {
+  overflow-y: auto;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+.ex-item-card {
+  background: var(--pill);
+  border: 1px solid var(--ln2);
+  border-radius: 14px;
+  padding: 12px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.ex-item-card:hover {
+  background: var(--elev);
+  border-color: var(--pri);
+}
+
+/* Dashboard estilo Coach Performance */
+.coach-dash-header {
+  background: var(--card);
+  border: 1px solid var(--ln);
+  border-radius: 20px;
+  padding: 20px 24px;
+  margin-bottom: 20px;
+  width: 100%;
+}
+.coach-nav-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-top: 0;
+}
+.coach-nav-tab {
+  background: var(--bg2);
+  border: 1px solid var(--ln2);
+  color: var(--mu);
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.coach-nav-tab.on {
+  background: var(--pri);
+  color: var(--on-pri);
+  border-color: var(--pri);
+  font-weight: 700;
+}
+.dashboard-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+  width: 100%;
+}
+@media (max-width: 900px) {
+  .dashboard-kpi-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.kpi-card {
+  background: var(--card);
+  border: 1px solid var(--ln);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: var(--sh);
+}
+.kpi-card b {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--tx);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== Melhorias de experiência ===== */
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:8px}
+button:focus-visible,.btn:focus-visible{outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:600px){input.t,select,textarea.t{font-size:16px}}
+.tabs button{min-height:56px}
+.tabs button.on b{transform:translateY(-1px)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);max-width:calc(100% - 32px);
+  background:var(--btn-w);color:var(--on-btn-w);padding:12px 18px;border-radius:9999px;font-weight:700;font-size:.88rem;
+  box-shadow:var(--sh-float);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.semana{display:flex;gap:6px;margin-top:12px}
+.semana div{flex:1;text-align:center;font-size:.68rem;font-weight:600;color:var(--mu2)}
+.semana i{display:block;height:34px;margin-bottom:5px;border-radius:10px;background:var(--pill);border:1px solid var(--ln)}
+.semana .ok i{background:var(--pri);border-color:var(--pri)}
+.semana .hj i{border:2px solid var(--pri)}
+.semana .hj{color:var(--tx)}
+.semana-t{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.semana-t b{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+.card.hoje{background:var(--card-destaque);border:1.5px solid var(--pri);border-left:1.5px solid var(--pri);border-radius:24px;padding:20px;box-shadow:var(--sh-float)}
+.vazio{text-align:center;padding:28px 12px}
+.vazio b{display:block;font-size:1rem;margin-bottom:4px}
+
+/* ===== Identidade visual ===== */
+.top h1{font-family:var(--fd);font-size:1.7rem;letter-spacing:.01em;line-height:1}
+body:not(.is-coach) h2{font-family:var(--fd);font-size:1.7rem;font-weight:700;letter-spacing:.005em;margin:28px 0 12px}
+body:not(.is-coach) .card h3{font-family:var(--fd);font-size:1.35rem;font-weight:700;letter-spacing:.01em;line-height:1.1}
+body:not(.is-coach) .card{background:var(--bg2);border-radius:12px;box-shadow:none;padding:16px 18px}
+body:not(.is-coach) .card:hover{border-color:var(--ln)}
+.st b,.kpi-card b,.semana-t b{font-family:var(--fd);font-weight:700;letter-spacing:.01em}
+.semana-t b{font-size:2.1rem;line-height:1}
+.ola{font-family:var(--fd);font-size:2rem;font-weight:800;line-height:1;margin-bottom:14px}
+.btn.ini{background:var(--pri);color:var(--on-pri)}
+.tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 3px}
+.tabs button{border-top-width:3px}
+
+/* ===== Timer de exercício por tempo ===== */
+.ex-timer{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  background:var(--bg);
+  border:1.5px solid var(--pri);
+  border-radius:14px;
+  padding:8px 14px;
+  margin-top:8px;
+  font-variant-numeric:tabular-nums;
+  font-weight:800;
+  font-size:1.1rem;
+  color:var(--pri);
+  letter-spacing:.02em;
+}
+.ex-timer.ativo{ background:var(--pri-t); }
+.ex-timer.concluido{ border-color:var(--ok); color:var(--ok); background:var(--ok-t); }
+.ex-timer button{
+  background:var(--pill);
+  color:var(--tx);
+  border:0;
+  border-radius:9999px;
+  padding:5px 12px;
+  font-size:.8rem;
+  font-weight:700;
+  cursor:pointer;
+  font-family:inherit;
+}
+.ex-timer button.start{ background:var(--pri); color:var(--on-pri); }
+.ex-timer button.stop{ background:var(--danger-t); color:var(--danger); }
+
+/* ===== Badge de disponibilidade de treinos ===== */
+.treinos-disp-ok{ background:var(--ok-t); color:var(--ok); border-radius:12px; padding:6px 12px; font-size:.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+.treinos-disp-warn{ background:var(--wn-bg); color:var(--wn-tx); border-radius:12px; padding:6px 12px; font-size:.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+.treinos-disp-err{ background:var(--danger-t); color:var(--danger); border-radius:12px; padding:6px 12px; font-size:.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+
+/* ===== Sugestão corrida Cooper (coach) ===== */
+.cooper-suggestion{ background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(139,92,246,.08)); border:1px solid rgba(59,130,246,.35); border-radius:18px; padding:14px 16px; margin-bottom:12px; }
+.cooper-suggestion h4{ margin:0 0 8px; color:var(--acc); font-size:.95rem; }
+.cooper-suggestion summary{ list-style:none; }
+.cooper-suggestion summary::-webkit-details-marker{ display:none; }
+.cooper-suggestion .run-block{ background:var(--bg2); border-radius:12px; padding:8px 12px; margin-bottom:6px; font-size:.84rem; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.cooper-suggestion .run-block b{ color:var(--tx); }
+.cooper-suggestion .run-block .zone-badge{ background:var(--acc-t); color:var(--acc); font-weight:700; font-size:.75rem; padding:3px 8px; border-radius:9999px; white-space:nowrap; }
+
+/* ===== Hábitos ===== */
+.hab-bar{height:8px;border-radius:99px;background:var(--pill);overflow:hidden}
+.hab-bar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .4s}
+.habq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}
+.habq .btn{padding:10px;min-height:42px;font-size:.85rem}
+.hb{display:flex;gap:4px;align-items:flex-end;height:38px}
+.hb i{flex:1;background:var(--pill);border-radius:4px}
+.hb i.ok{background:var(--acc)}
+.hbs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 6px}
+.hbs .mu{font-size:.72rem;margin-bottom:5px}
+
+/* ===== Chat ===== */
+.chat-lista{max-height:55vh;overflow-y:auto;padding:4px 2px;display:flex;flex-direction:column}
+.chat-b{max-width:80%;padding:10px 12px;border-radius:14px;margin:6px 0;background:var(--bg2);border:1px solid var(--ln)}
+.chat-b.eu{align-self:flex-end;background:var(--pri-t);border-color:transparent}
+.chat-b.coach{align-self:flex-start}
