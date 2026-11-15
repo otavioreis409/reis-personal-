@@ -1172,14 +1172,31 @@ function viewA(){
  }
 
  const _temHoje = R.some(_ehHoje);
- $('rt').innerHTML = _dispHTML + (R.length && !_temHoje ? '<div class="card">'+semanaDentroHTML()+'</div>' : '') + (R.length?R.map(r=>{
+ const _cardHoje = r => {
    const isRun = r.tipo === 'corrida';
    const diaSemanaBadge = r.diaSemana ? `<span class="bd" style="background:var(--acc-t);color:var(--acc)">📅 ${esc(r.diaSemana)}</span>` : '';
-   const _h=_ehHoje(r);return '<div class="card'+(_h?' hoje':'')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>'+(_h?'<span class="bd" style="background:var(--pri);color:var(--on-pri);margin-bottom:6px">Treino de hoje</span>':'')+
-     '<h3>'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3>'+
-     '<div style="margin-top:6px">'+diaSemanaBadge+(isRun?' <span class="bd run">Corrida</span>':'')+'</div>'+
-   '</div></div>'+(_h?semanaDentroHTML():'')+'<button class="btn s t ini" style="margin-top:14px; width:100%" data-r="'+r.id+'">Iniciar rotina</button></div>';
- }).join(''):'<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>');
+   return '<div class="card hoje"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>'
+     + '<span class="bd" style="background:var(--pri);color:var(--on-pri);margin-bottom:6px">Treino de hoje</span>'
+     + '<h3>'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3>'
+     + '<div style="margin-top:6px">'+diaSemanaBadge+(isRun?' <span class="bd run">Corrida</span>':'')+'</div>'
+     + '</div></div>' + semanaDentroHTML()
+     + '<button class="btn s t ini" style="margin-top:14px; width:100%" data-r="'+r.id+'">Iniciar rotina</button></div>';
+ };
+ const _quadrado = r => {
+   const isRun = r.tipo === 'corrida';
+   return '<button class="treino-q" data-r="'+r.id+'" aria-label="Iniciar '+esc(r.n)+'">'
+     + '<span class="treino-q-ico" aria-hidden="true">'+(isRun?'🏃':'🏋️')+'</span>'
+     + '<span class="treino-q-nome">'+esc(r.n)+'</span>'
+     + '<span class="treino-q-dia">'+esc(r.diaSemana || (isRun ? 'Corrida' : 'Livre'))+'</span>'
+     + '</button>';
+ };
+ const _outros = R.filter(r => !_ehHoje(r));
+ const _hoje = R.filter(_ehHoje);
+ const _lista = !R.length
+   ? '<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>'
+   : _hoje.map(_cardHoje).join('')
+     + (_outros.length ? '<div class="treino-grid">' + _outros.map(_quadrado).join('') + '</div>' : '');
+ $('rt').innerHTML = _dispHTML + (R.length && !_temHoje ? '<div class="card">'+semanaDentroHTML()+'</div>' : '') + _lista;
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
 
