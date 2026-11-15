@@ -60,6 +60,8 @@ body{
   -webkit-font-smoothing:antialiased;
   color-scheme: dark;
 }
+[hidden] { display: none !important; }
+
 .top{
   position:sticky;
   top:env(safe-area-inset-top,0px);
@@ -410,7 +412,7 @@ select option{background-color:var(--bg2);color:var(--tx)}
   font-variant-numeric:tabular-nums;
   margin-bottom:2px;
 }
-svg{width:100%;height:auto}[hidden]{display:none!important}
+svg{width:100%;height:auto}
 
 .bd{
   display:inline-block;
@@ -1232,8 +1234,18 @@ function viewA(){
  }).join(''):'<p class="mu">Seu treinador ainda não montou rotinas para você.</p>');
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
+ 
+ // Permitir apagar treino a treino no histórico do aluno
  $('hs').innerHTML=histHTML(hist(me),{del:1,cm:cms(me),prefixo:'aluno_'});
- document.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{const h=hist(me).filter(w=>w.id!=b.dataset.h);D.treinos[me]={h};await savePartial('treinos', me, D.treinos[me]);view()});
+ 
+ document.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{
+   if(confirm('Deseja apagar este registro de treino do seu histórico?')){
+     const h=hist(me).filter(w=>w.id!=b.dataset.h);
+     D.treinos[me]={h};
+     await savePartial('treinos', me, D.treinos[me]);
+     view();
+   }
+ });
  
  const cur=$('sel').value,L=[...new Set(hist(me).filter(h=>h.tipo!=='corrida').flatMap(h=>h.ex.map(x=>x.e)))].sort();
  $('sel').innerHTML=L.map(e=>'<option'+(e===cur?' selected':'')+'>'+esc(e)+'</option>').join('');
@@ -2381,7 +2393,8 @@ function viewC(){
     '<div style="margin-top:10px"><button class="btn g" style="width:100%" data-c="salvarComoTemplate">💾 Salvar estas rotinas como Template</button></div>';
   }
 
-  h+='<h2>Histórico Completo de Treinos do Aluno</h2>'+histHTML(hist(u),{coach:1,cm:cms(u),prefixo:'coach_'});
+  // Histórico visto pelo treinador (com opção de apagar treino a treino)
+  h+='<h2>Histórico Completo de Treinos do Aluno</h2>'+histHTML(hist(u),{coach:1,del:1,cm:cms(u),prefixo:'coach_'});
  }
  $('vt').innerHTML=h;
 }
@@ -2427,6 +2440,22 @@ async function salvarTemplateEditado(){
  else if(d.sf !== undefined) T.ex[d.ex].s[d.s][d.sf] = t.value;
  else if(d.f !== undefined && d.ex !== undefined) T.ex[d.ex][d.f] = t.value;
 }));
+
+// Listener global para exclusão unitária de histórico (tanto no perfil do aluno quanto do coach)
+document.addEventListener('click', async e => {
+  const bH = e.target.closest('[data-h]');
+  if(bH){
+    const hId = bH.dataset.h;
+    if(confirm('Deseja apagar este registro específico do histórico?')){
+      const targetUser = coachView ? open : me;
+      if(targetUser && D.treinos[targetUser] && D.treinos[targetUser].h){
+        D.treinos[targetUser].h = D.treinos[targetUser].h.filter(w => String(w.id) !== String(hId));
+        await savePartial('treinos', targetUser, D.treinos[targetUser]);
+        view();
+      }
+    }
+  }
+});
 
 $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c,id=b.dataset.id,i=b.dataset.i,u=open;
  const saveR = async r => {
