@@ -1495,7 +1495,15 @@ function renderProgressoAluno(){
   $('ch').innerHTML = chartHtml;
 }
 
+function fecharCheckin(){ $('modalCheckin').hidden = true; }
+
+// Abre o treino; se já houver um em andamento, retoma em vez de iniciar outro
 function iniciarComCheckin(r){
+  if(W){
+    if(String(W.rotinaId) !== String(r.id)) mostrarAviso('Continuando o treino "' + W.n + '" que já estava em andamento');
+    renderW(); $('w').hidden = false;
+    return;
+  }
   window.rotinaCheckin = r;
   const modal = $('modalCheckin');
   modal.innerHTML = `
@@ -1524,7 +1532,7 @@ function iniciarComCheckin(r){
       <label class="mu" style="font-size:0.75rem">⚠️ Sente alguma dor articular ou incômodo?</label>
       <input class="t" id="chkDor" placeholder="Ex: Nenhuma (ou especifique local e intensidade)" style="margin-bottom:20px">
 
-      <button class="btn t" onclick="confirmarCheckinEStart()">Prosseguir para o Treino</button>
+      <div style="display:flex; gap:10px"><button class="btn g" style="flex:1" onclick="fecharCheckin()">Voltar</button><button class="btn t" style="flex:2" onclick="confirmarCheckinEStart()">Prosseguir para o Treino</button></div>
     </div>
   `;
   modal.hidden = false;
@@ -1890,7 +1898,7 @@ function renderW(){
   const isRun = w.tipo === 'corrida';
   const _tot = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).length,0), _ok = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).filter(s=>s.done).length,0);
   const serieTxt = _tot ? ' · ' + _ok + '/' + _tot + ' séries' : '';
-  let h = `<div class="wt"><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento${serieTxt}</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><button class="x" id="btnSom" onclick="alternarSom()" aria-label="Som e vibração do descanso">${somOn?'🔔':'🔕'}</button><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
+  let h = `<div class="wt"><button class="x" onclick="voltarDoTreino()" aria-label="Voltar para a tela inicial" style="padding:6px 8px 6px 0">‹ Voltar</button><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento${serieTxt}</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><button class="x" id="btnSom" onclick="alternarSom()" aria-label="Som e vibração do descanso">${somOn?'🔔':'🔕'}</button><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
 
   if(rest > 0){
     h += `<div class="rest"><span id="rest-t">Descanso: ${mmss(rest)}</span><button class="x" onclick="ajustarDescanso(-15)" aria-label="Menos 15 segundos">−15</button><button class="x" onclick="ajustarDescanso(15)" aria-label="Mais 15 segundos">+15</button><button class="x" onclick="pararDescanso();renderW()">Pular</button></div>`;
@@ -1934,6 +1942,19 @@ function renderW(){
   $('w').innerHTML = h;
   $('w').hidden = false;
   $('w').scrollTop = sc;
+}
+
+// Voltar do treino: sem séries concluídas descarta a sessão; com progresso, pausa e mantém tudo salvo
+function voltarDoTreino(){
+  const temProgresso = W && (W.ex || []).some(x => (x.s || []).some(s => s.done));
+  $('w').hidden = true;
+  if(temProgresso){
+    mostrarAviso('Treino pausado. Toque nele de novo para continuar.');
+  } else {
+    pararSessao(); W = null;
+    localStorage.removeItem('reis_treino_ativo_' + me);
+  }
+  view();
 }
 
 function toggleSerieTipo(xi, si){
