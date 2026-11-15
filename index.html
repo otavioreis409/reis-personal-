@@ -748,7 +748,6 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 .st b,.kpi-card b,.semana-t b{font-family:var(--fd);font-weight:700;letter-spacing:.01em}
 .semana-t b{font-size:2.1rem;line-height:1}
 .ola{font-family:var(--fd);font-size:2rem;font-weight:800;line-height:1;margin-bottom:14px}
-/* .card.hoje unificado acima, nesta linha não há mais regra duplicada */
 .btn.ini{background:var(--pri);color:var(--on-pri)}
 .tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 3px}
 .tabs button{border-top-width:3px}
@@ -793,6 +792,8 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 /* ===== Sugestão corrida Cooper (coach) ===== */
 .cooper-suggestion{ background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(139,92,246,.08)); border:1px solid rgba(59,130,246,.35); border-radius:18px; padding:14px 16px; margin-bottom:12px; }
 .cooper-suggestion h4{ margin:0 0 8px; color:var(--acc); font-size:.95rem; }
+.cooper-suggestion summary{ list-style:none; }
+.cooper-suggestion summary::-webkit-details-marker{ display:none; }
 .cooper-suggestion .run-block{ background:var(--bg2); border-radius:12px; padding:8px 12px; margin-bottom:6px; font-size:.84rem; display:flex; justify-content:space-between; align-items:center; gap:10px; }
 .cooper-suggestion .run-block b{ color:var(--tx); }
 .cooper-suggestion .run-block .zone-badge{ background:var(--acc-t); color:var(--acc); font-weight:700; font-size:.75rem; padding:3px 8px; border-radius:9999px; white-space:nowrap; }
@@ -1030,7 +1031,17 @@ let me = urlAluno ? ('aluno_' + slugify(urlAluno)) : '';
 let coachView = !urlAluno && localStorage.getItem('reis_coach') === '1', coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null;
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
-let filtroAlunosStatus = 'todos'; 
+let filtroAlunosStatus = 'todos';
+// Perfil do aluno (sub-abas) e controle de seções recolhidas
+let profTab = 'resumo', profHistLim = 5;
+const detAbertos = new Set();
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if(d.tagName !== 'DETAILS' || !d.dataset.k) return;
+  d.open ? detAbertos.add(d.dataset.k) : detAbertos.delete(d.dataset.k);
+}, true);
+const detAttr = k => `data-k="${k}" ${detAbertos.has(k) ? 'open' : ''}`;
+function setProfTab(t){ profTab = t; viewC(); }
 
 function getAnamneseList(u){
   const raw = D.anamnese && D.anamnese[u];
@@ -1073,7 +1084,6 @@ function gerarSugestoesCorridaCooper(alunoId){
   if(!paces) return null;
   const cooper = ((D.cooper && D.cooper[alunoId]) || [])[0];
   const vo2 = cooper ? cooper.vo2 : 0;
-  // Classificação por VO2máx
   let nivel = 'iniciante';
   if(vo2 >= 50) nivel = 'avancado';
   else if(vo2 >= 42) nivel = 'intermediario';
@@ -1082,7 +1092,6 @@ function gerarSugestoesCorridaCooper(alunoId){
   const nivelTexto = { iniciante:'Iniciante', basico:'Básico', intermediario:'Intermediário', avancado:'Avançado' }[nivel];
   const vo2Txt = vo2 > 0 ? fmt(vo2) : '–';
 
-  // Treinos sugeridos conforme nível
   const planos = {
     iniciante: [
       { nome:'Caminhada + Corrida Leve', blocos:[{e:'Aquecimento caminhada',dist:'5 min',zona:'Z1'},{e:'Corrida leve contínua',dist:'10 min',zona:'Z2'},{e:'Volta à calma caminhada',dist:'5 min',zona:'Z1'}], obs:`Pace Z2 ref.: ${paces.Z2}` },
@@ -1116,7 +1125,6 @@ function htmlSugestoesCooper(alunoId){
   const dados = gerarSugestoesCorridaCooper(alunoId);
   if(!dados) return `<div class="mu" style="padding:8px 0; font-size:0.84rem">⚠️ Nenhum teste de Cooper registrado para este aluno. Habilite e registre o teste para ver sugestões personalizadas de corrida.</div>`;
 
-  // Armazena os planos no cache com chave segura
   _cooperPlanosCache[alunoId] = dados.planos;
 
   const zonaCor = {Z1:'#6B7280',Z2:'#22C55E',Z3:'#3B82F6',Z4:'#F59E0B',Z5:'#EF4444'};
@@ -1127,31 +1135,28 @@ function htmlSugestoesCooper(alunoId){
   </div>`;
 
   dados.planos.forEach((plano, idx) => {
-    // ID seguro para o botão — apenas alunoId + índice, sem JSON inline
     const safeId = alunoId.replace(/[^a-z0-9_]/gi, '_');
-    h += `<div class="cooper-suggestion">
-      <h4>📋 Sugestão ${idx + 1}: ${esc(plano.nome)}</h4>
-      <div class="mu" style="font-size:0.78rem; margin-bottom:8px">💡 ${esc(plano.obs)}</div>`;
+    h += `<details class="cooper-suggestion" name="cooper" ${detAttr('cooper_' + idx)}>
+      <summary><h4 style="display:inline">📋 Sugestão ${idx + 1}: ${esc(plano.nome)}</h4>
+        <span class="mu" style="font-size:0.78rem"> · ${plano.blocos.length} blocos ▼</span></summary>
+      <div class="mu" style="font-size:0.78rem; margin:8px 0">💡 ${esc(plano.obs)}</div>`;
     plano.blocos.forEach(b => {
       h += `<div class="run-block">
         <div><b>${esc(b.e)}</b> <span class="mu">· ${esc(b.dist)}</span></div>
         <span class="zone-badge" style="background:${zonaCor[b.zona] || 'var(--acc)'}22; color:${zonaCor[b.zona] || 'var(--acc)'}; border:1px solid ${zonaCor[b.zona] || 'var(--acc)'}44">${b.zona}</span>
       </div>`;
     });
-    // Passa apenas alunoId + índice — dados ficam no cache JS
     h += `<button class="btn s t" style="margin-top:10px; width:100%" onclick="abrirModalDiaCorridaSugerida('${safeId}',${idx})">➕ Adicionar à ficha do aluno</button>`;
-    h += `</div>`;
+    h += `</details>`;
   });
   return h;
 }
 
 function abrirModalDiaCorridaSugerida(alunoIdSafe, planIdx){
-  // Recupera o alunoId real do cache (a chave pode ter underscores por segurança)
-  // O cache foi indexado com alunoId original, então tentamos ambos
   const planos = _cooperPlanosCache[alunoIdSafe] || _cooperPlanosCache[open];
   if(!planos || !planos[planIdx]){ alert('Plano não encontrado. Reabra o aluno e tente novamente.'); return; }
   const plano = planos[planIdx];
-  const alunoId = open; // open é sempre o aluno atual
+  const alunoId = open;
 
   const modal = $('modalCheckin');
   modal.innerHTML = `
@@ -1200,14 +1205,11 @@ let restFim = 0, audioCtx = null, wakeLock = null;
 let somOn = localStorage.getItem('reis_som') !== '0';
 
 /* ===== Timer de exercício por tempo ===== */
-// exTimers[xi_si] = { fim: timestamp, interval: id, seg: totalSeg }
 const exTimers = {};
 
 function parseTempo(rTxt){
-  // Retorna segundos se o campo for por tempo (ex: "30 seg", "1 min 30 seg", "2min"), senão null
   if(!rTxt) return null;
   const t = String(rTxt).trim().toLowerCase();
-  // Padrões: "30s", "30seg", "30 seg", "1min", "1 min", "1:30", "1min30s", "1m30s", "90sec"
   const soMin = t.match(/^(\d+)\s*(min|m)\s*(?:(\d+)\s*(?:seg?|s|sec))?$/);
   if(soMin) return parseInt(soMin[1]) * 60 + (parseInt(soMin[3]) || 0);
   const soSeg = t.match(/^(\d+)\s*(seg?|s|sec)$/);
@@ -1233,7 +1235,6 @@ function iniciarExTimer(xi, si, totalSeg){
       el.className = 'ex-timer concluido';
       el.innerHTML = `<span>✅ Tempo concluído!</span><button onclick="resetExTimer(${xi},${si},${totalSeg})">↺ Reiniciar</button>`;
       if(somOn){ bip(2); try{ navigator.vibrate && navigator.vibrate([300,100,300]); }catch(e){} }
-      // Marca série como feita automaticamente
       if(W && W.ex[xi] && W.ex[xi].s[si]){
         W.ex[xi].s[si].done = true;
         saveActiveWorkout();
@@ -1298,7 +1299,7 @@ function restTick(){
   if(falta <= 0){
     const atraso = Date.now() - restFim;
     clearInterval(window.restTimer); restFim = 0; rest = 0; if(W) delete W.restFim;
-    if(atraso < 3000) avisarFimDescanso();   // se acabou com a tela apagada, não apita ao voltar
+    if(atraso < 3000) avisarFimDescanso();
     const barra = document.querySelector('#w .rest');
     if(barra){ barra.innerHTML = '<span style="padding-right:12px">✅ Descanso acabou!</span>'; setTimeout(() => { if(!rest) barra.remove(); }, 2500); }
   } else {
@@ -1351,7 +1352,7 @@ async function pedirWakeLock(){
     pedindoWL = true;
     const lock = await navigator.wakeLock.request('screen');
     pedindoWL = false;
-    if(!W){ lock.release(); return; }   // treino acabou enquanto o pedido estava pendente
+    if(!W){ lock.release(); return; }
     wakeLock = lock;
     lock.addEventListener('release', () => { if(wakeLock === lock) wakeLock = null; });
   }catch(e){ pedindoWL = false; wakeLock = null; }
@@ -1406,7 +1407,7 @@ async function loadFromCloud(){
       const parsed = JSON.parse(savedW);
       if(parsed && parsed.ex){
         W = parsed;
-        if(W.ini && W.ult && Date.now() - W.ult > 3*3600*1000) W.ini = Date.now() - (W.ult - W.ini); // treino esquecido aberto: não conta o intervalo
+        if(W.ini && W.ult && Date.now() - W.ult > 3*3600*1000) W.ini = Date.now() - (W.ult - W.ini);
         iniciarCronometro(); retomarDescanso(); renderW();
       }
     } catch(err){ console.error("Erro ao restaurar treino ativo", err); }
@@ -1598,7 +1599,6 @@ function histHTML(h,o){return h.length?h.map((w, idx)=>{
   const isRun = w.tipo === 'corrida';
   const vol = isRun ? 0 : volW(w);
   const cm=(o.cm||{})[w.id];
-  // Usa índice + id para garantir ID único no DOM (evita conflito quando treinos antigos compartilhavam o mesmo id da rotina)
   const cardId = 'hist_card_' + (o.prefixo || 'aluno_') + idx + '_' + w.id;
   return '<div class="card">'+
     '<div class="hist-summary-row" onclick="const d=document.getElementById(\''+cardId+'\');d.hidden=!d.hidden;">'+
@@ -1850,7 +1850,6 @@ function viewA(){
  const _ehHoje=r=>r.diaSemana&&norm(r.diaSemana).startsWith(_ds);
  R.sort((a,b)=>(_ehHoje(b)?1:0)-(_ehHoje(a)?1:0));
 
- // Indicador de disponibilidade de treinos para o aluno
  const _anamAluno = getAnamneseList(me)[0];
  const _sessoesAluno = _anamAluno && parseInt(_anamAluno.dias) ? parseInt(_anamAluno.dias) : null;
  let _dispHTML = '';
@@ -1883,7 +1882,6 @@ function viewA(){
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
  
- // Permitir apagar treino a treino no histórico do aluno (exclusão tratada pelo listener global com data-h / data-h-idx)
  $('hs').innerHTML=histHTML(hist(me),{del:1,cm:cms(me),prefixo:'aluno_'});
  
  const cur=$('sel').value,L=[...new Set(hist(me).filter(h=>h.tipo!=='corrida').flatMap(h=>h.ex.map(x=>x.e)))].sort();
@@ -2052,11 +2050,9 @@ function renderProgressoAluno(){
     });
   });
 
-  // Ordenar cronologicamente por data
   pontos.sort((a, b) => new Date(a.rawDate) - new Date(b.rawDate));
 
   if(pontos.length > 0){
-    // Gerar Gráfico SVG
     const svgW = 500, svgH = 220, padL = 45, padR = 25, padT = 20, padB = 35;
     const plotW = svgW - padL - padR;
     const plotH = svgH - padT - padB;
@@ -2083,15 +2079,12 @@ function renderProgressoAluno(){
     chartHtml += `
       <div style="background:var(--bg2); border-radius:16px; padding:12px; margin-bottom:16px; overflow-x:auto">
         <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%; height:auto; display:block">
-          <!-- Linhas de grade horizontais -->
           <line x1="${padL}" y1="${padT}" x2="${svgW - padR}" y2="${padT}" stroke="var(--ln)" stroke-dasharray="4"/>
           <line x1="${padL}" y1="${padT + plotH/2}" x2="${svgW - padR}" y2="${padT + plotH/2}" stroke="var(--ln)" stroke-dasharray="4"/>
           <line x1="${padL}" y1="${padT + plotH}" x2="${svgW - padR}" y2="${padT + plotH}" stroke="var(--ln)"/>
 
-          <!-- Linha de tendência -->
           ${pontos.length > 1 ? `<polyline fill="none" stroke="var(--pri)" stroke-width="3" points="${polylinePoints.trim()}"/>` : ''}
 
-          <!-- Pontos e Rótulos -->
           ${circlesSvg}
           ${labelsX}
         </svg>
@@ -2173,7 +2166,7 @@ function confirmarCheckinEStart(){
 
 function start(r, readinessData){
   W = {
-    id: Date.now() + Math.floor(Math.random() * 10000), // ID único da sessão (não da rotina)
+    id: Date.now() + Math.floor(Math.random() * 10000),
     rotinaId: r.id,
     n: r.n,
     tipo: r.tipo || 'musculacao',
@@ -2199,7 +2192,7 @@ function start(r, readinessData){
       }
 
       x.s.forEach((s, si)=>{
-        if(s.rf === undefined) s.rf = '';      // "feito" nasce vazio; a meta aparece como placeholder
+        if(s.rf === undefined) s.rf = '';
         if(s.rpef === undefined) s.rpef = '';
         
         if(ultimaSerieHistorico && ultimaSerieHistorico[si]){
@@ -2240,8 +2233,8 @@ function abrirRpeInfo(){
 }
 
 /* ===== Compartilhar treino (Instagram / WhatsApp) ===== */
-const LOGO_URL = '';        // opcional: URL ou data:image da sua logo (PNG com fundo transparente). Vazio = usa o "R" + nome do app
-const MARCA_HANDLE = '';    // opcional: ex. '@seuperfil' (aparece no rodapé da imagem)
+const LOGO_URL = '';
+const MARCA_HANDLE = '';
 let shareCtx = { w: null, formato: 'story', blob: null, url: '' };
 
 function rrPath(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -2264,7 +2257,6 @@ async function gerarImagemTreino(w, formato){
   const vol = isRun ? 0 : Math.round(volW(w));
   const durTxt = (w.dur || 0) >= 60 ? Math.round(w.dur / 60) + ' min' : mmss(w.dur || 0);
 
-  // fundo
   const bg = g.createLinearGradient(0, 0, 0, CH); bg.addColorStop(0, '#15151A'); bg.addColorStop(1, '#09090B');
   g.fillStyle = bg; g.fillRect(0, 0, CW, CH);
   const gl = g.createRadialGradient(CW * .92, CH * .06, 0, CW * .92, CH * .06, CW * .85);
@@ -2272,7 +2264,6 @@ async function gerarImagemTreino(w, formato){
   g.fillStyle = gl; g.fillRect(0, 0, CW, CH);
 
   let y = formato === 'feed' ? 90 : 150;
-  // logo
   const logo = await carregarImg(LOGO_URL);
   if(logo){
     const lh = 110, lw = Math.min(560, logo.width * lh / logo.height);
@@ -2290,7 +2281,6 @@ async function gerarImagemTreino(w, formato){
   }
   y += formato === 'feed' ? 56 : 90;
 
-  // selo
   const selo = w.pr ? 'NOVO RECORDE  ·  TREINO CONCLUÍDO' : 'TREINO CONCLUÍDO';
   g.font = '700 28px ' + FH; const sw = g.measureText(selo).width + 56;
   rrPath(g, PAD, y, sw, 60, 30);
@@ -2299,14 +2289,12 @@ async function gerarImagemTreino(w, formato){
   g.fillText(selo, PAD + 28, y + 40);
   y += 60 + (formato === 'feed' ? 40 : 60);
 
-  // título e data
   const titulo = String(w.n || 'Treino').toUpperCase();
   const sz = fitFont(g, titulo, CW - 2 * PAD, formato === 'feed' ? 130 : 160, 800, FD);
   g.fillStyle = '#FAFAFA'; g.fillText(titulo, PAD, y + sz * .8); y += sz + 8;
   g.font = '600 34px ' + FH; g.fillStyle = '#A1A1AA'; g.fillText(dtFull(w.d), PAD, y + 34);
   y += 34 + (formato === 'feed' ? 44 : 84);
 
-  // destaque
   g.font = '700 32px ' + FH; g.fillStyle = '#A1A1AA'; g.fillText(isRun ? 'DURAÇÃO' : 'VOLUME TOTAL', PAD, y); y += 14;
   const heroTxt = isRun ? durTxt : vol.toLocaleString('pt-BR'), unid = isRun ? '' : ' kg';
   const hs = fitFont(g, heroTxt, CW - 2 * PAD - (unid ? 190 : 0), formato === 'feed' ? 210 : 270, 800, FD);
@@ -2314,7 +2302,6 @@ async function gerarImagemTreino(w, formato){
   if(unid){ const hw = g.measureText(heroTxt).width; g.font = '700 84px ' + FD; g.fillStyle = '#FAFAFA'; g.fillText(unid, PAD + hw + 8, y + hs * .82); }
   y += hs + (formato === 'feed' ? 28 : 56);
 
-  // cartões de números
   const itensStat = isRun ? [[durTxt, 'DURAÇÃO']] : [[durTxt, 'DURAÇÃO'], [String(totSeries), 'SÉRIES'], [String(lista.length), 'EXERCÍCIOS']];
   if(!isRun){
     const gap = 24, bw = (CW - 2 * PAD - 2 * gap) / 3, bh = formato === 'feed' ? 130 : 170;
@@ -2329,7 +2316,6 @@ async function gerarImagemTreino(w, formato){
     y += bh + (formato === 'feed' ? 40 : 70);
   }
 
-  // lista de exercícios
   const rodape = CH - (formato === 'feed' ? 110 : 270);
   g.font = '800 30px ' + FH; g.fillStyle = '#FFD000'; g.fillText(isRun ? 'SESSÃO' : 'EXERCÍCIOS', PAD, y); y += 22;
   const RH = 76, maxRows = Math.max(1, Math.floor((rodape - y - 10) / RH));
@@ -2351,7 +2337,6 @@ async function gerarImagemTreino(w, formato){
     g.font = '700 30px ' + FH; g.fillStyle = '#A1A1AA'; g.fillText('+ ' + extra + ' exercício' + (extra > 1 ? 's' : ''), PAD, ry + RH / 2 + 10);
   }
 
-  // rodapé
   g.textAlign = 'center'; g.font = '700 32px ' + FH; g.fillStyle = '#A1A1AA';
   g.fillText(MARCA_HANDLE || 'Reis Personal', CW / 2, CH - (formato === 'feed' ? 50 : 170));
   g.textAlign = 'left';
@@ -2405,16 +2390,12 @@ function antSeriesDe(nome){
   return antEx ? antEx.ex.find(e => e.e === nome && e.s && e.s.length).s : [];
 }
 
-/* Agrupa exercícios em blocos.
-   Modelo novo (liga): x.liga=true gruda o exercício no anterior — máximo 3 por bloco (bi-set ou tri-set).
-   Quando o bloco já tem 3, o próximo liga=true começa um novo bloco automaticamente.
-   Fichas antigas (x.grupo "Bi-set A/B", "Tri-set A/B/C") continuam sendo entendidas. */
+/* Agrupa exercícios em blocos (liga=true gruda no anterior, máx. 3). Fichas antigas (grupo) continuam funcionando. */
 function montarBlocos(ex){
   const MAX_BLOCO = 3;
   const itens = []; let aberto = null;
   ex.forEach((x, xi) => {
     if(x.liga !== undefined){
-      // Modelo novo: liga=true gruda no bloco anterior, respeitando o limite de 3
       if(x.liga && itens.length && itens[itens.length - 1].xis.length < MAX_BLOCO){
         itens[itens.length - 1].xis.push(xi);
       } else {
@@ -2423,7 +2404,6 @@ function montarBlocos(ex){
       aberto = null;
       return;
     }
-    // Modelo legado (grupo)
     const g = String(x.grupo || '').trim();
     if(!g){ aberto = null; itens.push({xis:[xi]}); return; }
     const max = /^bi/i.test(g) ? 2 : 3;
@@ -2436,7 +2416,6 @@ function montarBlocos(ex){
   itens.forEach(b => { if(b.label){ cont[b.label] = (cont[b.label] || 0) + 1; b.n = cont[b.label]; b.total = total[b.label]; } });
   return itens;
 }
-/* converte fichas antigas (grupo) para o modelo novo (liga) ao abrir o editor */
 function migrarLiga(ex){
   if(!ex || !ex.some(x => x.liga === undefined)) return;
   montarBlocos(ex).forEach(b => b.xis.forEach((xi, k) => { ex[xi].liga = k > 0; }));
@@ -2457,7 +2436,6 @@ function serieRowHTML(xi, si, descansoSeg, antS){
     (antS[si] && antS[si].kg && String(antS[si].rf) !== '0') ? 'Última vez: ' + fmt(antS[si].kg) + ' kg × ' + esc(antS[si].rf !== undefined ? antS[si].rf : (antS[si].r || '?')) : ''
   ].filter(Boolean).join(' · ');
 
-  // Timer HTML para exercício por tempo
   let timerHTML = '';
   if(totalSeg !== null && totalSeg > 0){
     const timerAtivo = exTimers[ch];
@@ -2506,7 +2484,6 @@ function exercicioHTML(xi){
   return h + `</div>${notasHTML(xi)}</div>`;
 }
 
-/* Bi-set / Tri-set / Circuito: mostrado por RODADAS; cada exercício usa o seu próprio descanso (0 = emenda direto) */
 function blocoHTML(b){
   const xs = b.xis.map(i => ({ i, x: W.ex[i] }));
   const nRod = Math.max(...xs.map(o => (o.x.s || []).length));
@@ -2598,7 +2575,7 @@ function toggleSerieDone(xi, si, tempoDescanso){
   saveActiveWorkout();
   pararDescanso();
   if(s.done && tempoDescanso > 0){
-    prepararAudio();   // precisa nascer de um toque do aluno para o bip funcionar depois
+    prepararAudio();
     rest = tempoDescanso;
     restFim = Date.now() + tempoDescanso * 1000;
     W.restFim = restFim;
@@ -2665,7 +2642,6 @@ async function concluirFinalizacaoTreino(){
   if(!D.treinos[me]) D.treinos[me]  = {h: []};
   D.treinos[me].h.unshift(W);
   
-  // Cópia de segurança local até a nuvem confirmar (sem internet o envio fica pendente e é reenviado ao abrir o app)
   const chavePend = 'reis_pend_' + me;
   try{ localStorage.setItem(chavePend, JSON.stringify(W)); }catch(e){}
   savePartial('treinos', me, D.treinos[me]).then(ok => { if(ok) localStorage.removeItem(chavePend); }).catch(() => {});
@@ -3090,6 +3066,7 @@ Responda SOMENTE com JSON válido neste formato:
       diaSemana: DIAS_SEMANA.includes(gerado.diaSemana) ? gerado.diaSemana : 'Segunda-feira',
       ex
     };
+    profTab = 'treinos';
     $('modalIA').hidden = true;
     view();
     alert('✨ Ficha gerada! Revise os blocos abaixo, ajuste o que quiser e clique em Salvar rotina.');
@@ -3135,7 +3112,6 @@ function cardAluno(u, index, feito, mes, hojeStr){
       <button class="btn s g" style="padding:4px 8px; font-size:0.7rem; margin:0" onclick="limparAvisoCoach('${u}')">Marcar Lido</button>
     </div>` : '';
 
-  // Badge de disponibilidade de treinos
   const totalRotinas = rts(u).length;
   const anam = getAnamneseList(u)[0];
   const sessoesSemanais = anam && parseInt(anam.dias) ? parseInt(anam.dias) : 3;
@@ -3204,16 +3180,14 @@ function htmlListaAlunos(){
 function atualizarListaAlunos(){ $('listaAlunos').innerHTML = htmlListaAlunos(); }
 
 function exEditorHTML(x, i, tpl){
-  // Calcula o tamanho do bloco ao qual este exercício pertence (ou pertenceria se ligado)
   const exList = tpl ? (edTpl && edTpl.ex) : (ed && ed.ex);
   let blocoAtualTam = 1;
   if(exList && i > 0){
-    // conta quantos exercícios consecutivos ligados existem antes de i (inclusive i se liga=true)
     let start = i - 1;
     while(start > 0 && exList[start] && exList[start].liga) start--;
     blocoAtualTam = i - start + (x.liga ? 1 : 0);
   }
-  const blocoCheioBotao = !x.liga && blocoAtualTam >= 3; // bloco anterior já tem 3, ligar inicia novo bloco
+  const blocoCheioBotao = !x.liga && blocoAtualTam >= 3;
   const serieIn = (si, f, tipo, ph, st) => { const v = (x.s[si] || {})[f]; return `<input class="t" type="${tipo}" ${f === 'kg' ? 'step="0.5"' : ''} data-ex="${i}" data-s="${si}" data-sf="${f}" value="${esc(v !== undefined && v !== null ? v : '')}" placeholder="${ph}" style="padding:6px; min-height:36px; text-align:center${st}">`; };
   const ligarLabel = x.liga
     ? '🔗 Ligado ao exercício anterior (toque para desligar)'
@@ -3238,6 +3212,133 @@ function exEditorHTML(x, i, tpl){
     <button class="btn g" style="margin-top:6px; padding:6px 12px; min-height:34px; font-size:0.78rem" data-c="addS" data-ex="${i}">+ Adicionar Série</button>
     <button class="x" data-c="rmE" data-i="${i}" style="margin-top:12px; color:var(--danger); display:block">Remover exercício</button>
   </div>`;
+}
+
+/* ===== Perfil do aluno: sub-abas ===== */
+function htmlEditorRotina(u){
+  const isRunEd = ed.tipo === 'corrida';
+  const pacesCoach = calcularPacesCooper(u);
+  let h = '<div class="card">'+
+    '<div style="display:flex; gap:8px; margin-bottom:12px">'+
+    '<button class="muscle-chip '+(!isRunEd?'on':'')+'" data-c="setTipoEd" data-tipo="musculacao">🏋️ Musculação</button>'+
+    '<button class="muscle-chip '+(isRunEd?'on':'')+'" data-c="setTipoEd" data-tipo="corrida">🏃 Corrida</button>'+
+    '</div>'+
+    '<input class="t" data-ed="n" value="'+esc(ed.n)+'" placeholder="'+(isRunEd?'Nome do treino':'Nome da rotina (ex: Treino A - Superior)')+'" style="margin-bottom:10px">'+
+    '<label class="mu" style="font-size:0.75rem">Dia da semana recomendado para este treino:</label>'+
+    '<select class="t" data-ed="diaSemana" style="margin-top:4px; margin-bottom:12px">'+
+    DIAS_SEMANA.map(d=>'<option value="'+d+'" '+(ed.diaSemana===d?'selected':'')+'>'+d+'</option>').join('')+
+    '</select>';
+
+  if(isRunEd){
+    if(pacesCoach){
+      h += `<div style="background:var(--bg2); padding:10px; border-radius:12px; margin-bottom:10px; font-size:0.82rem">
+        <b>⚡ Referência de Pace do Aluno:</b><br>
+        Z1: ${pacesCoach.Z1} | Z2: ${pacesCoach.Z2} | Z3: ${pacesCoach.Z3} | Z4: ${pacesCoach.Z4} | Z5: ${pacesCoach.Z5}
+      </div>`;
+    }
+    h += ed.ex.map((x,i)=>'<div class="edr">'+
+      '<input class="t" data-ex="'+i+'" data-f="e" value="'+esc(x.e)+'" placeholder="Bloco (ex: Aquecimento)">'+
+      '<div class="two">'+
+      '<div><label class="mu" style="font-size:0.75rem">Distância ou Tempo</label><input class="t" data-ex="'+i+'" data-f="dist" value="'+esc(x.dist||'')+'" placeholder="Ex: 5 km"></div>'+
+      '<div><label class="mu" style="font-size:0.75rem">Zona</label><select data-ex="'+i+'" data-f="zona">'+
+      ['Z1','Z2','Z3','Z4','Z5'].map(z=>'<option value="'+z+'" '+(x.zona===z?'selected':'')+'>'+z+'</option>').join('')+
+      '</select></div></div>'+
+      '<button class="x" data-c="rmE" data-i="'+i+'" style="margin-top:8px">Remover bloco</button></div>').join('')+
+      '<button class="btn g" style="margin-top:10px" data-c="addERun">+ Bloco de Corrida</button>';
+  } else {
+    h += (migrarLiga(ed.ex), ed.ex).map((x,i)=>exEditorHTML(x,i,false)).join('')+
+    '<button class="btn g" style="margin-top:10px" data-c="addE">+ Exercício</button>';
+  }
+  h += '<div style="margin-top:12px"><button class="btn s" data-c="saveR">Salvar rotina</button><button class="btn s g" data-c="cancelR">Cancelar</button></div></div>';
+  return h;
+}
+
+function htmlPerfilResumo(u){
+  const ad = aderenciaAluno(u, mesAt());
+  const ult = hist(u)[0];
+  const aviso = D.avisosCoach && D.avisosCoach[u];
+  const anam = getAnamneseList(u)[0];
+  return `
+    <div class="st">
+      <div><b>${ad.pct}%</b><span class="mu">Aderência (${ad.treinosMes}/${ad.metaMes})</span></div>
+      <div><b>${ult ? dt(ult.d) : '–'}</b><span class="mu">Último treino</span></div>
+      <div><b>${hist(u).length}</b><span class="mu">Treinos totais</span></div>
+    </div>
+    ${aviso ? `<div class="cm">💬 ${esc(aviso.texto)}
+      <button class="btn s g" style="margin-top:8px" onclick="limparAvisoCoach('${u}')">Marcar lido</button></div>` : ''}
+    <div class="card">
+      <h3>Dados atuais</h3>
+      <div class="mu" style="margin-top:6px">
+        ${anam ? `Peso ${anam.peso} kg · IMC ${calcImcInfo(anam.alt, anam.peso).text} · Objetivo: ${esc(anam.obj || '-')}`
+               : 'Sem avaliação registrada.'}
+      </div>
+      <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn s t" onclick="gerarRelatorioPDF('${u}', this)">📄 PDF</button>
+        <button class="btn s g" onclick="abrirWhats('${u}','cobrar')">💬 Cobrar</button>
+        <button class="btn s g" onclick="abrirWhats('${u}','sumiu')">💬 Chamar</button>
+      </div>
+    </div>`;
+}
+
+function htmlPerfilTreinos(u, R){
+  if(ed) return '<h2>Rotinas de Treino</h2>' + htmlEditorRotina(u);
+  const lista = R.map(r => {
+    const isRun = r.tipo === 'corrida', n = (r.ex || []).length, k = 'ficha_' + r.id;
+    return `<details class="card" style="padding:12px 16px" ${detAttr(k)}>
+      <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span><b>${isRun ? '🏃 ' : '🏋️ '}${esc(r.n)}</b>
+          <span class="mu">· ${esc(r.diaSemana || '')} · ${n} ${isRun ? 'bloco' : 'exercício'}${n !== 1 ? 's' : ''}</span></span>
+        <span class="mu">▼</span>
+      </summary>
+      ${progHTML(u, r)}
+      <div style="margin-top:10px">
+        <button class="btn s g" data-c="editR" data-id="${r.id}">Editar</button>
+        <button class="btn s g" data-c="dupR" data-id="${r.id}">Duplicar</button>
+        <button class="x" data-c="delR" data-id="${r.id}">Excluir</button>
+      </div>
+    </details>`;
+  }).join('');
+  return `<h2>Rotinas de Treino</h2>
+    ${lista || '<p class="mu">Nenhuma ficha cadastrada ainda.</p>'}
+    <div style="display:flex; gap:8px; margin:10px 0"><button class="btn t" style="flex:1" data-c="newR">+ Musculação</button><button class="btn g" style="flex:1; border-color:var(--acc); color:var(--acc)" data-c="newRRun">+ Corrida</button></div>
+    <button class="btn ai" style="width:100%; margin-bottom:10px" onclick="abrirModalIA('${u}')">✨ Gerar Ficha com IA (Gemini)</button>
+    <button class="btn g" style="width:100%" data-c="salvarComoTemplate">💾 Salvar estas rotinas como Template</button>`;
+}
+
+function htmlPerfilAvaliacoes(u, anamList, cooperList){
+  const a = anamList[0], c = cooperList[0];
+  const anamHab = D.anamneseHabilitada && D.anamneseHabilitada[u];
+  const cooperHab = D.cooperHabilitado && D.cooperHabilitado[u];
+  return `
+    <div class="card">
+      <h3>Última avaliação</h3>
+      <div class="mu" style="margin-top:6px">${a ? `${dtFull(a.d)} · ${a.peso} kg · IMC ${calcImcInfo(a.alt, a.peso).text}` : 'Nenhuma ainda'}</div>
+      ${c ? `<div class="mu" style="margin-top:4px">Cooper ${dtFull(c.d)} · ${c.dist} m · VO₂ ${fmt(c.vo2)}</div>` : ''}
+    </div>
+    <div style="margin:12px 0;display:flex;align-items:center;gap:10px;background:var(--bg2);padding:10px 12px;border-radius:12px">
+      <input type="checkbox" id="chkHabAnamnese" ${anamHab ? 'checked' : ''} onchange="toggleAnamneseAluno('${u}', this.checked)" style="width:20px;height:20px;accent-color:var(--pri)">
+      <label for="chkHabAnamnese" style="font-weight:700">Habilitar Anamnese / Reavaliação</label>
+    </div>
+    <div style="margin:12px 0;display:flex;align-items:center;gap:10px;background:var(--bg2);padding:10px 12px;border-radius:12px">
+      <input type="checkbox" id="chkHabCooper" ${cooperHab ? 'checked' : ''} onchange="toggleCooperAluno('${u}', this.checked)" style="width:20px;height:20px;accent-color:var(--pri)">
+      <label for="chkHabCooper" style="font-weight:700">Habilitar Teste de Cooper</label>
+    </div>
+    <details class="card" ${detAttr('evol_completa')}>
+      <summary style="cursor:pointer;font-weight:700">Ver evolução completa (Pré / Pós)</summary>
+      <div style="margin-top:12px">
+        ${renderAnamnesePrePosHTML(anamList)}
+        ${renderCooperPrePosHTML(cooperList)}
+      </div>
+    </details>
+    <h2>Sugestões de corrida (Cooper)</h2>
+    ${htmlSugestoesCooper(u)}`;
+}
+
+function htmlPerfilHistorico(u){
+  const todos = hist(u), mais = todos.length - profHistLim;
+  return `<h2>Histórico de Treinos</h2>
+    ${histHTML(todos.slice(0, profHistLim), {coach:1, del:1, cm:cms(u), prefixo:'coach_'})}
+    ${mais > 0 ? `<button class="btn g" style="width:100%" onclick="profHistLim+=5;viewC()">Ver mais (${mais} restantes)</button>` : ''}`;
 }
 
 function viewC(){
@@ -3399,93 +3500,23 @@ function viewC(){
  }
 
  if(open && D.perfis[open]){
-  const u=open,R=rts(u);
+  const u = open, R = rts(u);
   const anamList = getAnamneseList(u);
-  const anamHab = D.anamneseHabilitada && D.anamneseHabilitada[u];
-
   const cooperList = (D.cooper && D.cooper[u]) || [];
-  const cooperHab = D.cooperHabilitado && D.cooperHabilitado[u];
-  const pacesCoach = calcularPacesCooper(u);
+  const abas = [['resumo','Resumo'],['treinos','Treinos'],['avaliacoes','Avaliações'],['historico','Histórico']];
 
-  h='<button class="x" data-c="back">← Todos os alunos</button><h2 style="margin-top:4px;font-size:1.4rem">'+esc(D.perfis[u].n)+'</h2>';
-  
-  h+='<div class="card"><h3>📊 Anamnese & Evolução (Pré / Pós)</h3>'+
-     '<div style="margin: 12px 0; display:flex; align-items:center; gap:10px; background:var(--bg2); padding:10px 12px; border-radius:12px">' +
-     '<input type="checkbox" id="chkHabAnamnese" '+(anamHab?'checked':'')+' onchange="toggleAnamneseAluno(\''+u+'\', this.checked)" style="width:20px;height:20px;accent-color:var(--pri);cursor:pointer">' +
-     '<label for="chkHabAnamnese" style="font-weight:700; cursor:pointer">Habilitar Anamnese / Reavaliação para este aluno</label>' +
-     '</div>' +
-     renderAnamnesePrePosHTML(anamList)+
-     '</div>';
-
-  h+='<div class="card"><h3>🏃 Teste de Cooper & Evolução (Pré / Pós)</h3>' +
-     '<div style="margin: 12px 0; display:flex; align-items:center; gap:10px; background:var(--bg2); padding:10px 12px; border-radius:12px">' +
-     '<input type="checkbox" id="chkHabCooper" '+(cooperHab?'checked':'')+' onchange="toggleCooperAluno(\''+u+'\', this.checked)" style="width:20px;height:20px;accent-color:var(--pri);cursor:pointer">' +
-     '<label for="chkHabCooper" style="font-weight:700; cursor:pointer">Habilitar Teste de Cooper para este aluno</label>' +
-     '</div>' +
-     renderCooperPrePosHTML(cooperList) +
-     (pacesCoach ? `<div style="margin-top:12px; background:var(--bg2); padding:10px 12px; border-radius:12px; font-size:0.84rem"><b>⚡ Ritmos Ideais Calculados (Último Teste):</b><br>
-        • Z1: ${pacesCoach.Z1} | Z2: ${pacesCoach.Z2} | Z3: ${pacesCoach.Z3}<br>
-        • Z4: ${pacesCoach.Z4} | Z5: ${pacesCoach.Z5}
-      </div>` : '') +
-     '</div>' +
-     `<div class="card" style="border-left: 3px solid var(--acc)">
-       <h3 style="color:var(--acc); margin-bottom:12px">🗓️ Sugestões de Corrida (Baseadas no Cooper)</h3>
-       ${htmlSugestoesCooper(u)}
-     </div>`;
-
-  h+='<h2>Rotinas de Treino</h2>';
-  if(ed){
-   const isRunEd = ed.tipo === 'corrida';
-   const diasSemanaList = DIAS_SEMANA;
-   
-   h+='<div class="card">'+
-      '<div style="display:flex; gap:8px; margin-bottom:12px">'+
-      '<button class="muscle-chip '+(!isRunEd?'on':'')+'" data-c="setTipoEd" data-tipo="musculacao">🏋️ Musculação</button>'+
-      '<button class="muscle-chip '+(isRunEd?'on':'')+'" data-c="setTipoEd" data-tipo="corrida">🏃 Corrida</button>'+
-      '</div>'+
-      '<input class="t" data-ed="n" value="'+esc(ed.n)+'" placeholder="'+(isRunEd?'Nome do treino':'Nome da rotina (ex: Treino A - Superior)')+'" style="margin-bottom:10px">'+
-      '<label class="mu" style="font-size:0.75rem">Dia da semana recomendado para este treino:</label>'+
-      '<select class="t" data-ed="diaSemana" style="margin-top:4px; margin-bottom:12px">'+
-      diasSemanaList.map(d=>'<option value="'+d+'" '+(ed.diaSemana===d?'selected':'')+'>'+d+'</option>').join('')+
-      '</select>';
-   
-   if(isRunEd){
-     if(pacesCoach){
-       h += `<div style="background:var(--bg2); padding:10px; border-radius:12px; margin-bottom:10px; font-size:0.82rem">
-         <b>⚡ Referência de Pace do Aluno:</b><br>
-         Z1: ${pacesCoach.Z1} | Z2: ${pacesCoach.Z2} | Z3: ${pacesCoach.Z3} | Z4: ${pacesCoach.Z4} | Z5: ${pacesCoach.Z5}
+  h = `<button class="x" data-c="back">← Todos os alunos</button>
+       <h2 style="margin-top:4px;font-size:1.4rem">${esc(D.perfis[u].n)}</h2>
+       <div class="coach-nav-tabs" style="margin-bottom:16px">
+         ${abas.map(([k,t]) => `<button class="coach-nav-tab ${profTab===k?'on':''}" onclick="setProfTab('${k}')">${t}</button>`).join('')}
        </div>`;
-     }
-     h += ed.ex.map((x,i)=>'<div class="edr">'+
-       '<input class="t" data-ex="'+i+'" data-f="e" value="'+esc(x.e)+'" placeholder="Bloco (ex: Aquecimento)">'+
-       '<div class="two">'+
-       '<div><label class="mu" style="font-size:0.75rem">Distância ou Tempo</label><input class="t" data-ex="'+i+'" data-f="dist" value="'+esc(x.dist||'')+'" placeholder="Ex: 5 km"></div>'+
-       '<div><label class="mu" style="font-size:0.75rem">Zona</label><select data-ex="'+i+'" data-f="zona">'+
-       ['Z1','Z2','Z3','Z4','Z5'].map(z=>'<option value="'+z+'" '+(x.zona===z?'selected':'')+'>'+z+'</option>').join('')+
-       '</select></div></div>'+
-       '<button class="x" data-c="rmE" data-i="'+i+'" style="margin-top:8px">Remover bloco</button></div>').join('')+
-       '<button class="btn g" style="margin-top:10px" data-c="addERun">+ Bloco de Corrida</button>';
-   } else {
-     h += (migrarLiga(ed.ex), ed.ex).map((x,i)=>exEditorHTML(x,i,false)).join('')+
-     '<button class="btn g" style="margin-top:10px" data-c="addE">+ Exercício</button>';
-   }
-   h+='<div style="margin-top:12px"><button class="btn s" data-c="saveR">Salvar rotina</button><button class="btn s g" data-c="cancelR">Cancelar</button></div></div>';
-  }
-  else{
-    h+=R.map(r=>{
-      const isRun = r.tipo === 'corrida';
-      const diaBadge = r.diaSemana ? `<span class="bd" style="background:var(--acc-t);color:var(--acc)">📅 ${esc(r.diaSemana)}</span>` : '';
-      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3><div>'+diaBadge+'</div></div>'+progHTML(u,r)+'<div style="margin-top:10px"><button class="btn s g" data-c="editR" data-id="'+r.id+'">Editar</button><button class="btn s g" data-c="dupR" data-id="'+r.id+'">Duplicar</button><button class="x" data-c="delR" data-id="'+r.id+'">Excluir</button></div></div>';
-    }).join('')+
-    '<div style="display:flex; gap:8px; margin-bottom:10px"><button class="btn t" style="flex:1" data-c="newR">+ Musculação</button><button class="btn g" style="flex:1; border-color:var(--acc); color:var(--acc)" data-c="newRRun">+ Corrida</button></div>'+
-    '<div style="margin-bottom:10px"><button class="btn ai" style="width:100%" onclick="abrirModalIA(\''+u+'\')">✨ Gerar Ficha com IA (Gemini)</button></div>'+
-    '<div style="margin-top:10px"><button class="btn g" style="width:100%" data-c="salvarComoTemplate">💾 Salvar estas rotinas como Template</button></div>';
-  }
 
-  // Histórico visto pelo treinador (com opção de apagar treino a treino)
-  h+='<h2>Histórico Completo de Treinos do Aluno</h2>'+histHTML(hist(u),{coach:1,del:1,cm:cms(u),prefixo:'coach_'});
+  if(profTab === 'resumo')          h += htmlPerfilResumo(u);
+  else if(profTab === 'treinos')    h += htmlPerfilTreinos(u, R);
+  else if(profTab === 'avaliacoes') h += htmlPerfilAvaliacoes(u, anamList, cooperList);
+  else                              h += htmlPerfilHistorico(u);
  }
- $('vt').innerHTML=h;
+ $('vt').innerHTML = h;
 }
 
 async function toggleCheck(u, status){
@@ -3530,12 +3561,12 @@ async function salvarTemplateEditado(){
  else if(d.f !== undefined && d.ex !== undefined) T.ex[d.ex][d.f] = t.value;
 }));
 
-// Listener global para exclusão unitária de histórico (tanto no perfil do aluno quanto do coach)
+// Listener global para exclusão unitária de histórico
 document.addEventListener('click', async e => {
   const bH = e.target.closest('[data-h]');
   if(bH){
     const hId = bH.dataset.h;
-    const hIdx = bH.dataset.hIdx; // índice na lista renderizada (mais seguro com IDs duplicados antigos)
+    const hIdx = bH.dataset.hIdx;
     if(confirm('Deseja apagar este registro específico do histórico?')){
       const targetUser = coachView ? open : me;
       if(targetUser && D.treinos[targetUser] && D.treinos[targetUser].h){
@@ -3545,7 +3576,6 @@ document.addEventListener('click', async e => {
             D.treinos[targetUser].h.splice(idx, 1);
           }
         } else {
-          // fallback para dados antigos sem data-h-idx
           D.treinos[targetUser].h = D.treinos[targetUser].h.filter(w => String(w.id) !== String(hId));
         }
         await savePartial('treinos', targetUser, D.treinos[targetUser]);
@@ -3677,8 +3707,8 @@ function pdfSecao(t){
 function gerarRelatorioPDF(id, btn){
   const perfil = D.perfis[id];
   const nomeAluno = perfil.n;
-  const hList = [...hist(id)].sort((a,b)=> (b.d||'').localeCompare(a.d||''));   // mais recente primeiro
-  const hAsc = [...hList].reverse();                                              // cronológico
+  const hList = [...hist(id)].sort((a,b)=> (b.d||'').localeCompare(a.d||''));
+  const hAsc = [...hList].reverse();
   const totalTreinos = hList.length;
   const mesAtual = mesAt();
   const musc = hAsc.filter(w => w.tipo !== 'corrida');
@@ -3694,7 +3724,6 @@ function gerarRelatorioPDF(id, btn){
   const cooperInicial = cooperList.length > 1 ? cooperList[cooperList.length - 1] : null;
   const paces = calcularPacesCooper(id);
 
-  /* ---------- Dados dos gráficos ---------- */
   const seg = new Date(); seg.setHours(0,0,0,0); seg.setDate(seg.getDate() - ((seg.getDay()+6)%7));
   const semLabels = [], semVals = [];
   for(let i=7;i>=0;i--){
@@ -3731,7 +3760,6 @@ function gerarRelatorioPDF(id, btn){
   const anamAsc = [...anamList].reverse().filter(a => parseFloat(a.peso) > 0);
   const cooperAsc = [...cooperList].reverse().filter(c => c.dist > 0);
 
-  /* ---------- Cards de gráficos ---------- */
   const cards = [];
   if(totalTreinos){
     cards.push(pdfCard('Frequência semanal', `Últimas 8 semanas · média de ${fmt(mediaSem)} treinos por semana`,
@@ -3791,7 +3819,6 @@ function gerarRelatorioPDF(id, btn){
     graficosHTML += `<div class="pdf-avoid" style="display:flex;gap:20px;margin-bottom:16px;align-items:flex-start">${cards[i]}${cards[i+1] || '<div style="width:349px"></div>'}</div>`;
   }
 
-  /* ---------- Destaques ---------- */
   const destaques = [];
   if(totalTreinos){
     if(sequencia >= 2) destaques.push(`<b>${sequencia} semanas seguidas</b> treinando. Ótima consistência.`);
@@ -3805,7 +3832,6 @@ function gerarRelatorioPDF(id, btn){
     <div class="pdf-avoid" style="font-size:10.5px;line-height:1.9;color:#333">
       ${destaques.map(d=>`<div style="display:flex;gap:8px"><span style="color:${PDF_COR.pri};font-weight:800">—</span><span>${d}</span></div>`).join('')}</div>` : '';
 
-  /* ---------- Anamnese / Cooper ---------- */
   const linhaInfo = (rot, val) => `<div style="display:flex;padding:4px 0;border-bottom:1px solid ${PDF_COR.claro}"><div style="width:130px;color:${PDF_COR.mid}">${rot}</div><div style="flex:1;color:${PDF_COR.dark}">${val}</div></div>`;
   let anamneseHTML = '';
   if(anamAtual){
@@ -3833,7 +3859,6 @@ function gerarRelatorioPDF(id, btn){
       </div>`;
   }
 
-  /* ---------- Histórico ---------- */
   const historicoHTML = hList.slice(0, 15).map(w => {
     const isRun = w.tipo === 'corrida';
     const r = w.readiness;
@@ -3870,7 +3895,6 @@ function gerarRelatorioPDF(id, btn){
       </div>`;
   }).join('');
 
-  /* ---------- Montagem ---------- */
   const kpi = (rot, val, sub, primeiro) => `
     <div style="flex:1;padding:2px 0 2px ${primeiro?0:14}px;${primeiro?'':`border-left:1px solid ${PDF_COR.linha};`}">
       <div style="font-size:8.5px;color:${PDF_COR.mid};text-transform:uppercase;letter-spacing:.08em">${rot}</div>
@@ -3878,7 +3902,6 @@ function gerarRelatorioPDF(id, btn){
       <div style="font-size:8.5px;color:#9CA3AF;margin-top:1px">${sub||''}</div></div>`;
 
   const element = document.createElement('div');
-  // IMPORTANTE: sem position:absolute / left negativo (causava PDF em branco)
   element.style.cssText = 'width:718px;box-sizing:border-box;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:11px;';
   element.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:14px;border-bottom:1px solid ${PDF_COR.dark}">
@@ -4024,8 +4047,8 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='delAluno'){
   abrirModalConfirmarExclusaoAluno(id);
  }
- else if(c==='open'){open=id;ed=null}
- else if(c==='back'){open=null;ed=null}
+ else if(c==='open'){ open=id; ed=null; profTab='resumo'; profHistLim=5; }
+ else if(c==='back'){ open=null; ed=null; profTab='resumo'; profHistLim=5; }
  else if(c==='setTipoEd'){
   const novoTipo = b.dataset.tipo;
   if(ed.tipo !== novoTipo){
@@ -4033,8 +4056,8 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     ed.ex = [novoTipo === 'corrida' ? novoExRun('Aquecimento', '10 min', 'Z1') : novoEx()];
   }
  }
- else if(c==='newR') ed={rid:null, tipo:'musculacao', n:'', diaSemana:'Segunda-feira', ex:[novoEx()]};
- else if(c==='newRRun') ed={rid:null, tipo:'corrida', n:'', diaSemana:'Segunda-feira', ex:[novoExRun('Aquecimento', '10 min', 'Z1')]};
+ else if(c==='newR'){ ed={rid:null, tipo:'musculacao', n:'', diaSemana:'Segunda-feira', ex:[novoEx()]}; profTab='treinos'; }
+ else if(c==='newRRun'){ ed={rid:null, tipo:'corrida', n:'', diaSemana:'Segunda-feira', ex:[novoExRun('Aquecimento', '10 min', 'Z1')]}; profTab='treinos'; }
  else if(c==='editR'){
   const r=rts(u).find(x=>String(x.id)===id);
   ed={rid:r.id, tipo:r.tipo||'musculacao', n:r.n, diaSemana:r.diaSemana||'Segunda-feira', ex:r.ex.map(x=>({
@@ -4044,6 +4067,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     descanso: descansoDe(x.descanso),
     s: x.s ? x.s.map(s=>({kg: s.kg!==undefined&&s.kg!==null?s.kg:0, r: s.r!==undefined?s.r:'', rpe: s.rpe!==undefined?s.rpe:''})) : [{kg:0, r:'10', rpe:''}]
   }))};
+  profTab='treinos';
  }
  else if(c==='dupR'){ const o = rts(u).find(x => String(x.id) === id); if(o){ const cp = JSON.parse(JSON.stringify(o)); cp.id = Date.now() + Math.random(); cp.n = o.n + ' (cópia)'; await saveR([...rts(u), cp]); alert('Rotina duplicada. Edite a cópia para ajustar.'); } }
  else if(c==='delR'){
