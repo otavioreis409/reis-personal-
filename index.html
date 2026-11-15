@@ -1050,7 +1050,7 @@ function histHTML(h,o){return h.length?h.map(w=>{
   const isRun = w.tipo === 'corrida';
   const vol = isRun ? 0 : volW(w);
   const cm=(o.cm||{})[w.id];
-  const cardId = 'hist_card_' + w.id;
+  const cardId = 'hist_card_' + (o.prefixo || 'aluno_') + w.id;
   return '<div class="card">'+
     '<div class="hist-summary-row" onclick="const d=document.getElementById(\''+cardId+'\');d.hidden=!d.hidden;">'+
       '<div>'+
@@ -1232,7 +1232,7 @@ function viewA(){
  }).join(''):'<p class="mu">Seu treinador ainda não montou rotinas para você.</p>');
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
- $('hs').innerHTML=histHTML(hist(me),{del:1,cm:cms(me)});
+ $('hs').innerHTML=histHTML(hist(me),{del:1,cm:cms(me),prefixo:'aluno_'});
  document.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{const h=hist(me).filter(w=>w.id!=b.dataset.h);D.treinos[me]={h};await savePartial('treinos', me, D.treinos[me]);view()});
  
  const cur=$('sel').value,L=[...new Set(hist(me).filter(h=>h.tipo!=='corrida').flatMap(h=>h.ex.map(x=>x.e)))].sort();
@@ -1353,7 +1353,6 @@ function calcularRmEfetivo(kg, reps, rpeStr) {
     rir = Math.max(0, 10 - rpe);
   }
   const repsEfetivas = reps + rir;
-  // Fórmula de Epley ajustada com repetições efetivas (reps + RIR)
   return repsEfetivas <= 1 ? kg : kg * (1 + repsEfetivas / 30);
 }
 
@@ -1388,27 +1387,42 @@ function renderProgressoAluno(){
   $('p2').textContent = maiorCarga >= 0 && hList.length > 0 ? fmt(maiorCarga) + ' kg' : '–';
   $('p3').textContent = treinosCount;
 
-  let chartHtml = '<h4 style="margin:0 0 10px">Histórico de Cargas (' + esc(exercicioSelecionado || 'Nenhum') + ')</h4>';
-  const pontos = [];
+  let chartHtml = '<h4 style="margin:0 0 10px">Histórico Detalhado por Treino (' + esc(exercicioSelecionado || 'Nenhum') + ')</h4>';
+  const historicoEx = [];
   hList.forEach(w => {
     w.ex.forEach(x => {
       if(x.e === exercicioSelecionado && x.s){
-        const maxKgTreino = Math.max(...x.s.map(s => s.kg || 0));
-        if(!isNaN(maxKgTreino)){
-          pontos.push({d: dt(w.d), kg: maxKgTreino});
-        }
+        historicoEx.push({
+          data: dt(w.d),
+          treinoNome: w.n,
+          series: x.s
+        });
       }
     });
   });
 
-  if(pontos.length){
-    chartHtml += '<div style="display:grid; gap:8px">';
-    pontos.forEach(p => {
-      chartHtml += '<div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg2); padding:10px 14px; border-radius:12px"><span>📅 ' + p.d + '</span><b style="color:var(--pri)">' + fmt(p.kg) + ' kg</b></div>';
+  if(historicoEx.length){
+    chartHtml += '<div style="display:grid; gap:10px">';
+    historicoEx.forEach(item => {
+      const seriesDetalhes = item.series.map((s, idx) => {
+        const kg = s.kg || 0;
+        const reps = repsDe(s);
+        const rpef = s.rpef !== undefined && s.rpef !== '' ? s.rpef : s.rpe;
+        return `S${idx+1}: <b>${fmt(kg)}kg × ${reps} reps</b> ${rpef ? '(RPE: ' + rpef + ')' : ''}`;
+      }).join(' · ');
+
+      chartHtml += `
+        <div style="background:var(--bg2); padding:12px 14px; border-radius:12px; font-size:0.86rem">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px">
+            <span style="font-weight:700">📅 ${item.data} — <span style="color:var(--pri)">${esc(item.treinoNome)}</span></span>
+          </div>
+          <div class="mu" style="font-size:0.82rem">${seriesDetalhes}</div>
+        </div>
+      `;
     });
     chartHtml += '</div>';
   } else {
-    chartHtml += '<p class="mu">Nenhum registro de carga encontrado para este exercício.</p>';
+    chartHtml += '<p class="mu">Nenhum registro encontrado para este exercício.</p>';
   }
 
   $('ch').innerHTML = chartHtml;
@@ -2322,7 +2336,7 @@ function viewC(){
     '<div style="margin-top:10px"><button class="btn g" style="width:100%" data-c="salvarComoTemplate">💾 Salvar estas rotinas como Template</button></div>';
   }
 
-  h+='<h2>O que o aluno registrou</h2>'+histHTML(hist(u),{coach:1,cm:cms(u)});
+  h+='<h2>Histórico Completo de Treinos do Aluno</h2>'+histHTML(hist(u),{coach:1,cm:cms(u),prefixo:'coach_'});
  }
  $('vt').innerHTML=h;
 }
@@ -2392,7 +2406,6 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   element.style.fontFamily = 'sans-serif';
   element.style.fontSize = '12px';
   
-  // CORREÇÃO PDF EM BRANCO: O elemento precisa pertencer ao DOM da página para ser renderizado corretamente pelo html2pdf
   element.style.position = 'absolute';
   element.style.left = '-9999px';
   element.style.top = '0';
