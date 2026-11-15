@@ -632,6 +632,29 @@ svg{width:100%;height:auto}
   margin-top: 6px;
   font-variant-numeric: tabular-nums;
 }
+
+/* ===== Melhorias de experiência ===== */
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:8px}
+button:focus-visible,.btn:focus-visible{outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:600px){input.t,select,textarea.t{font-size:16px}}
+.tabs button{min-height:56px}
+.tabs button.on b{transform:translateY(-1px)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);max-width:calc(100% - 32px);
+  background:var(--btn-w);color:var(--on-btn-w);padding:12px 18px;border-radius:9999px;font-weight:700;font-size:.88rem;
+  box-shadow:var(--sh-float);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.semana{display:flex;gap:6px;margin-top:12px}
+.semana div{flex:1;text-align:center;font-size:.68rem;font-weight:600;color:var(--mu2)}
+.semana i{display:block;height:34px;margin-bottom:5px;border-radius:10px;background:var(--pill);border:1px solid var(--ln)}
+.semana .ok i{background:var(--pri);border-color:var(--pri)}
+.semana .hj i{border:2px solid var(--pri)}
+.semana .hj{color:var(--tx)}
+.semana-t{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.semana-t b{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+.card.hoje{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri),var(--sh)}
+.vazio{text-align:center;padding:28px 12px}
+.vazio b{display:block;font-size:1rem;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -671,6 +694,7 @@ svg{width:100%;height:auto}
   </div>
  </section>
  <section id="v0" hidden>
+  <div id="resumoSemana"></div>
   <h2>Meus treinos</h2>
   <div id="rt"></div>
 
@@ -729,7 +753,7 @@ svg{width:100%;height:auto}
  </section>
  <section id="vt" hidden></section>
 </main>
-<div class="tabs" id="tabs"><button data-v="0"><b>🏋️</b>Treino</button><button data-v="1"><b>🗓️</b>Histórico</button><button data-v="2"><b>📈</b>Progresso</button></div>
+<div class="tabs" id="tabs" role="tablist" aria-label="Navegação"><button data-v="0"><b>🏋️</b>Treino</button><button data-v="1"><b>🗓️</b>Histórico</button><button data-v="2"><b>📈</b>Progresso</button></div>
 <div id="w" hidden></div>
 <div id="modalRpeInfo" hidden></div>
 <div id="modalCheckin" hidden></div>
@@ -1042,6 +1066,7 @@ function view(){
  
  [0,1,2].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on', +x.dataset.v===tab));
+ $('seg').hidden = !!urlAluno;
  $('who').textContent = coachView ? 'Painel do Treinador' : (D.perfis[me] ? 'Olá, '+D.perfis[me].n+'!' : '');
  
  if(invalidLink || showAnamnese) return;
@@ -1206,8 +1231,29 @@ function renderAnamnesePrePosHTML(list){
   return html;
 }
 
+
+// ===== Avisos discretos (substitui alert bloqueante) =====
+(function(){
+  const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');
+  document.body.appendChild(t);let to;
+  window.alert=function(msg){t.textContent=String(msg);t.classList.add('on');clearTimeout(to);to=setTimeout(()=>t.classList.remove('on'),3200)};
+})();
+
+function resumoSemanaHTML(){
+  const nomes=['S','T','Q','Q','S','S','D'];
+  const seg=new Date();seg.setHours(0,0,0,0);seg.setDate(seg.getDate()-((seg.getDay()+6)%7));
+  const feitos=new Set(hist(me).map(w=>w.d));
+  const hj=hoje();let n=0;
+  const dias=nomes.map((l,i)=>{const d=new Date(seg);d.setDate(d.getDate()+i);const iso=hoje(d.getTime());const f=feitos.has(iso);if(f)n++;
+    return '<div class="'+(f?'ok ':'')+(iso===hj?'hj':'')+'"><i></i>'+l+'</div>'});
+  const ad=aderenciaAluno(me,mesAt());
+  const meta=Math.max(1,Math.round(ad.metaMes/4));
+  return '<div class="card"><div class="semana-t"><div><div class="mu">Esta semana</div><b>'+n+' <span class="mu">de '+meta+' treinos</span></b></div>'+
+    '<div class="mu" style="text-align:right">Mês: '+ad.pct+'%<br>'+ad.treinosMes+'/'+ad.metaMes+'</div></div><div class="semana">'+dias.join('')+'</div></div>';
+}
+
 function viewA(){
- const R=rts(me);
+ const R=[...rts(me)];
  const hojeIso = hoje();
  if(!D.habitos[me]) D.habitos[me] = {};
  const habHoje = D.habitos[me][hojeIso] || {agua:'', sono:''};
@@ -1225,14 +1271,18 @@ function viewA(){
  renderProgressoCooperAluno();
  renderProgressoAnamneseAluno();
 
+ if($('resumoSemana')) $('resumoSemana').innerHTML = resumoSemanaHTML();
+ const _ds=['dom','seg','ter','qua','qui','sex','sab'][new Date().getDay()];
+ const _ehHoje=r=>r.diaSemana&&norm(r.diaSemana).startsWith(_ds);
+ R.sort((a,b)=>(_ehHoje(b)?1:0)-(_ehHoje(a)?1:0));
  $('rt').innerHTML = (R.length?R.map(r=>{
    const isRun = r.tipo === 'corrida';
    const diaSemanaBadge = r.diaSemana ? `<span class="bd" style="background:var(--acc-t);color:var(--acc)">📅 ${esc(r.diaSemana)}</span>` : '';
-   return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>'+
+   const _h=_ehHoje(r);return '<div class="card'+(_h?' hoje':'')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>'+(_h?'<span class="bd" style="background:var(--pri);color:var(--on-pri);margin-bottom:6px">Treino de hoje</span>':'')+
      '<h3>'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3>'+
      '<div style="margin-top:6px">'+diaSemanaBadge+(isRun?' <span class="bd run">Corrida</span>':'')+'</div>'+
    '</div></div><button class="btn s t" style="margin-top:14px; width:100%" data-r="'+r.id+'">Iniciar rotina</button></div>';
- }).join(''):'<p class="mu">Seu treinador ainda não montou rotinas para você.</p>');
+ }).join(''):'<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>');
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
  
