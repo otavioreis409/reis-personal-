@@ -427,6 +427,23 @@ svg{width:100%;height:auto}[hidden]{display:none!important}
 .bd.ok{background:var(--ok-t);color:var(--ok);border-color:transparent}
 .bd.run{background:var(--acc-t);color:var(--acc);border-color:transparent}
 
+.chip {
+  background: var(--pill);
+  border: 1px solid var(--ln2);
+  color: var(--mu);
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip.on {
+  background: var(--pri);
+  color: var(--on-pri);
+  border-color: var(--pri);
+  font-weight: 700;
+}
+
 /* Histórico Compacto & Acordeão */
 .hist-summary-row {
   display: flex;
@@ -802,7 +819,6 @@ let filtroMusculoAtual = 'Todos';
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos'; 
 
-// Helper para normalizar o histórico de anamnese (suporta formato antigo objeto único ou novo array)
 function getAnamneseList(u){
   const raw = D.anamnese && D.anamnese[u];
   if(!raw) return [];
@@ -862,22 +878,28 @@ async function loadFromCloud(){
     const doc = await db.collection('app').doc('reis_db').get();
     if(doc.exists){
       const cloudData = doc.data() || {};
-      D = {
-        perfis: { ...cloudData.perfis, ...(D.perfis || {}) },
-        treinos: { ...cloudData.treinos, ...(D.treinos || {}) },
-        rotinas: { ...cloudData.rotinas, ...(D.rotinas || {}) },
-        coment: { ...cloudData.coment, ...(D.coment || {}) },
-        checks: { ...cloudData.checks, ...(D.checks || {}) },
-        anamnese: { ...cloudData.anamnese, ...(D.anamnese || {}) },
-        anamneseHabilitada: { ...cloudData.anamneseHabilitada, ...(D.anamneseHabilitada || {}) },
-        corrida: { ...cloudData.corrida, ...(D.corrida || {}) },
-        habitos: { ...cloudData.habitos, ...(D.habitos || {}) },
-        cooper: { ...cloudData.cooper, ...(D.cooper || {}) },
-        cooperHabilitado: { ...cloudData.cooperHabilitado, ...(D.cooperHabilitado || {}) },
-        templates: { ...cloudData.templates, ...(D.templates || {}) },
-        financeiro: { ...cloudData.financeiro, ...(D.financeiro || {}) },
-        avisosCoach: { ...cloudData.avisosCoach, ...(D.avisosCoach || {}) }
-      };
+      
+      // TRAVA DE SEGURANÇA: Impede sobrescrever dados válidos caso a nuvem retorne objeto vazio por instabilidade
+      if(Object.keys(cloudData).length === 0 && Object.keys(D.perfis).length > 0){
+        console.warn("Aviso: Nuvem retornou dados vazios. Mantendo estado seguro atual.");
+      } else {
+        D = {
+          perfis: { ...cloudData.perfis, ...(D.perfis || {}) },
+          treinos: { ...cloudData.treinos, ...(D.treinos || {}) },
+          rotinas: { ...cloudData.rotinas, ...(D.rotinas || {}) },
+          coment: { ...cloudData.coment, ...(D.coment || {}) },
+          checks: { ...cloudData.checks, ...(D.checks || {}) },
+          anamnese: { ...cloudData.anamnese, ...(D.anamnese || {}) },
+          anamneseHabilitada: { ...cloudData.anamneseHabilitada, ...(D.anamneseHabilitada || {}) },
+          corrida: { ...cloudData.corrida, ...(D.corrida || {}) },
+          habitos: { ...cloudData.habitos, ...(D.habitos || {}) },
+          cooper: { ...cloudData.cooper, ...(D.cooper || {}) },
+          cooperHabilitado: { ...cloudData.cooperHabilitado, ...(D.cooperHabilitado || {}) },
+          templates: { ...cloudData.templates, ...(D.templates || {}) },
+          financeiro: { ...cloudData.financeiro, ...(D.financeiro || {}) },
+          avisosCoach: { ...cloudData.avisosCoach, ...(D.avisosCoach || {}) }
+        };
+      }
       
       if(cloudData.perfis) {
         Object.keys(cloudData.perfis).forEach(k => {
@@ -890,18 +912,20 @@ async function loadFromCloud(){
         });
       }
     }
+    isLoaded = true; 
   } catch(e){ 
-    console.error("Erro ao carregar nuvem", e); 
+    console.error("Erro ao carregar nuvem", e);
+    // Não libera gravação cega se falhar a leitura inicial da rede
+    isLoaded = false;
+    alert("Erro de conexão ao carregar dados do Firebase. Verifique sua internet e recarregue a página para evitar perda de dados.");
   }
-  
-  isLoaded = true; 
 
-  if(urlAluno){
+  if(urlAluno && isLoaded){
     let nomeFormatado = urlAluno.charAt(0).toUpperCase() + urlAluno.slice(1);
     if(!D.perfis) D.perfis = {};
     if(!D.perfis[me]) {
       D.perfis[me] = {n: nomeFormatado, valor: 150};
-      save();
+      savePartial('perfis', me, D.perfis[me]);
     }
   }
 
@@ -923,7 +947,7 @@ async function loadFromCloud(){
 async function save(){ 
   if(!isLoaded) return; 
   try {
-    await db.collection('app').doc('reis_db').set(D);
+    await db.collection('app').doc('reis_db').set(D, { merge: true });
   } catch(e){ console.error("Erro ao salvar nuvem", e); }
 }
 
@@ -1002,7 +1026,6 @@ $('btnSalvarAnamnese').onclick = async () => {
   D.anamnese[me] = listaAtual;
   await savePartial('anamnese', me, D.anamnese[me]);
 
-  // Desabilita automaticamente após o aluno preencher para não pedir toda vez
   if(!D.anamneseHabilitada) D.anamneseHabilitada = {};
   D.anamneseHabilitada[me] = false;
   await savePartial('anamneseHabilitada', me, false);
@@ -1014,19 +1037,18 @@ $('btnSalvarAnamnese').onclick = async () => {
 function precisaAnamnese(){
   if(coachView || !urlAluno) return false;
   if(W) return false;
-  // Agora respeita o controle explícito do treinador (Habilitar/Desabilitar)
   return Boolean(D.anamneseHabilitada && D.anamneseHabilitada[me]);
 }
 
 function view(){
- coachView ? $('btnCoach').classList.add('on') : $('btnAluno').classList.add('on');
+ coachView ? $('btnCoach').classList.add('on') : $('btnCoach').classList.remove('on');
+ coachView ? $('btnAluno').classList.remove('on') : $('btnAluno').classList.add('on');
  coachView ? document.body.classList.add('is-coach') : document.body.classList.remove('is-coach');
 
  const invalidLink = !coachView && (!urlAluno || !D.perfis[me]);
  const showAnamnese = !coachView && !invalidLink && precisaAnamnese();
 
  if(showAnamnese){
-   // Preenche dados anteriores como sugestão caso já exista uma anamnese prévia
    const histAnam = getAnamneseList(me);
    if(histAnam.length > 0){
      const ult = histAnam[0];
@@ -1086,8 +1108,8 @@ function ckHTML(w){if(!w.readiness&&w.pse==null)return '';const r=w.readiness,o=
 function renderCooperPrePosHTML(list){
   if(!list || !list.length) return '<p class="mu">Nenhum teste de Cooper registrado ainda.</p>';
   
-  const pos = list[0]; // Mais recente
-  const pre = list[list.length - 1]; // Primeiro registrado
+  const pos = list[0]; 
+  const pre = list[list.length - 1]; 
 
   let html = '';
   if(list.length >= 2){
@@ -1142,8 +1164,8 @@ function renderCooperPrePosHTML(list){
 function renderAnamnesePrePosHTML(list){
   if(!list || !list.length) return '<p class="mu">Nenhuma anamnese registrada ainda.</p>';
 
-  const pos = list[0]; // Mais recente
-  const pre = list[list.length - 1]; // Primeira
+  const pos = list[0]; 
+  const pre = list[list.length - 1]; 
 
   let html = '';
   if(list.length >= 2){
@@ -1728,11 +1750,15 @@ async function concluirFinalizacaoTreino(){
   }
 }
 
+// ==========================================
+// BUSCA DE EXERCÍCIOS CORRIGIDA (SEM FECHAR TECLADO)
+// ==========================================
 function abrirBuscaExercicios(exerIdx, isTemplate = false){
   window.currentExIdx = exerIdx;
   window.isTemplateSearch = isTemplate;
   filtroMusculoAtual = 'Todos';
   const modal = $('modalBuscaEx');
+  modal.innerHTML = ''; // Reseta a estrutura ao abrir pela primeira vez
   modal.hidden = false;
   renderizarModalBusca();
   setTimeout(()=>{ const el = $('filtroExInput'); if(el) el.focus(); }, 100);
@@ -1740,7 +1766,7 @@ function abrirBuscaExercicios(exerIdx, isTemplate = false){
 
 function selecionarMusculoFiltro(musculo){
   filtroMusculoAtual = musculo;
-  renderizarModalBusca();
+  renderizarModalBusca(true);
 }
 
 function cadastrarExercicioDireto(nomeSugerido = ''){
@@ -1759,48 +1785,66 @@ function cadastrarExercicioDireto(nomeSugerido = ''){
   localStorage.setItem('reis_banco_exer', JSON.stringify(BANCO_EXER));
   alert('Exercício "' + novoItem.n + '" cadastrado com sucesso na biblioteca!');
   if($('modalBuscaEx').hidden === false) {
-    renderizarModalBusca();
+    renderizarModalBusca(true);
   }
 }
 
-function renderizarModalBusca(){
+function renderizarModalBusca(manterFoco = false){
   const grupos = ['Todos', 'Peitoral', 'Costas', 'Pernas', 'Glúteos', 'Ombros', 'Bíceps', 'Tríceps', 'Panturrilhas', 'Abdômen', 'Antebraço', 'Cardio'];
+  const modal = $('modalBuscaEx');
+  let listaContainer = $('listaModalEx');
+
+  // Cria a estrutura do modal apenas uma vez para nunca destruir o <input> durante a digitação
+  if(!listaContainer){
+    modal.innerHTML = `
+      <div class="modal-box">
+        <div style="display:flex; justify-content:space-between; align-items:center">
+          <h3>🔍 Selecionar Exercício</h3>
+          <button class="x" onclick="document.getElementById('modalBuscaEx').hidden=true">✕ Fechar</button>
+        </div>
+        <div style="margin-top:10px">
+          <button class="btn s t" id="btnAddNovoExModal" style="width:100%; margin-bottom:10px" onclick="cadastrarExercicioDireto(document.getElementById('filtroExInput').value)">+ Adicionar Novo Exercício à Biblioteca</button>
+        </div>
+        <input class="t" id="filtroExInput" placeholder="Digite para filtrar exercício..." oninput="renderizarModalBusca(true)">
+        <div class="muscle-chips-container">
+          ${grupos.map(g => `<button class="muscle-chip ${filtroMusculoAtual===g?'on':''}" onclick="selecionarMusculoFiltro('${g}')">${g}</button>`).join('')}
+        </div>
+        <div class="ex-list-scroll" id="listaModalEx"></div>
+      </div>
+    `;
+    listaContainer = $('listaModalEx');
+  }
+
   const inputEl = $('filtroExInput');
-  const termoReal = inputEl ? inputEl.value.toLowerCase() : '';
+  const termoReal = inputEl ? inputEl.value : '';
+
+  const btnAdd = $('btnAddNovoExModal');
+  if(btnAdd){
+    btnAdd.textContent = `+ Adicionar "${termoReal.trim() || 'Novo Exercício'}" à Biblioteca`;
+  }
+
+  // Atualiza visualmente os botões de filtro muscular sem recriar o input
+  modal.querySelectorAll('.muscle-chip').forEach(chip => {
+    chip.classList.toggle('on', chip.textContent.trim() === filtroMusculoAtual);
+  });
 
   const filtrados = BANCO_EXER.filter(i => {
     const matchGrupo = (filtroMusculoAtual === 'Todos' || i.m === filtroMusculoAtual);
-    const matchTermo = i.n.toLowerCase().includes(termoReal) || i.m.toLowerCase().includes(termoReal);
+    const matchTermo = i.n.toLowerCase().includes(termoReal.toLowerCase()) || i.m.toLowerCase().includes(termoReal.toLowerCase());
     return matchGrupo && matchTermo;
   });
 
-  const modal = $('modalBuscaEx');
-  modal.innerHTML = `
-    <div class="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center">
-        <h3>🔍 Selecionar Exercício</h3>
-        <button class="x" onclick="document.getElementById('modalBuscaEx').hidden=true">✕ Fechar</button>
-      </div>
-      <div style="margin-top:10px">
-        <button class="btn s t" style="width:100%; margin-bottom:10px" onclick="cadastrarExercicioDireto('${esc(termoReal)}')">+ Adicionar "${esc(termoReal || 'Novo Exercício')}" à Biblioteca</button>
-      </div>
-      <input class="t" id="filtroExInput" placeholder="Digite para filtrar exercício..." value="${esc(termoReal)}" oninput="renderizarModalBusca()">
-      <div class="muscle-chips-container">
-        ${grupos.map(g => `<button class="muscle-chip ${filtroMusculoAtual===g?'on':''}" onclick="selecionarMusculoFiltro('${g}')">${g}</button>`).join('')}
-      </div>
-      <div class="ex-list-scroll" id="listaModalEx">
-        ${filtrados.length ? filtrados.map(item=>`
-          <div class="ex-item-card" onclick="selecionarExercicioModal(window.currentExIdx, '${item.n.replace(/'/g, "\\'")}', '${item.v}', window.isTemplateSearch)">
-            <b>${esc(item.n)}</b>
-            <div class="mu">Grupo: ${esc(item.m)}</div>
-          </div>
-        `).join('') : '<p class="mu" style="text-align:center; padding:20px;">Nenhum exercício encontrado. Clique no botão acima para adicioná-lo!</p>'}
-      </div>
+  listaContainer.innerHTML = filtrados.length ? filtrados.map(item=>`
+    <div class="ex-item-card" onclick="selecionarExercicioModal(window.currentExIdx, '${item.n.replace(/'/g, "\\'")}', '${item.v}', window.isTemplateSearch)">
+      <b>${esc(item.n)}</b>
+      <div class="mu">Grupo: ${esc(item.m)}</div>
     </div>
-  `;
-  if(termoReal && $('filtroExInput')){
-    const el = $('filtroExInput');
-    el.selectionStart = el.selectionEnd = el.value.length;
+  `).join('') : '<p class="mu" style="text-align:center; padding:20px;">Nenhum exercício encontrado. Clique no botão acima para adicioná-lo!</p>';
+
+  if(manterFoco && inputEl && document.activeElement !== inputEl){
+    const len = inputEl.value.length;
+    inputEl.focus();
+    inputEl.setSelectionRange(len, len);
   }
 }
 
@@ -1911,7 +1955,7 @@ async function confirmarAplicarTemplate(tid){
 }
 
 // ==========================================
-// INTEGRAÇÃO COM A API DO GOOGLE GEMINI (Versão 3.8-Flash + Timeout)
+// INTEGRAÇÃO COM A API DO GOOGLE GEMINI
 // ==========================================
 async function gerarTreinoComGemini(alunoId){
   let apiKey = localStorage.getItem('reis_gemini_key');
@@ -1966,7 +2010,7 @@ Estrutura exata obrigatória:
   const timeoutId = setTimeout(() => controller.abort(), 15000);
 
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2015,7 +2059,7 @@ Estrutura exata obrigatória:
     clearTimeout(timeoutId);
     console.error("Falha na execução da IA:", err);
     if(err.name === 'AbortError'){
-      alert('A requisição demorou muito e foi cancelada por tempo limite (Timeout). Os servidores da Google podem estar sobrecarregados. Tente novamente em instantes.');
+      alert('A requisição demorou muito e foi cancelada por tempo limite (Timeout). Tente novamente em instantes.');
     } else {
       alert('Erro ao processar a geração com o Gemini. Detalhes: ' + err.message);
       if(err.message.includes('API key') || err.message.includes('expired') || err.message.includes('invalid')){
@@ -2028,6 +2072,10 @@ Estrutura exata obrigatória:
 }
 
 function viewC(){
+ const activeEl = document.activeElement;
+ const wasSearchingAluno = activeEl && activeEl.id === 'buscaAlunosInput';
+ const cursorPos = wasSearchingAluno ? activeEl.selectionStart : 0;
+
  const ids = Object.keys(D.perfis||{});
  const mesAtual = new Date().toISOString().slice(0,7);
 
@@ -2208,7 +2256,6 @@ function viewC(){
       <h2 style="margin:0">👥 Lista de Alunos (${totalAlunos})</h2>
     </div>
     
-    <!-- Barra de Pesquisa e Filtros -->
     <div style="margin-bottom: 12px; display: grid; gap: 8px;">
       <input class="t" id="buscaAlunosInput" placeholder="🔍 Pesquisar aluno por nome..." value="${esc(filtroAlunosBusca)}" oninput="filtroAlunosBusca=this.value; viewC()">
       <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;">
@@ -2249,7 +2296,7 @@ function viewC(){
      else listaNaoFeitos.push(itemObj);
    });
 
-   const renderizarCardsAlunosNaoFeitos = (lista, tituloSecao) => {
+   const renderizarCardsAlunosLista = (lista, tituloSecao, isCheckedSec) => {
      if(!lista.length) return '';
      let res = `<h3 style="font-size:0.95rem; color:var(--mu); margin:16px 0 8px; text-transform:uppercase; letter-spacing:0.04em">${tituloSecao} (${lista.length})</h3>`;
      res += lista.map(({u, index}) => {
@@ -2285,75 +2332,7 @@ function viewC(){
        return '<div class="card" style="border-left: 3px solid '+(avisoCoachObj?'var(--pri)':(concluiuHoje?'var(--pri)':'var(--ln2)'))+'">'+
          '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px">'+
            '<div style="display:flex; gap:10px; align-items:flex-start; width: 100%">'+
-             '<input type="checkbox" onclick="toggleCheck(\''+esc(u)+'\', this.checked)" style="width:20px;height:20px;accent-color:var(--pri);cursor:pointer; margin-top:2px" title="Marcar como Feito">'+
-             '<div style="width: 100%">'+
-               '<div style="display:flex; align-items:center; gap:8px">'+
-                 '<span class="mu" style="font-weight:700">#'+(index+1)+'</span>'+
-                 '<h3 style="font-size:1.1rem">'+esc(alunoNomeOriginal)+'</h3>'+
-               '</div>'+
-               '<div style="margin-top:4px; font-size:0.85rem; display:flex; gap:10px; align-items:center">'+
-                 '<b style="color:var(--pri)">R$ '+fmt(valorMensal)+'</b>'+
-                 '<span class="bd '+(pago?'ok':'warn')+'">'+(pago?'✓ Pago':'⚠️ Pendente')+'</span>'+
-               '</div>'+
-               '<div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px">'+
-                 '<span class="bd ok">📊 Aderência: <b>'+aderenciaPct+'%</b> ('+treinosMes+'/'+metaMes+')</span>'+
-                 avisoTreinoBadge+
-               '</div>'+
-               avisoCoachHtml+
-               '<div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap">'+
-                 '<button class="btn s g" style="padding:6px 12px; font-size:0.75rem" data-c="copiarLink" data-link="'+linkAluno+'">📋 Copiar Link</button>'+
-                 '<button class="btn s g" style="padding:6px 12px; font-size:0.75rem; margin:0" data-c="duplicarTreinos" data-id="'+esc(u)+'">👥 Copiar Treino</button>'+
-                 '<button class="btn s t" style="padding:6px 12px; font-size:0.75rem; margin:0" data-c="gerarPDF" data-id="'+esc(u)+'">📄 PDF</button>'+
-               '</div>'+
-             '</div>'+
-           '</div>'+
-           '<div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end">'+
-             '<button class="btn s" style="margin:0" data-c="open" data-id="'+esc(u)+'">Abrir Aluno</button>'+
-             '<button class="x" data-c="delAluno" data-id="'+esc(u)+'" style="color:var(--danger)">Excluir</button>'+
-           '</div>'+
-         '</div>'+
-       '</div>';
-     }).join('');
-     return res;
-   };
-
-   const renderizarCardsAlunos = (lista, tituloSecao) => {
-     if(!lista.length) return '';
-     let res = `<h3 style="font-size:0.95rem; color:var(--mu); margin:16px 0 8px; text-transform:uppercase; letter-spacing:0.04em">${tituloSecao} (${lista.length})</h3>`;
-     res += lista.map(({u, index}) => {
-       const alunoNomeOriginal = D.perfis[u].n;
-       const valorMensal = D.perfis[u].valor || 0;
-       const nomeParam = slugify(alunoNomeOriginal);
-       const linkAluno = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '/') + '?aluno=' + nomeParam;
-       
-       const anamListU = getAnamneseList(u);
-       const anamU = anamListU.length ? anamListU[0] : null;
-       const metaDiasSemana = anamU && parseInt(anamU.dias) ? parseInt(anamU.dias) : 3;
-       const metaMes = metaDiasSemana * 4;
-       const hListAluno = hist(u);
-       const treinosMes = hListAluno.filter(item => item.d && item.d.startsWith(mesAtual)).length;
-       const aderenciaPct = Math.min(100, Math.round((treinosMes / metaMes) * 100));
-
-       const pago = D.financeiro && D.financeiro[u] && D.financeiro[u][mesAtual];
-       const ultimoTreino = hListAluno.length ? hListAluno[0] : null;
-       const concluiuHoje = ultimoTreino && ultimoTreino.d === hojeStr;
-       const avisoTreinoBadge = concluiuHoje ? `<span class="bd ok" style="background:var(--pri-t); color:var(--pri); border-color:var(--pri)">🔔 Concluiu treino hoje! (${dt(ultimoTreino.d)} · ${esc(ultimoTreino.n)})</span>` : (ultimoTreino ? `<span class="bd" style="color:var(--mu)">Último treino: ${dt(ultimoTreino.d)}</span>` : `<span class="bd warn">Nenhum treino ainda</span>`);
-
-       const avisoCoachObj = D.avisosCoach && D.avisosCoach[u];
-       const avisoCoachHtml = avisoCoachObj ? `
-         <div style="background:var(--pri-t); border:1px solid var(--pri); padding:8px 12px; border-radius:12px; margin-top:8px; display:flex; justify-content:space-between; align-items:center">
-           <div>
-             <b style="color:var(--pri); font-size:0.8rem">💬 Aviso do Aluno:</b>
-             <div style="font-size:0.85rem; color:var(--tx)">${esc(avisoCoachObj.texto)}</div>
-           </div>
-           <button class="btn s g" style="padding:4px 8px; font-size:0.7rem; margin:0" onclick="limparAvisoCoach('${u}')">Marcar Lido</button>
-         </div>
-       ` : '';
-
-       return '<div class="card" style="border-left: 3px solid '+(avisoCoachObj?'var(--pri)':(concluiuHoje?'var(--pri)':'var(--ln2)'))+'">'+
-         '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px">'+
-           '<div style="display:flex; gap:10px; align-items:flex-start; width: 100%">'+
-             '<input type="checkbox" onclick="toggleCheck(\''+esc(u)+'\', this.checked)" checked style="width:20px;height:20px;accent-color:var(--pri);cursor:pointer; margin-top:2px" title="Marcar como Feito">'+
+             '<input type="checkbox" onclick="toggleCheck(\''+esc(u)+'\', this.checked)" '+(isCheckedSec?'checked':'')+' style="width:20px;height:20px;accent-color:var(--pri);cursor:pointer; margin-top:2px" title="Marcar como Feito">'+
              '<div style="width: 100%">'+
                '<div style="display:flex; align-items:center; gap:8px">'+
                  '<span class="mu" style="font-weight:700">#'+(index+1)+'</span>'+
@@ -2386,8 +2365,8 @@ function viewC(){
    };
 
    if(idsFiltrados.length){
-     h += renderizarCardsAlunosNaoFeitos(listaNaoFeitos, '📌 Alunos Pendentes');
-     h += renderizarCardsAlunos(listaFeitos, '✅ Alunos Marcados / Concluídos');
+     h += renderizarCardsAlunosLista(listaNaoFeitos, '📌 Alunos Pendentes', false);
+     h += renderizarCardsAlunosLista(listaFeitos, '✅ Alunos Marcados / Concluídos', true);
    } else {
      h += '<div class="card"><p class="mu">Nenhum aluno encontrado com esses critérios.</p></div>';
    }
@@ -2504,6 +2483,12 @@ function viewC(){
   h+='<h2>O que o aluno registrou</h2>'+histHTML(hist(u),{coach:1,cm:cms(u)});
  }
  $('vt').innerHTML=h;
+
+ if(wasSearchingAluno && $('buscaAlunosInput')){
+   const inp = $('buscaAlunosInput');
+   inp.focus();
+   inp.setSelectionRange(cursorPos, cursorPos);
+ }
 }
 
 async function toggleCheck(u, status){
@@ -2557,6 +2542,9 @@ $('vt').addEventListener('input',e=>{
  const t=e.target;
  if(!ed)return;
  if(t.dataset.ed && t.dataset.ed !== 'diaSemana') ed.n = t.value;
+ else if(t.dataset.i !== undefined && t.dataset.f !== undefined){
+   ed.ex[t.dataset.i][t.dataset.f] = t.value;
+ }
  else if(t.dataset.f !== undefined && t.dataset.ex !== undefined){
    ed.ex[t.dataset.ex][t.dataset.f] = t.value;
  }
@@ -2699,7 +2687,6 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
    const novoId = 'aluno_' + slug;
    if(!D.perfis) D.perfis = {};
    D.perfis[novoId] = {n: nome.trim(), valor: parseFloat(valorMensal) || 150};
-   // Habilita a anamnese inicial automaticamente para novos alunos
    if(!D.anamneseHabilitada) D.anamneseHabilitada = {};
    D.anamneseHabilitada[novoId] = true;
    await save();
