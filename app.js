@@ -3044,8 +3044,27 @@ function htmlRankingCoach(){
 
 async function toggleRankingAluno(u, status){
   if(!D.rankingHabilitado) D.rankingHabilitado = {};
+  const anterior = D.rankingHabilitado[u];
+  const nomeAluno = primeiroNome(u);
+  if(!isLoaded){
+    mostrarAviso('Aguarde os dados carregarem e tente de novo.');
+    viewC(); return;
+  }
   D.rankingHabilitado[u] = status;
-  await savePartial('rankingHabilitado', u, status);
+  let salvou = false;
+  try{
+    await db.collection('app').doc('reis_db').update({ [`rankingHabilitado.${u}`]: status });
+    salvou = true;
+  }catch(e){
+    console.error('Erro ao salvar ranking (campo)', e);
+    salvou = await save();
+  }
+  if(!salvou){
+    D.rankingHabilitado[u] = anterior;
+    mostrarAviso('Não foi possível salvar. Verifique a conexão e tente de novo.');
+  } else {
+    mostrarAviso(status ? 'Ranking liberado para ' + nomeAluno : 'Ranking bloqueado para ' + nomeAluno);
+  }
   viewC();
 }
 function viewC(){
