@@ -755,9 +755,7 @@ const dt=d=>d?d.split('-').reverse().slice(0,2).join('/'):'--/--';
 const dtFull=d=>d?d.split('-').reverse().join('/'):'Data não registrada';
 const work=s=>s.filter(x=>x.t!=='A');
 const slugify=s=>s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-// texto sem acento e minúsculo (busca "triceps" acha "Tríceps")
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-// data local (toISOString usa UTC e virava o dia às 21h no Brasil)
 const hoje=(t=Date.now())=>{const d=new Date(t);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const mesAt=()=>hoje().slice(0,7);
 const repsDe=s=>parseFloat(s.rf!==undefined&&s.rf!==''?s.rf:(s.r||0))||0;
@@ -795,14 +793,12 @@ const BANCO_EXER_PADRAO = [
 const DIAS_SEMANA = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo', 'Livre / Outro'];
 const linkValido = v => /^https?:\/\//i.test((v || '').trim());
 
-// Biblioteca = exercícios padrão + os do treinador (D.biblioteca, salvos na nuvem, com o último link usado)
 let BANCO_EXER = BANCO_EXER_PADRAO;
 function montarBanco(){
   const mapa = new Map(BANCO_EXER_PADRAO.map(x => [slugify(x.n), x]));
   Object.entries(D.biblioteca || {}).forEach(([k, x]) => mapa.set(k, { ...(mapa.get(k) || {}), ...x }));
   BANCO_EXER = [...mapa.values()];
 }
-// v === undefined mantém o link que já existe; m vazio mantém o grupo existente (ou 'Outros')
 async function salvarNaBiblioteca(n, m, v){
   const k = slugify(n || '');
   if(!k) return;
@@ -814,12 +810,10 @@ async function salvarNaBiblioteca(n, m, v){
   await savePartial('biblioteca', k, item);
 }
 const linkDaBiblioteca = nome => { const b = BANCO_EXER.find(x => slugify(x.n) === slugify(nome || '')); return (b && b.v) || ''; };
-// Ao salvar uma rotina/template: exercício sem link recebe o da biblioteca; exercício com link atualiza a biblioteca
 async function sincronizarLinks(lista){
   lista.forEach(x => { if(x.e.trim() && !linkValido(x.v)) x.v = linkDaBiblioteca(x.e); });
   for(const x of lista) if(x.e.trim() && linkValido(x.v)) await salvarNaBiblioteca(x.e, x.m, x.v.trim());
 }
-// exercícios cadastrados antes (só neste navegador) sobem para a nuvem uma vez
 async function migrarBibliotecaLocal(){
   if(!isLoaded) return;
   try {
@@ -856,7 +850,6 @@ let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos'; 
 
-// Helper para normalizar o histórico de anamnese (suporta formato antigo objeto único ou novo array)
 function getAnamneseList(u){
   const raw = D.anamnese && D.anamnese[u];
   if(!raw) return [];
@@ -904,7 +897,6 @@ async function loadFromCloud(){
     Object.keys(D).forEach(k => D[k] = { ...cloud[k], ...D[k] });
     isLoaded = true;
   } catch(e){
-    // sem isLoaded=true: assim nenhum save() pode sobrescrever a nuvem com dados vazios
     console.error("Erro ao carregar nuvem", e);
     alert('Não foi possível carregar os dados da nuvem. Verifique a conexão e recarregue a página. Nada será salvo até lá, para não apagar seus dados.');
   }
@@ -1009,7 +1001,6 @@ $('btnSalvarAnamnese').onclick = async () => {
   D.anamnese[me] = listaAtual;
   await savePartial('anamnese', me, D.anamnese[me]);
 
-  // Desabilita automaticamente após o aluno preencher para não pedir toda vez
   D.anamneseHabilitada[me] = false;
   await savePartial('anamneseHabilitada', me, false);
 
@@ -1020,7 +1011,6 @@ $('btnSalvarAnamnese').onclick = async () => {
 function precisaAnamnese(){
   if(coachView || !urlAluno) return false;
   if(W) return false;
-  // Agora respeita o controle explícito do treinador (Habilitar/Desabilitar)
   return Boolean(D.anamneseHabilitada && D.anamneseHabilitada[me]);
 }
 
@@ -1033,7 +1023,6 @@ function view(){
  const showAnamnese = !coachView && !invalidLink && precisaAnamnese();
 
  if(showAnamnese){
-   // Preenche dados anteriores como sugestão caso já exista uma anamnese prévia
    const histAnam = getAnamneseList(me);
    if(histAnam.length > 0){
      const ult = histAnam[0];
@@ -1093,8 +1082,8 @@ function ckHTML(w){if(!w.readiness&&w.pse==null)return '';const r=w.readiness,o=
 function renderCooperPrePosHTML(list){
   if(!list || !list.length) return '<p class="mu">Nenhum teste de Cooper registrado ainda.</p>';
   
-  const pos = list[0]; // Mais recente
-  const pre = list[list.length - 1]; // Primeiro registrado
+  const pos = list[0]; 
+  const pre = list[list.length - 1]; 
 
   let html = '';
   if(list.length >= 2){
@@ -1149,8 +1138,8 @@ function renderCooperPrePosHTML(list){
 function renderAnamnesePrePosHTML(list){
   if(!list || !list.length) return '<p class="mu">Nenhuma anamnese registrada ainda.</p>';
 
-  const pos = list[0]; // Mais recente
-  const pre = list[list.length - 1]; // Primeira
+  const pos = list[0]; 
+  const pre = list[list.length - 1]; 
 
   let html = '';
   if(list.length >= 2){
@@ -1355,6 +1344,19 @@ function renderProgressoAnamneseAluno(){
   card.innerHTML = renderAnamnesePrePosHTML(list);
 }
 
+// CORREÇÃO DE CÁLCULO DE 1RM BASEADO EM RPE (Fórmula Epley Ajustada por RIR/RPE)
+function calcularRmEfetivo(kg, reps, rpeStr) {
+  if(kg <= 0 || reps <= 0) return 0;
+  let rir = 0;
+  const rpe = parseFloat(rpeStr);
+  if(!isNaN(rpe) && rpe >= 6 && rpe <= 10){
+    rir = Math.max(0, 10 - rpe);
+  }
+  const repsEfetivas = reps + rir;
+  // Fórmula de Epley ajustada com repetições efetivas (reps + RIR)
+  return repsEfetivas <= 1 ? kg : kg * (1 + repsEfetivas / 30);
+}
+
 function renderProgressoAluno(){
   const exercicioSelecionado = $('sel').value;
   const hList = hist(me).filter(h => h.tipo !== 'corrida');
@@ -1370,9 +1372,10 @@ function renderProgressoAluno(){
           x.s.forEach(s => {
             const kg = s.kg || 0;
             const reps = repsDe(s);
+            const rpef = s.rpef !== undefined && s.rpef !== '' ? s.rpef : s.rpe;
             if(kg > maiorCarga) maiorCarga = kg;
             if(kg >= 0 && reps > 0){
-              const rm = e1(kg, reps);
+              const rm = calcularRmEfetivo(kg, reps, rpef);
               if(rm > melhorRm) melhorRm = rm;
             }
           });
@@ -1470,7 +1473,6 @@ function start(r, readinessData){
   const hList = hist(me);
   W.ex.forEach(x=>{
     if(x.s){
-      // Encontra o exercício correspondente no último treino do histórico para puxar as séries reais feitas anteriormente
       let ultimaSerieHistorico = null;
       for(let ant of hList){
         if(ant.ex){
@@ -1486,13 +1488,11 @@ function start(r, readinessData){
         if(s.rf === undefined) s.rf = s.r !== undefined ? s.r : '';
         if(s.rpef === undefined) s.rpef = s.rpe !== undefined ? s.rpe : '';
         
-        // Se houver histórico para esta série exata, preenche o peso (kg) e repetições feitas (rf) anteriores para dar contexto ao aluno
         if(ultimaSerieHistorico && ultimaSerieHistorico[si]){
           const serieAntiga = ultimaSerieHistorico[si];
           if(s.kg === 0 || s.kg === undefined){
             s.kg = serieAntiga.kg !== undefined ? serieAntiga.kg : 0;
           }
-          // Sugere no campo feito o que ele realmente executou na última vez (ex: 1 repetição) para clareza
           if((s.rf === '' || s.rf == s.r) && serieAntiga.rf !== undefined){
             s.rf = serieAntiga.rf;
           }
@@ -1626,7 +1626,6 @@ function toggleSerieDone(xi, si, tempoDescanso){
   rest = 0;
   if(s.done && tempoDescanso > 0){
     rest = tempoDescanso;
-    // atualiza só o texto do relógio (re-renderizar tudo a cada segundo tirava o foco dos campos)
     window.restTimer = setInterval(()=>{
       rest--;
       if(rest <= 0){
@@ -1681,7 +1680,7 @@ async function concluirFinalizacaoTreino(){
   W.pse = pseVal;
 
   const melhorRm = (lista, nome) => lista.reduce((m, t) => (t.ex || []).reduce((m2, x) =>
-    x.e !== nome || !x.s ? m2 : work(x.s).reduce((m3, st) => repsDe(st) > 0 ? Math.max(m3, e1(st.kg || 0, repsDe(st))) : m3, m2), m), 0);
+    x.e !== nome || !x.s ? m2 : work(x.s).reduce((m3, st) => repsDe(st) > 0 ? Math.max(m3, calcularRmEfetivo(st.kg || 0, repsDe(st), st.rpef !== undefined && st.rpef !== '' ? st.rpef : st.rpe)) : m3, m2), m), 0);
   const historicoAntigo = hist(me);
   const isPR = W.tipo !== 'corrida' && W.ex.some(x => {
     const antigo = melhorRm(historicoAntigo, x.e);
@@ -1716,8 +1715,6 @@ async function concluirFinalizacaoTreino(){
 
 const GRUPOS_EX = ['Todos', 'Peitoral', 'Costas', 'Pernas', 'Glúteos', 'Ombros', 'Bíceps', 'Tríceps', 'Panturrilhas', 'Abdômen', 'Antebraço', 'Cardio'];
 
-// A estrutura do modal (incluindo o campo de busca) é criada UMA vez aqui.
-// Ao digitar, só a lista é atualizada, então o campo nunca perde o foco.
 function abrirBuscaExercicios(exerIdx, isTemplate = false){
   exBuscaIdx = exerIdx;
   exBuscaTpl = isTemplate;
@@ -1874,9 +1871,6 @@ async function confirmarAplicarTemplate(tid){
   view();
 }
 
-// ==========================================
-// INTEGRAÇÃO COM A API DO GOOGLE GEMINI (Versão 3.8-Flash + Timeout)
-// ==========================================
 function abrirModalIA(alunoId){
   const modal = $('modalIA');
   modal.innerHTML = `
@@ -1954,7 +1948,7 @@ Responda SOMENTE com JSON válido neste formato:
     const ex = gerado.exercicios.filter(x => x && x.nome).map(item => {
       const b = BANCO_EXER.find(x => slugify(x.n) === slugify(String(item.nome)));
       const series = (Array.isArray(item.series) && item.series.length ? item.series : [{}]).slice(0, 20)
-        .map(st => ({ kg: 0, r: String(st.r || '10'), rpe: String(st.rpe || '') })); // carga fica 0: o app sugere pelo último treino do aluno
+        .map(st => ({ kg: 0, r: String(st.r || '10'), rpe: String(st.rpe || '') }));
       return {
         e: b ? b.n : String(item.nome).trim(),
         v: (b && b.v) || '',
@@ -2050,7 +2044,6 @@ function cardAluno(u, index, feito, mes, hojeStr){
   </div>`;
 }
 
-// Só a lista é redesenhada ao digitar na busca de alunos (o campo continua intacto e com foco)
 function htmlListaAlunos(){
   const mes = mesAt(), hojeStr = hoje(), busca = norm(filtroAlunosBusca);
   const lista = Object.keys(D.perfis || {}).filter(u => {
@@ -2074,7 +2067,6 @@ function htmlListaAlunos(){
 
 function atualizarListaAlunos(){ $('listaAlunos').innerHTML = htmlListaAlunos(); }
 
-// Editor de exercício único, usado tanto nas rotinas do aluno (tpl=false) quanto nos templates (tpl=true)
 function exEditorHTML(x, i, tpl){
   const opt = (v, t) => `<option value="${v}" ${(x.grupo || '') === v ? 'selected' : ''}>${t}</option>`;
   const serieIn = (si, f, tipo, ph, st) => { const v = (x.s[si] || {})[f]; return `<input class="t" type="${tipo}" ${f === 'kg' ? 'step="0.5"' : ''} data-ex="${i}" data-s="${si}" data-sf="${f}" value="${esc(v !== undefined && v !== null ? v : '')}" placeholder="${ph}" style="padding:6px; min-height:36px; text-align:center${st}">`; };
@@ -2369,8 +2361,6 @@ async function salvarTemplateEditado(){
   view();
 }
 
-// Um único tratador para todos os campos do editor (rotina do aluno ou template).
-// 'input' também dispara em <select>, então um listener só cobre tudo.
 ['input','change'].forEach(ev => $('vt').addEventListener(ev, e => {
  const t = e.target, d = t.dataset, T = open ? ed : edTpl;
  if(!T) return;
@@ -2401,6 +2391,12 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   element.style.color = '#111111';
   element.style.fontFamily = 'sans-serif';
   element.style.fontSize = '12px';
+  
+  // CORREÇÃO PDF EM BRANCO: O elemento precisa pertencer ao DOM da página para ser renderizado corretamente pelo html2pdf
+  element.style.position = 'absolute';
+  element.style.left = '-9999px';
+  element.style.top = '0';
+  element.style.width = '210mm';
 
   let historicoHTML = hList.slice(0, 10).map(w => `
     <div style="margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
@@ -2426,12 +2422,18 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     <div>${historicoHTML || '<p>Nenhum treino registrado.</p>'}</div>
   `;
 
+  document.body.appendChild(element);
+
   html2pdf().from(element).set({
     margin: 10,
     filename: 'Relatorio_' + slugify(nomeAluno) + '.pdf',
     html2canvas: { scale: 2, useCORS: true },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  }).save();
+  }).save().then(() => {
+    document.body.removeChild(element);
+  }).catch(() => {
+    if(element.parentNode) document.body.removeChild(element);
+  });
  }
  else if(c==='duplicarTreinos'){
   const alunoOrigemId = id;
@@ -2504,7 +2506,6 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
    const slug = slugify(nome);
    const novoId = 'aluno_' + slug;
    D.perfis[novoId] = {n: nome.trim(), valor: parseFloat(valorMensal) || 150};
-   // Habilita a anamnese inicial automaticamente para novos alunos
    D.anamneseHabilitada[novoId] = true;
    await save();
    view();
