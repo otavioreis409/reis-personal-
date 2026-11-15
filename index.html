@@ -910,9 +910,13 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
     <button class="btn t" style="margin-top:10px" onclick="enviarChatAluno()">Enviar</button>
   </div>
  </section>
+<section id="v4" hidden>
+  <h2>Ranking do mês</h2>
+  <div id="rankAlunoBox"></div>
+</section>
  <section id="vt" hidden></section>
 </main>
-<div class="tabs" id="tabs" role="tablist" aria-label="Navegação"><button data-v="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Treino</button><button data-v="3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 20l.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>Chat</button><button data-v="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Histórico</button><button data-v="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progresso</button></div>
+<div class="tabs" id="tabs" role="tablist" aria-label="Navegação"><button data-v="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Treino</button><button data-v="3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 20l.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>Chat</button><button data-v="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Histórico</button><button data-v="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progresso</button><button data-v="4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/></svg>Ranking</button></div>
 <div id="w" hidden></div>
 <div id="modalRpeInfo" hidden></div>
 <div id="modalCheckin" hidden></div>
@@ -1025,7 +1029,8 @@ let D = {
   corrida:{}, habitos:{},
   cooper:{}, cooperHabilitado:{},
   templates:{}, financeiro:{}, avisosCoach:{}, biblioteca:{},
-  mensagens:{}
+  mensagens:{},
+  rankingHabilitado:{}, grupos:{}, convites:{}
 };
 let isLoaded = false;
 
@@ -1598,7 +1603,7 @@ function view(){
  $('vt').hidden = !coachView;
  $('tabs').hidden = coachView || invalidLink || showAnamnese;
 
- [0,1,2,3].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
+[0,1,2,3,4].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on', +x.dataset.v===tab));
  $('seg').hidden = !!urlAluno;
  $('who').textContent = coachView ? 'Painel do Treinador' : '';
@@ -1837,8 +1842,136 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hab-add]')
   $('habAgua').value=Math.round(((parseFloat($('habAgua').value)||0)+parseFloat(b.dataset.habAdd))*100)/100;
   document.querySelector('[data-hab="salvar"]').click()});
 
+/* ===== Ranking e grupos do aluno ===== */
+const GRUPO_MIN = 2, GRUPO_MAX = 10;
+const primeiroNome = u => (((D.perfis[u] || {}).n) || '—').split(' ')[0];
+const gruposDoAluno = u => Object.values(D.grupos || {}).filter(g => (g.membros || []).includes(u));
+const convitesRecebidos = u => Object.values(D.convites || {}).filter(c => c.para === u && c.status === 'pendente');
+
+function renderRankingAluno(){
+  const box = $('rankAlunoBox'); if(!box || !me) return;
+  if(!(D.rankingHabilitado && D.rankingHabilitado[me])){
+    box.innerHTML = '<div class="card vazio"><b>Ranking ainda não liberado</b><span class="mu">Fale com seu treinador para participar.</span></div>';
+    return;
+  }
+  const mes = mesAt();
+  const geral = calcularRankingMes(mes);
+  const eu = geral.find(r => r.u === me);
+  const minhaParte = eu
+    ? `<div class="st">
+         <div><b>${eu.posicao}º</b><span class="mu">de ${geral.length}</span></div>
+         <div><b>${eu.score}</b><span class="mu">Pontos</span></div>
+         <div><b>${eu.adesaoPct}%</b><span class="mu">Adesão</span></div>
+       </div>
+       <div class="card">
+         <div class="mu">Progressão de carga no mês: <b style="color:var(--tx)">+${eu.progressaoPct}%</b> em ${eu.exerciciosComProgresso} exercício(s)</div>
+         <div class="mu" style="margin-top:6px">Pontuação: 70% adesão + 30% progressão de carga. Zera todo mês.</div>
+       </div>`
+    : '<div class="card"><span class="mu">Você ainda não treinou neste mês.</span></div>';
+
+  const convites = convitesRecebidos(me).map(c => {
+    const g = D.grupos[c.grupoId];
+    return `<div class="card">
+      <b>${esc(g ? g.nome : 'Grupo removido')}</b>
+      <div class="mu">Convite de ${esc(primeiroNome(c.de))}</div>
+      ${g ? `<div style="display:flex;gap:6px;margin-top:10px">
+        <button class="btn s t" onclick="responderConvite('${c.id}', true)">Aceitar</button>
+        <button class="btn s g" onclick="responderConvite('${c.id}', false)">Recusar</button>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+
+  const grupos = gruposDoAluno(me).map(g => {
+    const rg = calcularRankingGrupo(g.id, mes);
+    const ehCriador = g.criador === me;
+    const candidatos = Object.keys(D.perfis || {}).filter(u =>
+      u !== me && D.rankingHabilitado[u] && !(g.membros || []).includes(u) &&
+      !Object.values(D.convites || {}).some(c => c.grupoId === g.id && c.para === u && c.status === 'pendente'));
+    const convidar = ehCriador && (g.membros || []).length < GRUPO_MAX && candidatos.length
+      ? `<div style="margin-top:10px;display:flex;gap:6px">
+           <select class="t" id="sel_conv_${g.id}" style="flex:1">${candidatos.map(u => `<option value="${u}">${esc(primeiroNome(u))}</option>`).join('')}</select>
+           <button class="btn s t" onclick="convidarAGrupo('${g.id}', document.getElementById('sel_conv_${g.id}').value)">Convidar</button>
+         </div>` : '';
+    return `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>${esc(g.nome)}</h3>
+        <span class="mu">${(g.membros || []).length}/${GRUPO_MAX}</span>
+      </div>
+      ${rg.map(r => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--ln)">
+        <span>${r.posicao}º <b>${esc(primeiroNome(r.u))}</b>${r.u === me ? ' <span class="mu">(você)</span>' : ''}</span>
+        <span class="mu">${r.score} pts</span></div>`).join('')}
+      ${convidar}
+      ${(g.membros || []).length <= GRUPO_MIN - 1 ? '<div class="mu" style="margin-top:8px">Convide pelo menos 1 colega para o grupo ter disputa.</div>' : ''}
+      <button class="btn s g" style="margin-top:10px" onclick="sairDoGrupo('${g.id}')">Sair do grupo</button>
+    </div>`;
+  }).join('');
+
+  box.innerHTML = minhaParte
+    + (convites ? '<h2>Convites recebidos</h2>' + convites : '')
+    + '<h2>Meus grupos</h2>'
+    + (grupos || '<p class="mu">Você ainda não está em nenhum grupo.</p>')
+    + `<div class="card" style="margin-top:12px">
+         <h3>Criar grupo</h3>
+         <input class="t" id="grupoNomeInput" placeholder="Nome do grupo (ex: Gym rats do bairro)" style="margin-top:8px">
+         <button class="btn t" style="margin-top:10px" onclick="criarGrupoAluno()">Criar grupo</button>
+         <div class="mu" style="margin-top:8px">Você pode convidar de ${GRUPO_MIN - 1} a ${GRUPO_MAX - 1} colegas.</div>
+       </div>`;
+}
+
+async function criarGrupoAluno(){
+  const nome = ($('grupoNomeInput').value || '').trim();
+  if(!nome){ alert('Dê um nome para o grupo.'); return; }
+  if(!(D.rankingHabilitado && D.rankingHabilitado[me])){ alert('O ranking ainda não está liberado pelo treinador.'); return; }
+  const id = 'g' + Date.now();
+  D.grupos[id] = { id, nome, criador: me, membros: [me], data: Date.now() };
+  await savePartial('grupos', id, D.grupos[id]);
+  alert('Grupo criado! Convide colegas para começar a disputa.');
+  renderRankingAluno();
+}
+
+async function convidarAGrupo(grupoId, u){
+  const g = D.grupos[grupoId];
+  if(!g || g.criador !== me || !u) return;
+  if((g.membros || []).length >= GRUPO_MAX){ alert('O grupo já tem o máximo de ' + GRUPO_MAX + ' alunos.'); return; }
+  if((g.membros || []).includes(u)) return;
+  if(Object.values(D.convites || {}).some(c => c.grupoId === grupoId && c.para === u && c.status === 'pendente')){
+    alert('Já existe um convite pendente para essa pessoa.'); return;
+  }
+  const id = 'c' + Date.now() + Math.floor(Math.random() * 1000);
+  D.convites[id] = { id, grupoId, de: me, para: u, status: 'pendente', data: Date.now() };
+  await savePartial('convites', id, D.convites[id]);
+  alert('Convite enviado para ' + primeiroNome(u) + '.');
+  renderRankingAluno();
+}
+
+async function responderConvite(id, aceitar){
+  const c = D.convites[id];
+  if(!c || c.para !== me || c.status !== 'pendente') return;
+  const g = D.grupos[c.grupoId];
+  if(aceitar){
+    if(!g){ c.status = 'recusado'; alert('Esse grupo não existe mais.'); }
+    else if((g.membros || []).length >= GRUPO_MAX){ c.status = 'recusado'; alert('Esse grupo já está lotado.'); }
+    else { g.membros.push(me); c.status = 'aceito'; await savePartial('grupos', g.id, g); }
+  } else {
+    c.status = 'recusado';
+  }
+  await savePartial('convites', id, c);
+  renderRankingAluno();
+}
+
+async function sairDoGrupo(grupoId){
+  const g = D.grupos[grupoId];
+  if(!g || !confirm('Sair do grupo "' + g.nome + '"?')) return;
+  g.membros = (g.membros || []).filter(x => x !== me);
+  if(g.criador === me) g.criador = g.membros[0] || null;
+  if(!g.membros.length) delete D.grupos[grupoId];
+  await save();
+  renderRankingAluno();
+}
+
 function viewA(){
  renderChatAluno();
+ renderRankingAluno();
  const R=[...rts(me)];
  const hojeIso = hoje();
  if(!D.habitos[me]) D.habitos[me] = {};
@@ -2870,7 +3003,7 @@ function exportarDadosCSV(){
   document.body.removeChild(link);
 }
 
-const CHAVES_DADOS_ALUNO = ['treinos','rotinas','coment','checks','anamnese','anamneseHabilitada','corrida','habitos','cooper','cooperHabilitado','financeiro','avisosCoach','mensagens'];
+const CHAVES_DADOS_ALUNO = ['treinos','rotinas','coment','checks','anamnese','anamneseHabilitada','corrida','habitos','cooper','cooperHabilitado','financeiro','avisosCoach','mensagens','rankingHabilitado'];
 
 function abrirModalConfirmarExclusaoAluno(id){
   const modal = $('modalCheckin');
@@ -2892,7 +3025,8 @@ function abrirModalConfirmarExclusaoAluno(id){
     CHAVES_DADOS_ALUNO.forEach(k => delete D[k][id]);
     if(open === id) open = null;
 
-    mostrarToastDesfazer('Aluno "' + nome + '" excluído.',
+    removerAlunoDeGrupos(id);    
+mostrarToastDesfazer('Aluno "' + nome + '" excluído.',
       () => { D.perfis[id] = perfilCopia; CHAVES_DADOS_ALUNO.forEach(k => { D[k][id] = dadosCopia[k]; }); view(); },
       async () => { await save(); }
     );
@@ -2900,6 +3034,16 @@ function abrirModalConfirmarExclusaoAluno(id){
   };
 }
 
+async function removerAlunoDeGrupos(u){
+  Object.values(D.grupos || {}).forEach(g => {
+    if(!(g.membros || []).includes(u)) return;
+    g.membros = g.membros.filter(x => x !== u);
+    if(g.criador === u) g.criador = g.membros[0] || null;
+    if(!g.membros.length) delete D.grupos[g.id];
+  });
+  Object.values(D.convites || {}).forEach(c => { if(c.para === u || c.de === u) delete D.convites[c.id]; });
+  await save();
+}
 function abrirModalDuplicarTreino(alunoOrigemId, alunosIds, rotinasOrigem){
   const modal = $('modalCheckin');
   const opcoes = alunosIds.map(u => `<option value="${esc(u)}">${esc(D.perfis[u].n)}</option>`).join('');
@@ -3089,6 +3233,89 @@ function aderenciaAluno(u, mes){
   const metaMes = (anam && parseInt(anam.dias) ? parseInt(anam.dias) : 3) * 4;
   const treinosMes = hist(u).filter(i => i.d && i.d.startsWith(mes)).length;
   return { treinosMes, metaMes, pct: Math.min(100, Math.round(treinosMes / metaMes * 100)) };
+}
+/* ===== Ranking mensal: adesão (70%) + progressão de carga (30%) ===== */
+const RANK_PESO_ADESAO = 0.7, RANK_PESO_CARGA = 0.3;
+const RANK_TETO_AUMENTO = 10; // % máximo de aumento de carga contado por exercício no mês
+
+function mesAnterior(mes){
+  const [y, m] = mes.split('-').map(Number);
+  const d = new Date(y, m - 2, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+function melhorCargaMes(u, mes, nomeEx){
+  let melhor = 0;
+  hist(u).filter(w => w.tipo !== 'corrida' && w.d && w.d.startsWith(mes)).forEach(w => {
+    const ex = (w.ex || []).find(e => e.e === nomeEx);
+    if(!ex || !ex.s) return;
+    const ss = work(ex.s).filter(serieFeita);
+    if(!ss.length) return;
+    const rpes = ss.map(s => parseFloat(s.rpef)).filter(v => v > 0);
+    const rpeMedio = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : 0;
+    if(rpes.length && rpeMedio > 8.5) return;
+    const maxKg = Math.max(0, ...ss.map(s => s.kg || 0));
+    if(maxKg > melhor) melhor = maxKg;
+  });
+  return melhor;
+}
+
+function exerciciosDoMes(u, mes){
+  const set = new Set();
+  hist(u).filter(w => w.tipo !== 'corrida' && w.d && w.d.startsWith(mes))
+    .forEach(w => (w.ex || []).forEach(x => set.add(x.e)));
+  return [...set];
+}
+
+function adesaoMesRank(u, mes){
+  const ad = aderenciaAluno(u, mes);
+  return Math.min(1, ad.treinosMes / Math.max(1, ad.metaMes));
+}
+
+function progressaoMesRank(u, mes){
+  const ant = mesAnterior(mes);
+  const exs = exerciciosDoMes(u, mes);
+  const aumentos = [];
+  exs.forEach(nome => {
+    const atual = melhorCargaMes(u, mes, nome);
+    const antes = melhorCargaMes(u, ant, nome);
+    if(atual <= 0 || antes <= 0) return;
+    const pct = Math.min(RANK_TETO_AUMENTO, Math.max(0, (atual - antes) / antes * 100));
+    aumentos.push(pct);
+  });
+  if(!aumentos.length) return { pct: 0, exercicios: 0 };
+  const media = aumentos.reduce((a, b) => a + b, 0) / aumentos.length;
+  return { pct: media, exercicios: aumentos.length };
+}
+
+function pontuacaoMesRank(u, mes){
+  const adesao = adesaoMesRank(u, mes);
+  const prog = progressaoMesRank(u, mes);
+  const cargaNorm = prog.pct / RANK_TETO_AUMENTO;
+  const score = (adesao * RANK_PESO_ADESAO + cargaNorm * RANK_PESO_CARGA) * 100;
+  return {
+    u, score: Math.round(score * 10) / 10,
+    adesaoPct: Math.round(adesao * 100),
+    progressaoPct: Math.round(prog.pct * 10) / 10,
+    exerciciosComProgresso: prog.exercicios
+  };
+}
+
+function calcularRankingMes(mes = mesAt()){
+  return Object.keys(D.perfis || {})
+    .filter(u => D.rankingHabilitado && D.rankingHabilitado[u])
+    .map(u => pontuacaoMesRank(u, mes))
+    .sort((a, b) => b.score - a.score)
+    .map((r, i) => ({ posicao: i + 1, ...r }));
+}
+
+function calcularRankingGrupo(grupoId, mes = mesAt()){
+  const g = D.grupos && D.grupos[grupoId];
+  if(!g) return [];
+  return (g.membros || [])
+    .map(u => pontuacaoMesRank(u, mes))
+    .sort((a, b) => b.score - a.score)
+    .map((r, i) => ({ posicao: i + 1, ...r }));
 }
 
 function cardAluno(u, index, feito, mes, hojeStr){
@@ -3375,6 +3602,41 @@ function htmlPerfilHistorico(u){
     ${mais > 0 ? `<button class="btn g" style="width:100%" onclick="profHistLim+=5;viewC()">Ver mais (${mais} restantes)</button>` : ''}`;
 }
 
+function htmlRankingCoach(){
+  const ids = Object.keys(D.perfis || {});
+  const mes = mesAt();
+  const geral = calcularRankingMes(mes);
+  const liberar = ids.map(u => `<label style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--ln);cursor:pointer">
+      <input type="checkbox" ${D.rankingHabilitado && D.rankingHabilitado[u] ? 'checked' : ''} onchange="toggleRankingAluno('${u}', this.checked)" style="width:20px;height:20px;accent-color:var(--pri)">
+      <b>${esc(D.perfis[u].n)}</b></label>`).join('') || '<p class="mu">Nenhum aluno cadastrado.</p>';
+  const rk = geral.length
+    ? geral.map(r => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--ln)">
+        <span>${r.posicao}º <b>${esc(D.perfis[r.u].n)}</b></span>
+        <span class="mu">${r.score} pts · adesão ${r.adesaoPct}% · carga +${r.progressaoPct}%</span></div>`).join('')
+    : '<p class="mu">Nenhum aluno com ranking liberado.</p>';
+  const grps = Object.values(D.grupos || {}).map(g => {
+    const rg = calcularRankingGrupo(g.id, mes);
+    return `<div class="card">
+      <h3>${esc(g.nome)}</h3>
+      <div class="mu">${(g.membros || []).length} alunos · criado por ${esc((D.perfis[g.criador] || {}).n || '—')}</div>
+      ${rg.map(r => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--ln)">
+        <span>${r.posicao}º <b>${esc((D.perfis[r.u] || {}).n || '—')}</b></span>
+        <span class="mu">${r.score} pts</span></div>`).join('')}
+    </div>`;
+  }).join('') || '<p class="mu">Nenhum grupo criado ainda.</p>';
+
+  return `<h2>Ranking do mês (${esc(mes)})</h2>
+    <div class="card"><h3>Liberar ranking para alunos</h3><div style="margin-top:6px">${liberar}</div></div>
+    <h2>Classificação geral</h2><div class="card">${rk}</div>
+    <h2>Grupos</h2>${grps}`;
+}
+
+async function toggleRankingAluno(u, status){
+  if(!D.rankingHabilitado) D.rankingHabilitado = {};
+  D.rankingHabilitado[u] = status;
+  await savePartial('rankingHabilitado', u, status);
+  viewC();
+}
 function viewC(){
  const ids = Object.keys(D.perfis||{});
  const mesAtual = mesAt();
@@ -3401,7 +3663,7 @@ function viewC(){
       <button class="coach-nav-tab ${coachTab==='inicio'?'on':''}" onclick="setCoachTab('inicio')">🏠 Início</button>
       <button class="coach-nav-tab ${coachTab==='alunos'?'on':''}" onclick="setCoachTab('alunos')">👥 Alunos (${totalAlunos})</button>
       <button class="coach-nav-tab ${coachTab==='treinos'?'on':''}" onclick="setCoachTab('treinos')">🏋️ Treinos</button>
-      <button class="coach-nav-tab ${coachTab==='financeiro'?'on':''}" onclick="setCoachTab('financeiro')">💳 Financeiro</button>
+      <button class="coach-nav-tab ${coachTab==='financeiro'?'on':''}" onclick="setCoachTab('financeiro')">💳 Financeiro</button><button class="coach-nav-tab ${coachTab==='ranking'?'on':''}" onclick="setCoachTab('ranking')">🏆 Ranking</button>
     </div>
   </div>
  `;
@@ -3533,7 +3795,8 @@ function viewC(){
    `;
  }
 
- if(open && D.perfis[open]){
+if(coachTab === 'ranking' && !open){ h += htmlRankingCoach(); } 
+if(open && D.perfis[open]){
   const u = open, R = rts(u);
   const anamList = getAnamneseList(u);
   const cooperList = (D.cooper && D.cooper[u]) || [];
