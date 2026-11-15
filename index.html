@@ -5,6 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700;800&display=swap">
 <title>Reis Personal</title>
+<meta name="theme-color" content="#09090B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reis Personal">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>
+/* Manifest embutido: gera ícones e manifest em tempo de execução (start_url = link do próprio aluno) */
+(function(){
+  try{
+    function icone(n){
+      var c = document.createElement('canvas'); c.width = c.height = n;
+      var g = c.getContext('2d');
+      g.fillStyle = '#FFD000'; g.fillRect(0, 0, n, n);
+      g.fillStyle = '#09090B'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '800 ' + Math.round(n * .5) + 'px Arial, Helvetica, sans-serif';
+      g.fillText('R', n / 2, n / 2 + n * .03);
+      return c.toDataURL('image/png');
+    }
+    var i180 = icone(180), i192 = icone(192), i512 = icone(512);
+    var m = {
+      name: 'Reis Personal', short_name: 'Reis Personal', description: 'Seus treinos no celular',
+      start_url: location.href.split('#')[0], display: 'standalone', orientation: 'portrait',
+      background_color: '#09090B', theme_color: '#09090B', lang: 'pt-BR',
+      icons: [
+        { src: i192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+        { src: i512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+      ]
+    };
+    var l = document.createElement('link'); l.rel = 'manifest';
+    l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
+    document.head.appendChild(l);
+    var a = document.createElement('link'); a.rel = 'apple-touch-icon'; a.href = i180; document.head.appendChild(a);
+    var f = document.createElement('link'); f.rel = 'icon'; f.type = 'image/png'; f.href = i192; document.head.appendChild(f);
+  }catch(e){}
+})();
+</script>
 <!-- Firebase SDKs para Sincronização em Nuvem -->
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
@@ -251,11 +287,13 @@ h2:first-child{margin-top:0}
   box-shadow:var(--sh-float);
   z-index:25;
 }
+.rest{gap:6px}
+.rest > span{margin-right:6px}
 .rest .x{
   background:var(--bg);
   color:var(--tx)!important;
   border-radius:9999px;
-  padding:8px 16px;
+  padding:8px 12px;
   font-size:.82rem;
   font-weight:700;
   text-decoration:none;
@@ -347,6 +385,7 @@ tr.d .ty{
 .sf{display:flex;flex-direction:column;gap:3px;min-width:0}
 .sf span{font-size:.62rem;font-weight:700;color:var(--mu2);text-transform:uppercase;letter-spacing:.05em;text-align:center}
 .sf input{width:100%;height:44px;text-align:center;padding:4px;border:1px solid transparent;border-radius:12px;background:var(--bg);color:var(--tx);font-size:1rem;font-weight:700;font-family:inherit;font-variant-numeric:tabular-nums;transition:border-color .15s,background .15s}
+.sf input::placeholder{color:var(--mu2);font-weight:600;opacity:.7}
 .sf input:focus{border-color:var(--pri);background:var(--elev);outline:none}
 .sr .ck{width:46px;height:44px;border-radius:12px;font-size:1.1rem}
 .sr-meta{grid-column:1/-1;font-size:.74rem;color:var(--mu);margin-top:-2px}
@@ -700,7 +739,7 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 </head>
 <body>
 <div id="prBanner">🎉 Novo Recorde Pessoal Batido!</div>
-<div class="top"><div class="r"><h1>Reis <span>Personal</span></h1><div class="seg" id="seg"><button data-m="0" id="btnAluno">Aluno</button><button data-m="1" id="btnCoach">Treinador</button></div></div><div id="who" class="mu"></div></div>
+<div class="top"><div class="r"><h1>Reis <span>Personal</span></h1><div class="seg" id="seg"><button data-m="0" id="btnAluno">Aluno</button><button data-m="1" id="btnCoach">Treinador</button></div><button class="btn s g" id="btnInstalar" hidden style="margin:0;white-space:nowrap">📲 Instalar app</button></div><div id="who" class="mu"></div></div>
 <main id="app">
  <section id="vn" hidden>
   <div class="card">
@@ -969,7 +1008,18 @@ function iniciarCronometro(){
   pedirWakeLock();
 }
 
-function pararDescanso(){ clearInterval(window.restTimer); restFim = 0; rest = 0; }
+function pararDescanso(){ clearInterval(window.restTimer); restFim = 0; rest = 0; if(W) delete W.restFim; }
+function ajustarDescanso(delta){
+  if(!restFim) return;
+  restFim = Math.max(Date.now() + 1000, restFim + delta * 1000);
+  if(W){ W.restFim = restFim; saveActiveWorkout(); }
+  restTick();
+}
+function retomarDescanso(){
+  if(!W || !W.restFim || W.restFim <= Date.now()){ if(W) delete W.restFim; return; }
+  restFim = W.restFim; rest = Math.ceil((restFim - Date.now()) / 1000);
+  clearInterval(window.restTimer); window.restTimer = setInterval(restTick, 500);
+}
 function pararSessao(){ clearInterval(tk); pararDescanso(); soltarWakeLock(); }
 
 function restTick(){
@@ -977,7 +1027,7 @@ function restTick(){
   const falta = Math.ceil((restFim - Date.now()) / 1000);
   if(falta <= 0){
     const atraso = Date.now() - restFim;
-    clearInterval(window.restTimer); restFim = 0; rest = 0;
+    clearInterval(window.restTimer); restFim = 0; rest = 0; if(W) delete W.restFim;
     if(atraso < 3000) avisarFimDescanso();   // se acabou com a tela apagada, não apita ao voltar
     const barra = document.querySelector('#w .rest');
     if(barra){ barra.innerHTML = '<span style="padding-right:12px">✅ Descanso acabou!</span>'; setTimeout(() => { if(!rest) barra.remove(); }, 2500); }
@@ -1065,7 +1115,7 @@ async function loadFromCloud(){
       if(parsed && parsed.ex){
         W = parsed;
         if(W.ini && W.ult && Date.now() - W.ult > 3*3600*1000) W.ini = Date.now() - (W.ult - W.ini); // treino esquecido aberto: não conta o intervalo
-        iniciarCronometro(); renderW();
+        iniciarCronometro(); retomarDescanso(); renderW();
       }
     } catch(err){ console.error("Erro ao restaurar treino ativo", err); }
   }
@@ -1219,7 +1269,7 @@ function histHTML(h,o){return h.length?h.map((w, idx)=>{
       ckHTML(w)+
       (isRun 
         ? w.ex.map(x=>'<div><b>'+esc(x.e)+'</b> <span class="mu">('+esc(x.zona||'Livre')+' · Alvo: '+esc(x.alvo||'-')+') — <b>'+esc(x.realizado||'Concluído')+'</b></span></div>').join('')
-        : w.ex.map(x=>'<div><b>'+esc(x.e)+'</b><br><span class="mu">'+x.s.map(s=>(s.t&&s.t!=='N'?'<b style="color:var(--pri)">'+s.t+'</b> ':'')+fmt(s.kg||0)+'kg×'+(s.rf!==undefined&&s.rf!==''?s.rf:s.r)+' (RPE: '+(s.rpef!==undefined&&s.rpef!==''?s.rpef:'-')+')').join(' · ')+'</span>'+(x.nota?'<div class="mu" style="color:var(--acc);margin-top:2px">💬 '+esc(x.nota)+'</div>':'')+(x.videoAluno?'<div style="margin-top:2px"><a class="vd" href="'+esc(x.videoAluno)+'" target="_blank" rel="noopener">▶ Ver vídeo</a></div>':'')+'</div>').join('')
+        : w.ex.map(x=>'<div><b>'+esc(x.e)+'</b><br><span class="mu">'+x.s.map(s=>(s.t&&s.t!=='N'?'<b style="color:var(--pri)">'+s.t+'</b> ':'')+fmt(s.kg||0)+'kg×'+(String(s.rf)==='0'?'pulada':(s.rf!==undefined&&s.rf!==''?s.rf:s.r))+' (RPE: '+(s.rpef!==undefined&&s.rpef!==''?s.rpef:'-')+')').join(' · ')+'</span>'+(x.nota?'<div class="mu" style="color:var(--acc);margin-top:2px">💬 '+esc(x.nota)+'</div>':'')+(x.videoAluno?'<div style="margin-top:2px"><a class="vd" href="'+esc(x.videoAluno)+'" target="_blank" rel="noopener">▶ Ver vídeo</a></div>':'')+'</div>').join('')
       )+
       (o.coach?'<textarea class="t" id="c'+idx+'_'+w.id+'" rows="2" style="margin-top:8px" placeholder="Comentário para o aluno…">'+esc(cm||'')+'</textarea><button class="btn s g" style="margin-top:6px" data-c="cm" data-w="'+w.id+'" data-c-idx="'+idx+'">Salvar comentário</button>':(cm?'<div class="cm">💬 Treinador: '+esc(cm)+'</div>':''))+
       (o.del?'<button class="x" style="margin-top:6px; color:var(--danger)" data-h="'+w.id+'" data-h-idx="'+idx+'">Apagar registro</button>':'')+
@@ -1761,16 +1811,13 @@ function start(r, readinessData){
       }
 
       x.s.forEach((s, si)=>{
-        if(s.rf === undefined) s.rf = s.r !== undefined ? s.r : '';
-        if(s.rpef === undefined) s.rpef = s.rpe !== undefined ? s.rpe : '';
+        if(s.rf === undefined) s.rf = '';      // "feito" nasce vazio; a meta aparece como placeholder
+        if(s.rpef === undefined) s.rpef = '';
         
         if(ultimaSerieHistorico && ultimaSerieHistorico[si]){
           const serieAntiga = ultimaSerieHistorico[si];
           if(s.kg === 0 || s.kg === undefined){
             s.kg = serieAntiga.kg !== undefined ? serieAntiga.kg : 0;
-          }
-          if((s.rf === '' || s.rf == s.r) && serieAntiga.rf !== undefined){
-            s.rf = serieAntiga.rf;
           }
         }
       });
@@ -1807,10 +1854,12 @@ function abrirRpeInfo(){
 function renderW(){
   const w = W;
   const isRun = w.tipo === 'corrida';
-  let h = `<div class="wt"><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><button class="x" id="btnSom" onclick="alternarSom()" aria-label="Som e vibração do descanso">${somOn?'🔔':'🔕'}</button><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
+  const _tot = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).length,0), _ok = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).filter(s=>s.done).length,0);
+  const serieTxt = _tot ? ' · ' + _ok + '/' + _tot + ' séries' : '';
+  let h = `<div class="wt"><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento${serieTxt}</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><button class="x" id="btnSom" onclick="alternarSom()" aria-label="Som e vibração do descanso">${somOn?'🔔':'🔕'}</button><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
   
   if(rest > 0){
-    h += `<div class="rest"><span id="rest-t">Descanso: ${mmss(rest)}</span><button class="x" onclick="pararDescanso();renderW()">Pular</button></div>`;
+    h += `<div class="rest"><span id="rest-t">Descanso: ${mmss(rest)}</span><button class="x" onclick="ajustarDescanso(-15)" aria-label="Menos 15 segundos">−15</button><button class="x" onclick="ajustarDescanso(15)" aria-label="Mais 15 segundos">+15</button><button class="x" onclick="pararDescanso();renderW()">Pular</button></div>`;
   }
 
   h += `<main style="padding-top:16px">`;
@@ -1843,6 +1892,8 @@ function renderW(){
     w.ex.forEach((x, xi)=>{
       const grupoBadge = x.grupo ? `<div style="background:var(--pri-t); border-left:3px solid var(--pri); padding:8px 12px; border-radius:10px; margin-bottom:8px; font-size:0.82rem; font-weight:700; color:var(--pri)">⚡ ${esc(x.grupo)}: Faça este exercício logo após o anterior (sem descanso entre eles)!</div>` : '';
       const descansoSeg = parseInt(x.descanso) || 90;
+      const antEx = hist(me).find(a => a.ex && a.ex.some(e => e.e === x.e && e.s && e.s.length));
+      const antS = antEx ? antEx.ex.find(e => e.e === x.e && e.s && e.s.length).s : [];
 
       h += `${grupoBadge}
       <div class="card">
@@ -1858,12 +1909,13 @@ function renderW(){
         const metaTxt = [
           (s.r!==undefined&&s.r!=='') ? 'Meta: ' + esc(s.r) + ' reps' : '',
           (s.rpe!==undefined&&s.rpe!=='') ? 'RPE ' + esc(s.rpe) : ''
+          , (antS[si] && antS[si].kg && String(antS[si].rf) !== '0') ? 'Última vez: ' + fmt(antS[si].kg) + ' kg × ' + esc(antS[si].rf !== undefined ? antS[si].rf : (antS[si].r || '?')) : ''
         ].filter(Boolean).join(' · ');
         h += `<div class="sr ${s.done?'d':''}">
           <button class="ty ${s.t==='A'?'tA':s.t==='F'?'tF':s.t==='D'?'tD':''}" onclick="toggleSerieTipo(${xi}, ${si})">${s.t||(si+1)}</button>
           <label class="sf"><span>Kg</span><input type="number" inputmode="decimal" step="0.5" value="${kgV}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></label>
-          <label class="sf"><span>Reps</span><input type="text" inputmode="numeric" value="${esc(s.rf!==undefined?s.rf:(s.r||''))}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
-          <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:(s.rpe||''))}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
+          <label class="sf"><span>Reps</span><input type="text" inputmode="numeric" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
+          <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:'')}" placeholder="${esc(s.rpe||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
           <button class="ck" aria-label="Concluir série" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
           ${metaTxt ? `<div class="sr-meta">${metaTxt}</div>` : ''}
         </div>`;
@@ -1906,12 +1958,15 @@ function toggleSerieDone(xi, si, tempoDescanso){
     prepararAudio();   // precisa nascer de um toque do aluno para o bip funcionar depois
     rest = tempoDescanso;
     restFim = Date.now() + tempoDescanso * 1000;
+    W.restFim = restFim;
     window.restTimer = setInterval(restTick, 500);
   }
+  saveActiveWorkout();
   renderW();
 }
 
 function solicitarPseFinalizacao(){
+  if(W.tipo !== 'corrida' && !W.ex.some(x => (x.s || []).some(s => s.done)) && !confirm('Você não marcou nenhuma série como feita. Finalizar mesmo assim?')) return;
   const modal = $('modalCheckin');
   modal.innerHTML = `
     <div class="modal-box">
@@ -1940,7 +1995,7 @@ async function concluirFinalizacaoTreino(){
   $('modalCheckin').hidden = true;
   W.dur = durAtual();
   pararSessao();
-  delete W.ini; delete W.ult;
+  delete W.ini; delete W.ult; delete W.restFim;
 
   if(W.tipo === 'corrida'){
     W.ex.forEach((x, i)=>{
@@ -1950,6 +2005,9 @@ async function concluirFinalizacaoTreino(){
   }
 
   W.pse = pseVal;
+  if(W.tipo !== 'corrida'){
+    W.ex.forEach(x => (x.s || []).forEach(s => { if(!s.done && (s.rf === undefined || s.rf === '')) s.rf = '0'; }));
+  }
 
   const melhorRm = (lista, nome) => lista.reduce((m, t) => (t.ex || []).reduce((m2, x) =>
     x.e !== nome || !x.s ? m2 : work(x.s).reduce((m3, st) => repsDe(st) > 0 ? Math.max(m3, calcularRmEfetivo(st.kg || 0, repsDe(st), st.rpef !== undefined && st.rpef !== '' ? st.rpef : st.rpe)) : m3, m2), m), 0);
@@ -3313,6 +3371,28 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   document.activeElement.blur();
  }
  view()});
+
+/* ===== Instalar na tela inicial ===== */
+let evInstalar = null;
+const ehStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+function mostrarBtnInstalar(){ const b = $('btnInstalar'); if(b && urlAluno && !ehStandalone()) b.hidden = false; }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); evInstalar = e; mostrarBtnInstalar(); });
+window.addEventListener('appinstalled', () => { const b = $('btnInstalar'); if(b) b.hidden = true; });
+if(ehIOS) mostrarBtnInstalar();
+$('btnInstalar').onclick = async () => {
+  if(evInstalar){
+    evInstalar.prompt();
+    try{ await evInstalar.userChoice; }catch(e){}
+    evInstalar = null; $('btnInstalar').hidden = true;
+    return;
+  }
+  const passos = ehIOS
+    ? 'Toque no botão <b>Compartilhar</b> (quadrado com seta) do Safari e escolha <b>“Adicionar à Tela de Início”</b>.'
+    : 'Abra o menu <b>⋮</b> do navegador e toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b>.';
+  $('modalCheckin').innerHTML = `<div class="modal-box"><h3 style="color:var(--pri);margin-bottom:8px">📲 Instalar o app</h3><p class="mu" style="margin-bottom:16px;font-size:.9rem;line-height:1.6">${passos}<br><br>Depois é só abrir pelo ícone, como qualquer aplicativo.</p><button class="btn t" onclick="$('modalCheckin').hidden=true">Entendi</button></div>`;
+  $('modalCheckin').hidden = false;
+};
 
 loadFromCloud();
 </script>
