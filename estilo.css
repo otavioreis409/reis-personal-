@@ -885,3 +885,59 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 .hab-ajuste .two{margin-top:6px}
 @media (max-width:420px){.hab-wrap{grid-template-columns:1fr}}
 .plan-day .pd-ico{font-size:1.1rem}
+
+/* ===== Etapa 2: Resumo do treino ===== */
+#modalResumo{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(28px + env(safe-area-inset-bottom,0px))}
+#modalResumo .btn.t{box-shadow:0 10px 28px rgba(255,208,0,.3)}
+.res-topo{margin-bottom:18px}
+.res-topo small{display:block;color:var(--mu);font-size:.8rem}
+.res-topo b{display:block;font-family:var(--fd);font-size:2.8rem;font-weight:800;line-height:.95;margin-top:4px;overflow-wrap:anywhere}
+.res-pr{padding:16px;border-radius:22px;margin-bottom:12px;background:radial-gradient(120% 100% at 100% 0%,rgba(255,208,0,.22),transparent 60%),var(--bg2);border:1px solid rgba(255,208,0,.4)}
+.res-pr b{display:block;font-family:var(--fd);font-size:1.4rem;font-weight:800;color:var(--pri)}
+.res-pr span{font-size:.82rem;color:var(--mu2)}
+.res-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.res-kpis > div{background:var(--bg2);border:1px solid var(--ln);border-radius:18px;padding:14px}
+.res-kpis b{display:block;font-family:var(--fd);font-size:1.9rem;font-weight:800;line-height:1;color:var(--tx);font-variant-numeric:tabular-nums}
+.res-kpis small{font-size:.72rem;color:var(--mu)}
+.res-h{font-family:var(--fd);font-size:1.2rem;font-weight:700;margin:20px 0 6px}
+.res-linha{display:flex;justify-content:space-between;gap:12px;font-size:.9rem;padding:12px 0;border-bottom:1px solid var(--ln)}
+.res-linha span{color:var(--mu);white-space:nowrap}
+
+/* ===== Etapa 3: Ranking ===== */
+.rk-hero{padding:18px;border-radius:24px;margin-bottom:12px;background:radial-gradient(120% 100% at 100% 0%,rgba(255,208,0,.2),transparent 60%),var(--bg2);border:1px solid rgba(255,208,0,.35)}
+.rk-hero small{color:var(--mu);font-size:.76rem}
+.rk-hero b{display:block;font-family:var(--fd);font-size:3rem;font-weight:800;line-height:1;color:var(--pri);margin-top:4px}
+.rk-hero b span{font-size:1.1rem;color:var(--mu2)}
+.rk-barra{height:8px;border-radius:99px;background:var(--pill);overflow:hidden;margin:14px 0 8px}
+.rk-barra i{display:block;height:100%;background:var(--pri);border-radius:99px;transition:width .6s}
+.rk-hero p{margin:0;font-size:.86rem;color:var(--tx)}
+
+/* ===== Etapa 3: Chat ===== */
+.chat-shell{display:flex;flex-direction:column;height:calc(100vh - 230px);min-height:360px;background:var(--bg2);border:1px solid var(--ln);border-radius:22px;overflow:hidden}
+.chat-head{padding:14px 16px;border-bottom:1px solid var(--ln);display:flex;flex-direction:column;gap:2px}
+.chat-head b{font-family:var(--fd);font-size:1.4rem;font-weight:800;line-height:1}
+.chat-head .mu{font-size:.74rem}
+.chat-shell .chat-lista{flex:1;max-height:none;padding:12px 12px 4px;gap:6px}
+.chat-shell .chat-b{max-width:80%;border-radius:18px;padding:10px 13px;font-size:.88rem;line-height:1.4;background:var(--card);border:1px solid var(--ln)}
+.chat-shell .chat-b.eu{border-bottom-right-radius:6px}
+.chat-shell .chat-b.coach{border-bottom-left-radius:6px}
+.chat-entrada{display:flex;gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid var(--ln);background:var(--bg2)}
+.chat-entrada textarea{flex:1;min-height:44px;max-height:120px;resize:none;border-radius:22px;border:1px solid var(--ln2);background:var(--bg);color:var(--tx);padding:11px 16px;font:inherit;font-size:16px}
+.chat-entrada textarea:focus{border-color:var(--pri);outline:none}
+.chat-enviar{width:44px;height:44px;flex:none;border-radius:9999px;border:0;background:var(--pri);color:var(--on-pri);font-weight:800;font-size:1.1rem;cursor:pointer}
+
+/* ===== Ranking com nomes ===== */
+.rkp-podio{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:end;margin:6px 0 12px}
+.rkp-pod{text-align:center;border-radius:18px 18px 8px 8px;padding:12px 6px;background:var(--bg2);border:1px solid var(--ln);min-width:0}
+.rkp-pod.p1{padding-top:18px;background:radial-gradient(120% 90% at 50% 0%,rgba(255,208,0,.2),transparent 65%),var(--bg2);border-color:rgba(255,208,0,.45)}
+.rkp-pod.eu{outline:2px solid var(--pri);outline-offset:2px}
+.rkp-av{width:38px;height:38px;border-radius:50%;margin:0 auto 6px;background:var(--pill);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem}
+.rkp-pod.p1 .rkp-av{background:var(--pri);color:var(--on-pri)}
+.rkp-pod b{display:block;font-size:.8rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rkp-pod span{font-family:var(--fd);font-size:1.25rem;font-weight:800;color:var(--pri)}
+.rkp-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:16px;background:var(--bg2);border:1px solid var(--ln);margin-bottom:6px;font-size:.9rem}
+.rkp-pos{width:26px;font-family:var(--fd);font-weight:800;color:var(--mu);font-size:1.05rem}
+.rkp-nm{flex:1;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rkp-pt{font-weight:800;font-variant-numeric:tabular-nums;color:var(--tx)}
+.rkp-item.eu{border-color:var(--pri);background:var(--pri-t)}
+.rkp-item.eu .rkp-pos,.rkp-item.eu .rkp-pt{color:var(--pri)}
