@@ -586,7 +586,7 @@ svg{width:100%;height:auto}
   gap: 6px;
   overflow-x: auto;
   padding-bottom: 4px;
-  margin-top: 12px;
+  margin-top: 0;
 }
 .coach-nav-tab {
   background: var(--bg2);
@@ -670,6 +670,17 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 .btn.ini{background:var(--pri);color:var(--on-pri)}
 .tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 3px}
 .tabs button{border-top-width:3px}
+
+/* ===== Hábitos ===== */
+.hab-bar{height:8px;border-radius:99px;background:var(--pill);overflow:hidden}
+.hab-bar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .4s}
+.habq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}
+.habq .btn{padding:10px;min-height:42px;font-size:.85rem}
+.hb{display:flex;gap:4px;align-items:flex-end;height:38px}
+.hb i{flex:1;background:var(--pill);border-radius:4px}
+.hb i.ok{background:var(--acc)}
+.hbs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 6px}
+.hbs .mu{font-size:.72rem;margin-bottom:5px}
 </style>
 </head>
 <body>
@@ -735,6 +746,7 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 
   <div class="card" style="border-left: 3px solid var(--acc); margin-top: 20px;">
     <h3 style="color:var(--acc)">💧 Hábitos & Hidratação Diária</h3>
+    <div id="habResumo"></div>
     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:10px">
       <div>
         <label class="mu" style="font-size:0.75rem">Água hoje (Litros)</label>
@@ -1267,6 +1279,37 @@ function resumoSemanaHTML(){
     '<div class="mu" style="text-align:right">Mês: '+ad.pct+'%<br>'+ad.treinosMes+'/'+ad.metaMes+'</div></div><div class="semana">'+dias.join('')+'</div></div>';
 }
 
+
+// ===== Hábitos: dados, metas e resumo =====
+function habDias(u,n){const o=(D.habitos&&D.habitos[u])||{};const r=[];for(let i=n-1;i>=0;i--){const iso=hoje(Date.now()-i*864e5),x=o[iso]||{};r.push({iso,agua:parseFloat(x.agua)||0,sono:parseFloat(x.sono)||0})}return r}
+function metaAgua(u){const a=getAnamneseList(u)[0],p=a?parseFloat(a.peso):0;return p>0?Math.min(5,Math.max(1.5,Math.round(p*0.035*10)/10)):2.5}
+function habMedia(u){const d=habDias(u,7),a=d.filter(x=>x.agua>0),s=d.filter(x=>x.sono>0),m=l=>l.length?l.reduce((t,x)=>t+x,0)/l.length:0;
+  return {agua:m(a.map(x=>x.agua)),sono:m(s.map(x=>x.sono)),diasAgua:a.length,diasSono:s.length,meta:metaAgua(u),dias:d}}
+function habBadges(u){const m=habMedia(u);if(!m.diasAgua&&!m.diasSono)return '<span class="bd">Sem hábitos registrados</span>';
+  const warn=(m.diasSono&&m.sono<6.5)||(m.diasAgua&&m.agua<m.meta*0.6);
+  return '<span class="bd'+(warn?' warn':'')+'">💧 '+(m.diasAgua?fmt(m.agua)+' L':'–')+' · 😴 '+(m.diasSono?fmt(m.sono)+' h':'–')+' (7 dias)</span>'}
+function renderHabitos(){
+  const el=$('habResumo');if(!el||!me)return;
+  const m=habMedia(me),hj=m.dias[6],meta=m.meta,pct=Math.min(100,Math.round(hj.agua/meta*100));
+  let seq=0;for(let i=6;i>=0;i--){const d=m.dias[i];if(d.agua>0||d.sono>0)seq++;else if(i===6)continue;else break}
+  const sonoTxt=!hj.sono?'Registre suas horas de sono':hj.sono<7?'Abaixo do ideal (7 a 9 h)':hj.sono<=9?'Dentro do ideal':'Acima do ideal';
+  const maxA=Math.max(meta*1.3,...m.dias.map(d=>d.agua));
+  const barras=(k,max,ok)=>'<div class="hb">'+m.dias.map(d=>'<i class="'+(d[k]>0&&ok(d[k])?'ok':'')+'" style="height:'+(d[k]>0?Math.max(12,Math.min(100,d[k]/max*100)):8)+'%"></i>').join('')+'</div>';
+  let dica='Registre todo dia para acompanhar sua evolução.';
+  if(m.diasSono>=3&&m.sono<6.5) dica='Sua média de sono está em '+fmt(m.sono)+' h. Dormir pouco atrapalha a recuperação e o rendimento no treino.';
+  else if(m.diasAgua>=3&&m.agua<meta*0.7) dica='Você está abaixo da meta de água. Deixe uma garrafa por perto durante o treino.';
+  else if(seq>=3) dica=seq+' dias seguidos registrando. Continue assim!';
+  el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 6px"><span class="mu">Água hoje (meta '+fmt(meta)+' L)</span><b>'+fmt(hj.agua)+' L · '+pct+'%</b></div>'+
+    '<div class="hab-bar"><i style="width:'+pct+'%"></i></div>'+
+    '<div class="habq"><button class="btn s g" data-hab-add="0.25">+ 250 ml</button><button class="btn s g" data-hab-add="0.5">+ 500 ml</button></div>'+
+    '<div class="mu" style="margin-top:6px">Sono: <b style="color:var(--tx)">'+(hj.sono?fmt(hj.sono)+' h':'–')+'</b> · '+sonoTxt+'</div>'+
+    '<div class="hbs"><div><div class="mu">Água · 7 dias</div>'+barras('agua',maxA,v=>v>=meta)+'</div><div><div class="mu">Sono · 7 dias</div>'+barras('sono',10,v=>v>=7&&v<=9)+'</div></div>'+
+    '<div class="mu" style="margin-bottom:10px">'+dica+'</div>';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-hab-add]');if(!b)return;
+  $('habAgua').value=Math.round(((parseFloat($('habAgua').value)||0)+parseFloat(b.dataset.habAdd))*100)/100;
+  document.querySelector('[data-hab="salvar"]').click()});
+
 function viewA(){
  const R=[...rts(me)];
  const hojeIso = hoje();
@@ -1285,6 +1328,7 @@ function viewA(){
  }
  renderProgressoCooperAluno();
  renderProgressoAnamneseAluno();
+ renderHabitos();
 
  if($('resumoSemana')) $('resumoSemana').innerHTML = resumoSemanaHTML();
  const _ds=['dom','seg','ter','qua','qui','sex','sab'][new Date().getDay()];
@@ -1319,7 +1363,8 @@ document.addEventListener('click', async e => {
     if(!D.habitos[me]) D.habitos[me] = {};
     D.habitos[me][hojeIso] = { agua, sono };
     await savePartial('habitos', me, D.habitos[me]);
-    alert('Hábitos salvos com sucesso!');
+    renderHabitos();
+    alert('Hábitos salvos!');
   }
 
   const bMsgCoach = e.target.closest('[data-msg-coach]');
@@ -2149,13 +2194,10 @@ function cardAluno(u, index, feito, mes, hojeStr){
             <span class="mu" style="font-weight:700">#${index + 1}</span>
             <h3 style="font-size:1.1rem">${esc(p.n)}</h3>
           </div>
-          <div style="margin-top:4px; font-size:0.85rem; display:flex; gap:10px; align-items:center">
-            <b style="color:var(--pri)">R$ ${fmt(p.valor || 0)}</b>
-            <span class="bd ${pago ? 'ok' : 'warn'}">${pago ? '✓ Pago' : '⚠️ Pendente'}</span>
-          </div>
           <div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px">
             <span class="bd ok">📊 Aderência: <b>${ad.pct}%</b> (${ad.treinosMes}/${ad.metaMes})</span>
             ${badgeTreino}
+            ${habBadges(u)}
           </div>
           ${avisoHtml}
           <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap">
@@ -2178,8 +2220,7 @@ function htmlListaAlunos(){
   const lista = Object.keys(D.perfis || {}).filter(u => {
     if(!norm(D.perfis[u].n).includes(busca)) return false;
     const pago = pagou(u, mes), ult = hist(u)[0];
-    if(filtroAlunosStatus === 'pagos' && !pago) return false;
-    if(filtroAlunosStatus === 'pendentes' && pago) return false;
+    if(filtroAlunosStatus === 'aviso' && !(D.avisosCoach && D.avisosCoach[u])) return false;
     if(filtroAlunosStatus === 'hoje' && !(ult && ult.d === hojeStr)) return false;
     return true;
   }).map((u, index) => ({u, index}));
@@ -2240,8 +2281,6 @@ function viewC(){
 
  let h = `
   <div class="coach-dash-header">
-    <div style="font-size:0.75rem; color:var(--mu); text-transform:uppercase; letter-spacing:0.06em; font-weight:700">Coach Performance</div>
-    <h3 style="font-size:1.15rem; margin:2px 0 10px">Painel de Treinamento</h3>
     <div class="coach-nav-tabs">
       <button class="coach-nav-tab ${coachTab==='inicio'?'on':''}" onclick="setCoachTab('inicio')">🏠 Início</button>
       <button class="coach-nav-tab ${coachTab==='alunos'?'on':''}" onclick="setCoachTab('alunos')">👥 Alunos (${totalAlunos})</button>
@@ -2252,42 +2291,33 @@ function viewC(){
  `;
 
  if(coachTab === 'inicio' && !open){
+   const hojeStr = hoje();
+   const treinouHoje = ids.filter(u => { const x = hist(u)[0]; return x && x.d === hojeStr; }).length;
+   const avisos = ids.filter(u => D.avisosCoach && D.avisosCoach[u]);
+   const parados = ids.map(u => { const x = hist(u)[0]; return {u, dias: x && x.d ? Math.floor((Date.parse(hojeStr) - Date.parse(x.d)) / 864e5) : null}; })
+     .filter(o => (o.dias === null || o.dias >= 7) && !avisos.includes(o.u));
+   const linha = (u, motivo) => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px"><div style="min-width:0"><b>${esc(D.perfis[u].n)}</b><div class="mu">${motivo}</div></div><button class="btn s g" style="width:auto;margin:0;padding:6px 14px" data-c="open" data-id="${esc(u)}">Abrir</button></div>`;
+   const itens = avisos.map(u => linha(u, '💬 ' + esc(String(D.avisosCoach[u].texto).slice(0, 90))))
+     .concat(parados.map(o => linha(o.u, o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias')));
    h += `
-    <div style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center">
-      <div>
-        <h2 style="font-size:1.3rem; margin-bottom:4px">Olá, Coach.</h2>
-        <p class="mu">Acompanhe sua operação de treinamento em tempo real.</p>
-      </div>
-      <button class="btn s g" onclick="exportarDadosCSV()">📥 Exportar CSV</button>
-    </div>
-    
     <div class="dashboard-kpi-grid">
-      <div class="kpi-card">
-        <span class="mu">Alunos ativos</span>
-        <b>${totalAlunos}</b>
-      </div>
-      <div class="kpi-card">
-        <span class="mu">Receita Prevista</span>
-        <b style="color:var(--pri)">R$ ${fmt(receitaEsperadaTotal)}</b>
-      </div>
-      <div class="kpi-card">
-        <span class="mu">Pendências</span>
-        <b style="color:var(--danger)">${pendenciasCount}</b>
-      </div>
-      <div class="kpi-card">
-        <span class="mu">Adesão média</span>
-        <b style="color:var(--ok)">${mediaAderencia}%</b>
-      </div>
+      <div class="kpi-card"><span class="mu">Alunos ativos</span><b>${totalAlunos}</b></div>
+      <div class="kpi-card"><span class="mu">Treinaram hoje</span><b style="color:var(--pri)">${treinouHoje}</b></div>
+      <div class="kpi-card"><span class="mu">Adesão média</span><b style="color:var(--ok)">${mediaAderencia}%</b></div>
+      <div class="kpi-card"><span class="mu">Avisos novos</span><b>${avisos.length}</b></div>
     </div>
+    <h2>Precisam de atenção</h2>
+    ${itens.join('') || '<div class="card vazio"><b>Tudo em dia</b><span class="mu">Nenhum aviso novo e nenhum aluno parado há 7 dias.</span></div>'}
+    <div style="margin-top:16px"><button class="btn s g" onclick="exportarDadosCSV()">📥 Exportar dados (CSV)</button></div>
    `;
  }
 
- if(coachTab === 'financeiro' || coachTab === 'inicio'){
+ if(coachTab === 'financeiro'){
    h+=`
     <div class="card" style="border-left: 3px solid var(--pri); margin-bottom: 20px;">
      <h3 style="color:var(--pri)">💰 Controlo Financeiro (${mesAtual})</h3>
      <p class="mu" style="margin-top:6px; font-size:0.86rem; line-height:1.5">
-      Recebido: <b style="color:var(--ok)">R$ ${fmt(receitaRecebidaTotal)}</b> de <b style="color:var(--tx)">R$ ${fmt(receitaEsperadaTotal)}</b> previstos.
+      Recebido: <b style="color:var(--ok)">R$ ${fmt(receitaRecebidaTotal)}</b> de <b style="color:var(--tx)">R$ ${fmt(receitaEsperadaTotal)}</b> previstos · <b style="color:var(--danger)">${pendenciasCount}</b> pendente(s).
      </p>
     </div>
    `;
@@ -2310,9 +2340,9 @@ function viewC(){
    }
  }
 
- if(coachTab === 'treinos' || coachTab === 'inicio'){
+ if(coachTab === 'treinos'){
    h += `
-    <h2>📁 Modelos Salvos (Templates)</h2>
+    <h2>Modelos de treino</h2>
    `;
 
    if(edTpl){
@@ -2351,16 +2381,12 @@ function viewC(){
    }
  }
 
- if(coachTab === 'alunos' || coachTab === 'inicio' || coachTab === 'treinos'){
+ if(coachTab === 'alunos'){
    h += `
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-      <h2 style="margin:0">👥 Lista de Alunos (${totalAlunos})</h2>
-    </div>
-
     <div style="margin-bottom: 12px; display: grid; gap: 8px;">
       <input class="t" id="buscaAlunosInput" autocomplete="off" placeholder="🔍 Pesquisar aluno por nome..." value="${esc(filtroAlunosBusca)}" oninput="filtroAlunosBusca=this.value; atualizarListaAlunos()">
       <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;">
-        ${[['todos','Todos'],['pagos','✓ Pagos'],['pendentes','⚠️ Pendentes'],['hoje','🔔 Treinaram Hoje']].map(([k, t]) =>
+        ${[['todos','Todos'],['hoje','🔔 Treinaram hoje'],['aviso','💬 Com aviso']].map(([k, t]) =>
           `<button class="muscle-chip ${filtroAlunosStatus===k?'on':''}" onclick="filtroAlunosStatus='${k}'; viewC()">${t}</button>`).join('')}
       </div>
     </div>
@@ -2386,7 +2412,6 @@ function viewC(){
      '<input type="checkbox" id="chkHabAnamnese" '+(anamHab?'checked':'')+' onchange="toggleAnamneseAluno(\''+u+'\', this.checked)" style="width:20px;height:20px;accent-color:var(--pri);cursor:pointer">' +
      '<label for="chkHabAnamnese" style="font-weight:700; cursor:pointer">Habilitar Anamnese / Reavaliação para este aluno</label>' +
      '</div>' +
-     '<div style="margin-bottom:10px; font-size:0.9rem"><b>Valor Mensalidade:</b> R$ <input type="number" style="max-width:100px; display:inline-block; padding:4px" value="'+(D.perfis[u].valor||0)+'" onchange="atualizarValorAluno(\''+u+'\', this.value)"></div>'+
      renderAnamnesePrePosHTML(anamList)+
      '</div>';
 
@@ -2750,6 +2775,11 @@ function gerarRelatorioPDF(id, btn){
     cards.push(pdfCard('Teste de Cooper (m)', `Evolução: <b style="color:${PDF_COR.dark}">${c1.dist-c0.dist>=0?'+':''}${c1.dist-c0.dist} m</b> · VO₂máx ${fmt(c0.vo2||0)} → ${fmt(c1.vo2||0)}`,
       pdfLineChart(cooperAsc.map(c=>dt(c.d)), [{name:'Distância', color:PDF_COR.dark, vals: cooperAsc.map(c=>c.dist)}], {fmtV:v=>Math.round(v), fmtY:v=>Math.round(v)})));
   }
+  const habP = habDias(id,10), hAg = habP.filter(d=>d.agua>0), hSo = habP.filter(d=>d.sono>0), mAg = metaAgua(id);
+  if(hAg.length >= 2) cards.push(pdfCard('Hidratação (L)', `Meta ${fmt(mAg)} L/dia · média ${fmt(hAg.reduce((t,d)=>t+d.agua,0)/hAg.length)} L · amarelo = meta batida`,
+    pdfBarChart(hAg.map(d=>dt(d.iso)), hAg.map(d=>d.agua), {fmtV:v=>fmt(v), colors: hAg.map(d=>d.agua>=mAg?PDF_COR.pri:PDF_COR.gris)})));
+  if(hSo.length >= 2) cards.push(pdfCard('Sono (horas)', `Ideal de 7 a 9 h · média ${fmt(hSo.reduce((t,d)=>t+d.sono,0)/hSo.length)} h`,
+    pdfLineChart(hSo.map(d=>dt(d.iso)), [{name:'Sono', color:PDF_COR.dark, vals: hSo.map(d=>d.sono)}], {min:0, max:10, fmtY:v=>Math.round(v)})));
   let graficosHTML = '';
   for(let i=0;i<cards.length;i+=2){
     graficosHTML += `<div class="pdf-avoid" style="display:flex;gap:20px;margin-bottom:16px;align-items:flex-start">${cards[i]}${cards[i+1] || '<div style="width:349px"></div>'}</div>`;
