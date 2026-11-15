@@ -739,6 +739,50 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 .tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 3px}
 .tabs button{border-top-width:3px}
 
+/* ===== Timer de exercício por tempo ===== */
+.ex-timer{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  background:var(--bg);
+  border:1.5px solid var(--pri);
+  border-radius:14px;
+  padding:8px 14px;
+  margin-top:8px;
+  font-variant-numeric:tabular-nums;
+  font-weight:800;
+  font-size:1.1rem;
+  color:var(--pri);
+  letter-spacing:.02em;
+}
+.ex-timer.ativo{ background:var(--pri-t); }
+.ex-timer.concluido{ border-color:var(--ok); color:var(--ok); background:var(--ok-t); }
+.ex-timer button{
+  background:var(--pill);
+  color:var(--tx);
+  border:0;
+  border-radius:9999px;
+  padding:5px 12px;
+  font-size:.8rem;
+  font-weight:700;
+  cursor:pointer;
+  font-family:inherit;
+}
+.ex-timer button.start{ background:var(--pri); color:var(--on-pri); }
+.ex-timer button.stop{ background:var(--danger-t); color:var(--danger); }
+
+/* ===== Badge de disponibilidade de treinos ===== */
+.treinos-disp-ok{ background:var(--ok-t); color:var(--ok); border-radius:12px; padding:6px 12px; font-size:.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+.treinos-disp-warn{ background:var(--wn-bg); color:var(--wn-tx); border-radius:12px; padding:6px 12px; font-size:.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+.treinos-disp-err{ background:var(--danger-t); color:var(--danger); border-radius:12px; padding:6px 12px; font-size:.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+
+/* ===== Sugestão corrida Cooper (coach) ===== */
+.cooper-suggestion{ background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(139,92,246,.08)); border:1px solid rgba(59,130,246,.35); border-radius:18px; padding:14px 16px; margin-bottom:12px; }
+.cooper-suggestion h4{ margin:0 0 8px; color:var(--acc); font-size:.95rem; }
+.cooper-suggestion .run-block{ background:var(--bg2); border-radius:12px; padding:8px 12px; margin-bottom:6px; font-size:.84rem; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.cooper-suggestion .run-block b{ color:var(--tx); }
+.cooper-suggestion .run-block .zone-badge{ background:var(--acc-t); color:var(--acc); font-weight:700; font-size:.75rem; padding:3px 8px; border-radius:9999px; white-space:nowrap; }
+
 /* ===== Hábitos ===== */
 .hab-bar{height:8px;border-radius:99px;background:var(--pill);overflow:hidden}
 .hab-bar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .4s}
@@ -1009,9 +1053,159 @@ function calcularPacesCooper(alunoId){
   return out;
 }
 
+/* ===== Sugestões de treino de corrida baseadas no Cooper ===== */
+function gerarSugestoesCorridaCooper(alunoId){
+  const paces = calcularPacesCooper(alunoId);
+  if(!paces) return null;
+  const cooper = ((D.cooper && D.cooper[alunoId]) || [])[0];
+  const vo2 = cooper ? cooper.vo2 : 0;
+  // Classificação por VO2máx
+  let nivel = 'iniciante';
+  if(vo2 >= 50) nivel = 'avancado';
+  else if(vo2 >= 42) nivel = 'intermediario';
+  else if(vo2 >= 35) nivel = 'basico';
+
+  const nivelTexto = { iniciante:'Iniciante', basico:'Básico', intermediario:'Intermediário', avancado:'Avançado' }[nivel];
+  const vo2Txt = vo2 > 0 ? fmt(vo2) : '–';
+
+  // Treinos sugeridos conforme nível
+  const planos = {
+    iniciante: [
+      { nome:'Caminhada + Corrida Leve', blocos:[{e:'Aquecimento caminhada',dist:'5 min',zona:'Z1'},{e:'Corrida leve contínua',dist:'10 min',zona:'Z2'},{e:'Volta à calma caminhada',dist:'5 min',zona:'Z1'}], obs:`Pace Z2 ref.: ${paces.Z2}` },
+      { nome:'Corrida Regenerativa', blocos:[{e:'Aquecimento',dist:'5 min',zona:'Z1'},{e:'Corrida regenerativa contínua',dist:'15 min',zona:'Z1'},{e:'Desaquecimento',dist:'3 min',zona:'Z1'}], obs:`Pace Z1 ref.: ${paces.Z1}` },
+      { nome:'Corrida Progressiva Iniciante', blocos:[{e:'Aquecimento',dist:'5 min',zona:'Z1'},{e:'Corrida aeróbica',dist:'12 min',zona:'Z2'},{e:'Trecho mais forte',dist:'3 min',zona:'Z3'},{e:'Desaquecimento',dist:'5 min',zona:'Z1'}], obs:`Alterne Z2 (${paces.Z2}) e Z3 (${paces.Z3})` }
+    ],
+    basico: [
+      { nome:'Corrida Aeróbica Base', blocos:[{e:'Aquecimento',dist:'5 min',zona:'Z1'},{e:'Corrida aeróbica contínua',dist:'20 min',zona:'Z2'},{e:'Desaquecimento',dist:'5 min',zona:'Z1'}], obs:`Pace Z2 ref.: ${paces.Z2}` },
+      { nome:'Fartlek Básico', blocos:[{e:'Aquecimento',dist:'5 min',zona:'Z1'},{e:'Fartlek: alterne 2min fácil / 1min forte',dist:'18 min',zona:'Z2'},{e:'Desaquecimento',dist:'5 min',zona:'Z1'}], obs:`Alterne Z2 (${paces.Z2}) e Z3 (${paces.Z3})` },
+      { nome:'Long Run Leve', blocos:[{e:'Aquecimento',dist:'5 min',zona:'Z1'},{e:'Long run aeróbico',dist:'30 min',zona:'Z2'},{e:'Desaquecimento',dist:'5 min',zona:'Z1'}], obs:`Pace confortável: ${paces.Z2}` }
+    ],
+    intermediario: [
+      { nome:'Tempo Run', blocos:[{e:'Aquecimento',dist:'10 min',zona:'Z1'},{e:'Corrida no limiar (Tempo)',dist:'20 min',zona:'Z3'},{e:'Desaquecimento',dist:'10 min',zona:'Z1'}], obs:`Pace limiar ref.: ${paces.Z3}` },
+      { nome:'Intervalado 4×4', blocos:[{e:'Aquecimento',dist:'10 min',zona:'Z1'},{e:'Intervalo 1 – alta intensidade',dist:'4 min',zona:'Z4'},{e:'Intervalo 2 – alta intensidade',dist:'4 min',zona:'Z4'},{e:'Intervalo 3 – alta intensidade',dist:'4 min',zona:'Z4'},{e:'Intervalo 4 – alta intensidade',dist:'4 min',zona:'Z4'},{e:'Desaquecimento',dist:'10 min',zona:'Z1'}], obs:`Pace Z4 ref.: ${paces.Z4} · rec. 3 min Z1 entre blocos` },
+      { nome:'Corrida Progressiva', blocos:[{e:'Aquecimento',dist:'5 min',zona:'Z1'},{e:'1º terço aeróbico',dist:'10 min',zona:'Z2'},{e:'2º terço moderado',dist:'10 min',zona:'Z3'},{e:'3º terço forte',dist:'10 min',zona:'Z4'},{e:'Desaquecimento',dist:'5 min',zona:'Z1'}], obs:`Pace final Z4: ${paces.Z4}` }
+    ],
+    avancado: [
+      { nome:'Vo2máx Intervalado 5×3', blocos:[{e:'Aquecimento',dist:'10 min',zona:'Z1'},{e:'Bloco 1 – VO2máx',dist:'3 min',zona:'Z5'},{e:'Bloco 2 – VO2máx',dist:'3 min',zona:'Z5'},{e:'Bloco 3 – VO2máx',dist:'3 min',zona:'Z5'},{e:'Bloco 4 – VO2máx',dist:'3 min',zona:'Z5'},{e:'Bloco 5 – VO2máx',dist:'3 min',zona:'Z5'},{e:'Desaquecimento',dist:'10 min',zona:'Z1'}], obs:`Pace Z5 ref.: ${paces.Z5} · rec. 3 min Z1 entre blocos` },
+      { nome:'Long Run com Surge', blocos:[{e:'Aquecimento',dist:'10 min',zona:'Z1'},{e:'Long run aeróbico',dist:'30 min',zona:'Z2'},{e:'Surge – aceleração 5×1 min',dist:'10 min',zona:'Z4'},{e:'Desaquecimento',dist:'10 min',zona:'Z1'}], obs:`Base Z2 (${paces.Z2}) · Surge Z4 (${paces.Z4})` },
+      { nome:'Corrida Tempo + Fartlek', blocos:[{e:'Aquecimento',dist:'10 min',zona:'Z1'},{e:'Tempo run',dist:'15 min',zona:'Z3'},{e:'Recuperação',dist:'5 min',zona:'Z1'},{e:'Fartlek livre',dist:'10 min',zona:'Z3'},{e:'Desaquecimento',dist:'10 min',zona:'Z1'}], obs:`Pace tempo: ${paces.Z3} · fartlek: ${paces.Z3}~${paces.Z4}` }
+    ]
+  };
+
+  return { nivel, nivelTexto, vo2Txt, paces, planos: planos[nivel] };
+}
+
+function htmlSugestoesCooper(alunoId){
+  const dados = gerarSugestoesCorridaCooper(alunoId);
+  if(!dados) return `<div class="mu" style="padding:8px 0; font-size:0.84rem">⚠️ Nenhum teste de Cooper registrado para este aluno. Habilite e registre o teste para ver sugestões personalizadas de corrida.</div>`;
+
+  const zonaCor = {Z1:'#6B7280',Z2:'#22C55E',Z3:'#3B82F6',Z4:'#F59E0B',Z5:'#EF4444'};
+
+  let h = `<div style="background:var(--acc-t); border-radius:12px; padding:10px 14px; margin-bottom:12px; font-size:0.84rem">
+    <b style="color:var(--acc)">🏃 Cooper: ${dados.vo2Txt} ml/kg/min · Nível ${dados.nivelTexto}</b>
+    <div class="mu" style="margin-top:4px">Z1: ${dados.paces.Z1} · Z2: ${dados.paces.Z2} · Z3: ${dados.paces.Z3} · Z4: ${dados.paces.Z4} · Z5: ${dados.paces.Z5}</div>
+  </div>`;
+
+  dados.planos.forEach((plano, idx) => {
+    h += `<div class="cooper-suggestion">
+      <h4>📋 Sugestão ${idx + 1}: ${esc(plano.nome)}</h4>
+      <div class="mu" style="font-size:0.78rem; margin-bottom:8px">💡 ${esc(plano.obs)}</div>`;
+    plano.blocos.forEach(b => {
+      h += `<div class="run-block">
+        <div><b>${esc(b.e)}</b> <span class="mu">· ${esc(b.dist)}</span></div>
+        <span class="zone-badge" style="background:${zonaCor[b.zona] || 'var(--acc)'}22; color:${zonaCor[b.zona] || 'var(--acc)'}; border:1px solid ${zonaCor[b.zona] || 'var(--acc)'}44">${b.zona}</span>
+      </div>`;
+    });
+    // Botão para criar rotina a partir da sugestão
+    const exJson = JSON.stringify(plano.blocos.map(b => ({e:b.e, dist:b.dist, zona:b.zona})));
+    h += `<button class="btn s t" style="margin-top:8px; width:100%" onclick="criarRotinaSugerida('${esc(alunoId)}','${esc(plano.nome)}',${exJson.replace(/'/g,"&#39;")})">➕ Criar rotina de corrida a partir desta sugestão</button>`;
+    h += `</div>`;
+  });
+  return h;
+}
+
+async function criarRotinaSugerida(alunoId, nome, blocos){
+  const dia = prompt('Dia da semana para esta corrida:', 'Segunda-feira');
+  if(!dia) return;
+  const r = { id: Date.now() + Math.random(), tipo:'corrida', n: nome, diaSemana: dia, ex: blocos.map(b => ({e:b.e, dist:b.dist, zona:b.zona})) };
+  if(!D.rotinas[alunoId]) D.rotinas[alunoId] = { rt: [] };
+  D.rotinas[alunoId].rt.push(r);
+  await savePartial('rotinas', alunoId, D.rotinas[alunoId]);
+  alert('Rotina de corrida "' + nome + '" criada para o aluno!');
+  view();
+}
+
 /* ===== Tempo por relógio real (resiste a tela bloqueada / aba em segundo plano) ===== */
 let restFim = 0, audioCtx = null, wakeLock = null;
 let somOn = localStorage.getItem('reis_som') !== '0';
+
+/* ===== Timer de exercício por tempo ===== */
+// exTimers[xi_si] = { fim: timestamp, interval: id, seg: totalSeg }
+const exTimers = {};
+
+function parseTempo(rTxt){
+  // Retorna segundos se o campo for por tempo (ex: "30 seg", "1 min 30 seg", "2min"), senão null
+  if(!rTxt) return null;
+  const t = String(rTxt).trim().toLowerCase();
+  // Padrões: "30s", "30seg", "30 seg", "1min", "1 min", "1:30", "1min30s", "1m30s", "90sec"
+  const soMin = t.match(/^(\d+)\s*(min|m)\s*(?:(\d+)\s*(?:seg?|s|sec))?$/);
+  if(soMin) return parseInt(soMin[1]) * 60 + (parseInt(soMin[3]) || 0);
+  const soSeg = t.match(/^(\d+)\s*(seg?|s|sec)$/);
+  if(soSeg) return parseInt(soSeg[1]);
+  const mmss2 = t.match(/^(\d+):(\d+)$/);
+  if(mmss2) return parseInt(mmss2[1]) * 60 + parseInt(mmss2[2]);
+  return null;
+}
+
+function chaveTimer(xi, si){ return xi + '_' + si; }
+
+function iniciarExTimer(xi, si, totalSeg){
+  const ch = chaveTimer(xi, si);
+  pararExTimer(xi, si);
+  const fim = Date.now() + totalSeg * 1000;
+  exTimers[ch] = { fim, seg: totalSeg };
+  exTimers[ch].interval = setInterval(() => {
+    const restante = Math.ceil((exTimers[ch].fim - Date.now()) / 1000);
+    const el = document.getElementById('extimer_' + ch);
+    if(!el){ pararExTimer(xi, si); return; }
+    if(restante <= 0){
+      pararExTimer(xi, si);
+      el.className = 'ex-timer concluido';
+      el.innerHTML = `<span>✅ Tempo concluído!</span><button onclick="resetExTimer(${xi},${si},${totalSeg})">↺ Reiniciar</button>`;
+      if(somOn){ bip(2); try{ navigator.vibrate && navigator.vibrate([300,100,300]); }catch(e){} }
+      // Marca série como feita automaticamente
+      if(W && W.ex[xi] && W.ex[xi].s[si]){
+        W.ex[xi].s[si].done = true;
+        saveActiveWorkout();
+      }
+    } else {
+      el.className = 'ex-timer ativo';
+      el.innerHTML = `<span>⏱ ${mmss(restante)}</span><button class="stop" onclick="pararExTimer(${xi},${si});document.getElementById('extimer_${ch}').className='ex-timer';document.getElementById('extimer_${ch}').innerHTML=timerHTMLIdle(${xi},${si},${totalSeg})">⏹ Parar</button>`;
+    }
+  }, 500);
+  const el = document.getElementById('extimer_' + ch);
+  if(el){
+    const restante = Math.ceil((fim - Date.now()) / 1000);
+    el.className = 'ex-timer ativo';
+    el.innerHTML = `<span>⏱ ${mmss(restante)}</span><button class="stop" onclick="pararExTimer(${xi},${si});document.getElementById('extimer_${ch}').className='ex-timer';document.getElementById('extimer_${ch}').innerHTML=timerHTMLIdle(${xi},${si},${totalSeg})">⏹ Parar</button>`;
+  }
+}
+
+function pararExTimer(xi, si){
+  const ch = chaveTimer(xi, si);
+  if(exTimers[ch] && exTimers[ch].interval) clearInterval(exTimers[ch].interval);
+  delete exTimers[ch];
+}
+
+function resetExTimer(xi, si, totalSeg){
+  const ch = chaveTimer(xi, si);
+  const el = document.getElementById('extimer_' + ch);
+  if(el){ el.className = 'ex-timer'; el.innerHTML = timerHTMLIdle(xi, si, totalSeg); }
+}
+
+function timerHTMLIdle(xi, si, totalSeg){
+  return `<span>⏱ ${mmss(totalSeg)}</span><button class="start" onclick="iniciarExTimer(${xi},${si},${totalSeg})">▶ Iniciar</button>`;
+}
 
 function durAtual(){ return W && W.ini ? Math.max(0, Math.floor((Date.now() - W.ini) / 1000)) : (W ? (W.dur || 0) : 0); }
 
@@ -1526,7 +1720,30 @@ function viewA(){
  const _ds=['dom','seg','ter','qua','qui','sex','sab'][new Date().getDay()];
  const _ehHoje=r=>r.diaSemana&&norm(r.diaSemana).startsWith(_ds);
  R.sort((a,b)=>(_ehHoje(b)?1:0)-(_ehHoje(a)?1:0));
- $('rt').innerHTML = (R.length?R.map(r=>{
+
+ // Indicador de disponibilidade de treinos para o aluno
+ const _anamAluno = getAnamneseList(me)[0];
+ const _sessoesAluno = _anamAluno && parseInt(_anamAluno.dias) ? parseInt(_anamAluno.dias) : null;
+ let _dispHTML = '';
+ if(R.length > 0 && _sessoesAluno){
+   if(R.length < _sessoesAluno){
+     _dispHTML = `<div class="card" style="border-left:3px solid var(--wn-tx); margin-bottom:14px; padding:12px 16px">
+       <div style="display:flex; align-items:center; gap:10px">
+         <span style="font-size:1.5rem">📋</span>
+         <div>
+           <b style="color:var(--wn-tx)">${R.length} treino${R.length>1?'s':''} disponível${R.length>1?'is':''} · você treina ${_sessoesAluno}×/semana</b>
+           <div class="mu" style="font-size:0.8rem; margin-top:2px">Faltam ${_sessoesAluno - R.length} treino${(_sessoesAluno - R.length)>1?'s':''} na sua ficha. Fale com seu treinador!</div>
+         </div>
+       </div>
+     </div>`;
+   } else {
+     _dispHTML = `<div style="margin-bottom:10px; display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--ok); font-weight:700">
+       <span>✅</span> ${R.length} treino${R.length>1?'s':''} na ficha · ${_sessoesAluno} sessões/semana — tudo ok!
+     </div>`;
+   }
+ }
+
+ $('rt').innerHTML = _dispHTML + (R.length?R.map(r=>{
    const isRun = r.tipo === 'corrida';
    const diaSemanaBadge = r.diaSemana ? `<span class="bd" style="background:var(--acc-t);color:var(--acc)">📅 ${esc(r.diaSemana)}</span>` : '';
    const _h=_ehHoje(r);return '<div class="card'+(_h?' hoje':'')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>'+(_h?'<span class="bd" style="background:var(--pri);color:var(--on-pri);margin-bottom:6px">Treino de hoje</span>':'')+
@@ -2103,18 +2320,36 @@ function serieRowHTML(xi, si, descansoSeg, antS){
   const kgV = s.kg!==undefined&&s.kg!==null ? s.kg : '';
   const rTxt = String(s.r === undefined || s.r === null ? '' : s.r).trim();
   const ehTempo = /\d\s*(seg|s|min|m)\b/i.test(rTxt), soNumero = /^\d+([\-–]\d+)?$/.test(rTxt);
+  const totalSeg = parseTempo(rTxt);
+  const ch = chaveTimer(xi, si);
   const metaTxt = [
     rTxt ? 'Meta: ' + esc(rTxt) + (soNumero ? ' reps' : '') : '',
     (s.rpe!==undefined&&s.rpe!=='') ? 'RPE ' + esc(s.rpe) : '',
     (antS[si] && antS[si].kg && String(antS[si].rf) !== '0') ? 'Última vez: ' + fmt(antS[si].kg) + ' kg × ' + esc(antS[si].rf !== undefined ? antS[si].rf : (antS[si].r || '?')) : ''
   ].filter(Boolean).join(' · ');
+
+  // Timer HTML para exercício por tempo
+  let timerHTML = '';
+  if(totalSeg !== null && totalSeg > 0){
+    const timerAtivo = exTimers[ch];
+    if(timerAtivo){
+      const restante = Math.max(0, Math.ceil((timerAtivo.fim - Date.now()) / 1000));
+      timerHTML = `<div class="ex-timer ativo" id="extimer_${ch}"><span>⏱ ${mmss(restante)}</span><button class="stop" onclick="pararExTimer(${xi},${si});document.getElementById('extimer_${ch}').className='ex-timer';document.getElementById('extimer_${ch}').innerHTML=timerHTMLIdle(${xi},${si},${totalSeg})">⏹ Parar</button></div>`;
+    } else if(s.done){
+      timerHTML = `<div class="ex-timer concluido" id="extimer_${ch}"><span>✅ Concluído</span><button onclick="resetExTimer(${xi},${si},${totalSeg})">↺ Reiniciar</button></div>`;
+    } else {
+      timerHTML = `<div class="ex-timer" id="extimer_${ch}">${timerHTMLIdle(xi, si, totalSeg)}</div>`;
+    }
+  }
+
   return `<div class="sr ${s.done?'d':''}">
           <button class="ty ${s.t==='A'?'tA':s.t==='F'?'tF':s.t==='D'?'tD':''}" onclick="toggleSerieTipo(${xi}, ${si})">${s.t||(si+1)}</button>
           <label class="sf"><span>Kg</span><input type="number" inputmode="decimal" step="0.5" value="${kgV}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></label>
-          <label class="sf"><span>${ehTempo ? 'Tempo' : 'Reps'}</span><input type="text" inputmode="${ehTempo ? 'text' : 'numeric'}" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
+          <label class="sf"><span>${ehTempo ? '⏱ Tempo' : 'Reps'}</span><input type="text" inputmode="${ehTempo ? 'text' : 'numeric'}" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
           <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:'')}" placeholder="${esc(s.rpe||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
           <button class="ck" aria-label="Concluir série" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
           ${metaTxt ? `<div class="sr-meta">${metaTxt}</div>` : ''}
+          ${timerHTML}
         </div>`;
 }
 
@@ -2718,6 +2953,21 @@ function cardAluno(u, index, feito, mes, hojeStr){
       <button class="btn s g" style="padding:4px 8px; font-size:0.7rem; margin:0" onclick="limparAvisoCoach('${u}')">Marcar Lido</button>
     </div>` : '';
 
+  // Badge de disponibilidade de treinos
+  const totalRotinas = rts(u).length;
+  const anam = getAnamneseList(u)[0];
+  const sessoesSemanais = anam && parseInt(anam.dias) ? parseInt(anam.dias) : 3;
+  let dispBadge = '';
+  if(totalRotinas === 0){
+    dispBadge = `<span class="treinos-disp-err">⚠️ Sem treinos cadastrados</span>`;
+  } else if(totalRotinas < sessoesSemanais){
+    dispBadge = `<span class="treinos-disp-warn">📋 ${totalRotinas}/${sessoesSemanais} treinos cadastrados — faltam ${sessoesSemanais - totalRotinas}</span>`;
+  } else if(totalRotinas === sessoesSemanais){
+    dispBadge = `<span class="treinos-disp-ok">✅ ${totalRotinas}/${sessoesSemanais} treinos — adequado</span>`;
+  } else {
+    dispBadge = `<span class="treinos-disp-ok">✅ ${totalRotinas} treinos · ${sessoesSemanais} sessões/sem.</span>`;
+  }
+
   return `<div class="card" style="border-left: 3px solid ${aviso || fezHoje ? 'var(--pri)' : 'var(--ln2)'}">
     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px">
       <div style="display:flex; gap:10px; align-items:flex-start; width: 100%">
@@ -2730,6 +2980,7 @@ function cardAluno(u, index, feito, mes, hojeStr){
           <div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px">
             <span class="bd ok">📊 Aderência: <b>${ad.pct}%</b> (${ad.treinosMes}/${ad.metaMes})</span>
             ${badgeTreino}
+            ${dispBadge}
             ${habBadges(u)}
           </div>
           ${avisoHtml}
@@ -2993,7 +3244,11 @@ function viewC(){
         • Z1: ${pacesCoach.Z1} | Z2: ${pacesCoach.Z2} | Z3: ${pacesCoach.Z3}<br>
         • Z4: ${pacesCoach.Z4} | Z5: ${pacesCoach.Z5}
       </div>` : '') +
-     '</div>';
+     '</div>' +
+     `<div class="card" style="border-left: 3px solid var(--acc)">
+       <h3 style="color:var(--acc); margin-bottom:12px">🗓️ Sugestões de Corrida (Baseadas no Cooper)</h3>
+       ${htmlSugestoesCooper(u)}
+     </div>`;
 
   h+='<h2>Rotinas de Treino</h2>';
   if(ed){
