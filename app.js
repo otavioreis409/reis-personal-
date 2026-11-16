@@ -3097,16 +3097,20 @@ function viewC(){
 
  const mediaAderencia = totalAlunos > 0 ? Math.round(somaAderencia / totalAlunos) : 0;
 
- let h = `
-  <div class="coach-dash-header">
-    <div class="coach-nav-tabs">
-      <button class="coach-nav-tab ${coachTab==='inicio'?'on':''}" onclick="setCoachTab('inicio')">🏠 Início</button>
-      <button class="coach-nav-tab ${coachTab==='alunos'?'on':''}" onclick="setCoachTab('alunos')">👥 Alunos (${totalAlunos})</button>
-      <button class="coach-nav-tab ${coachTab==='treinos'?'on':''}" onclick="setCoachTab('treinos')">🏋️ Treinos</button>
-      <button class="coach-nav-tab ${coachTab==='financeiro'?'on':''}" onclick="setCoachTab('financeiro')">💳 Financeiro</button><button class="coach-nav-tab ${coachTab==='ranking'?'on':''}" onclick="setCoachTab('ranking')">🏆 Ranking</button>
-    </div>
-  </div>
- `;
+ const navCoach = [
+   ['inicio','Início','🏠'], ['alunos','Alunos','👥'], ['treinos','Treinos','🏋️'],
+   ['financeiro','Financeiro','💳'], ['ranking','Ranking','🏆']
+ ];
+ const navCoachHTML = navCoach.map(([key,label,icon]) =>
+   `<button class="coach-nav-tab ${coachTab===key?'on':''}" data-coach-tab="${key}"><span aria-hidden="true">${icon}</span><span>${label}</span>${key==='alunos'?`<b>${totalAlunos}</b>`:''}</button>`
+ ).join('');
+ let h = `<div class="coach-app-layout">
+  <aside class="coach-sidebar" aria-label="Navegação do treinador">
+    <div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}
+    <div class="coach-sidebar-foot"><span class="coach-sync-dot"></span> Dados salvos</div>
+  </aside>
+  <div class="coach-content">
+    <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navCoachHTML}</div>`;
 
  if(coachTab === 'inicio' && !open){
    const hojeStr = hoje();
@@ -3121,30 +3125,51 @@ function viewC(){
    const linha = (u, motivo, acoes) => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px"><div style="min-width:0"><b>${esc(D.perfis[u].n)}</b><div class="mu">${motivo}</div></div><div style="display:flex;gap:6px;flex-shrink:0">${acoes || abrirBtn(u)}</div></div>`;
    const reav = ids.filter(u => !(D.anamneseHabilitada && D.anamneseHabilitada[u])).map(u => { const a = getAnamneseList(u)[0]; return {u, dias: a && a.d ? Math.floor((Date.parse(hojeStr) - Date.parse(a.d)) / 864e5) : null}; }).filter(o => o.dias === null || o.dias >= 60);
    const rank = ids.map(u => ({u, ...aderenciaAluno(u, mesAtual)})).filter(o => o.treinosMes > 0).sort((a, b) => b.treinosMes - a.treinosMes).slice(0, 5);
-   const itens = avisos.map(u => linha(u, '💬 ' + esc(String(D.avisosCoach[u].texto).slice(0, 90))))
-     .concat(parados.map(o => linha(o.u, o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias', abrirBtn(o.u) + btn('💬', `onclick="abrirWhats('${esc(o.u)}','sumiu')" title="Chamar no WhatsApp"`))));
-   h += `
+   const prioridades = avisos.map(u => ({u, tipo:'mensagem', texto:String(D.avisosCoach[u].texto).slice(0, 90), detalhe:'Mensagem nova'}))
+     .concat(parados.map(o => ({u, tipo:'inativo', texto:o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias', detalhe:'Acompanhamento'})))
+     .concat(reav.map(o => ({u:o.u, tipo:'avaliacao', texto:o.dias === null ? 'Ainda sem avaliação registrada' : 'Reavaliação há ' + o.dias + ' dias', detalhe:'Avaliação'})))
+     .filter((item, i, all) => all.findIndex(x => x.u === item.u) === i).slice(0, 8);
+   const prioridadeHTML = prioridades.map(item => `<div class="coach-priority-row">
+       <span class="coach-priority-icon ${item.tipo}">${item.tipo==='mensagem'?'💬':item.tipo==='avaliacao'?'📋':'◷'}</span>
+       <span class="coach-priority-main"><b>${esc(D.perfis[item.u].n)}</b><small>${esc(item.texto)}</small></span>
+       <span class="coach-priority-kind">${item.detalhe}</span>
+       ${item.tipo==='inativo'?`<button class="btn s g coach-contact" onclick="abrirWhats('${esc(item.u)}','sumiu')">Chamar</button>`:''}
+       ${item.tipo==='avaliacao' && D.anamneseHabilitada && D.anamneseHabilitada[item.u]?`<button class="btn s t coach-contact" onclick="toggleAnamneseAluno('${esc(item.u)}', true)">Liberar</button>`:''}
+       <button class="btn s g coach-open" data-c="open" data-id="${esc(item.u)}">Abrir</button>
+     </div>`).join('');
+   const agenda = ids.map(u => {
+     const treino = hist(u)[0];
+     return treino && treino.d === hojeStr ? {u, treino} : null;
+   }).filter(Boolean).slice(0, 3);
+   const pendenciasFinanceiras = ids.filter(u => !pagou(u, mesAtual));
+   h += `<div class="coach-page-heading"><div><span class="coach-eyebrow">${dtFull(hojeStr)}</span><h1>Visão geral</h1><p>Acompanhe o que precisa da sua atenção hoje.</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Novo aluno</button></div>
     <div class="dashboard-kpi-grid">
       <div class="kpi-card"><span class="mu">Alunos ativos</span><b>${totalAlunos}</b></div>
       <div class="kpi-card"><span class="mu">Treinaram hoje</span><b style="color:var(--pri)">${treinouHoje}</b></div>
       <div class="kpi-card"><span class="mu">Adesão média</span><b style="color:var(--ok)">${mediaAderencia}%</b></div>
-      <div class="kpi-card"><span class="mu">Mensagens novas</span><b>${avisos.length}</b></div>
+      <div class="kpi-card"><span class="mu">Pendências</span><b style="color:${avisos.length + pendenciasCount + reav.length ? 'var(--wn-tx)' : 'var(--ok)'}">${avisos.length + pendenciasCount + reav.length}</b></div>
     </div>
-    <h2>Precisam de atenção</h2>
-    ${itens.join('') || '<div class="card vazio"><b>Tudo em dia</b><span class="mu">Nenhuma mensagem nova e nenhum aluno parado há 7 dias.</span></div>'}
-    ${reav.length ? `<h2>Reavaliação (a cada 60 dias)</h2>` + reav.map(o => linha(o.u, o.dias === null ? 'Ainda sem avaliação registrada' : 'Última avaliação há ' + o.dias + ' dias',
-       btn('Liberar', `onclick="toggleAnamneseAluno('${esc(o.u)}', true)"`, 't') + btn('💬', `onclick="abrirWhats('${esc(o.u)}','reavaliar')" title="Avisar no WhatsApp"`))).join('') : ''}
-    ${rank.length ? `<h2>Ranking do mês</h2><div class="card">` + rank.map((o, i) => `<div style="display:flex;justify-content:space-between;padding:6px 0;${i ? 'border-top:1px solid var(--ln)' : ''}"><span>${['🥇','🥈','🥉','4º','5º'][i]} <b>${esc(D.perfis[o.u].n)}</b></span><span class="mu">${o.treinosMes} treinos · ${o.pct}%</span></div>`).join('') + `</div>` : ''}
-    <h2>Dados e backup</h2>
-    <div class="card">
-      <div class="mu" style="margin-bottom:10px">${ultBk ? 'Último backup: <b style="color:var(--tx)">' + dtFull(ultBk) + '</b>' + (diasBk >= 7 ? ' · <span style="color:var(--wn-tx)">há ' + diasBk + ' dias, vale atualizar</span>' : '') : '<span style="color:var(--wn-tx)">Você ainda não fez nenhum backup neste aparelho.</span>'}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <button class="btn s t" onclick="baixarBackup()">💾 Baixar backup</button>
-        <button class="btn s g" onclick="document.getElementById('arqBackup').click()">♻️ Restaurar</button>
-      </div>
-      <input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">
-      <button class="btn s g" style="margin-top:8px" onclick="exportarDadosCSV()">📥 Exportar planilha (CSV)</button>
-      <button class="btn s g" style="margin-top:8px" onclick="abrirModalTrocarSenhaCoach()">🔑 Trocar senha do painel</button>
+    <div class="coach-dashboard-grid">
+      <section class="coach-priority-panel"><div class="coach-panel-heading"><div><h2>Prioridades de hoje</h2><p>Alunos que podem precisar da sua atenção</p></div><button class="btn s g" onclick="setCoachTab('alunos')">Ver alunos</button></div>
+        ${prioridadeHTML || '<div class="coach-empty"><b>Tudo em dia</b><span>Nenhuma mensagem, treino atrasado ou reavaliação pendente.</span></div>'}
+      </section>
+      <aside class="coach-dashboard-rail">
+        <section class="coach-rail-panel"><div class="coach-panel-heading"><h3>Treinaram hoje</h3><span>${treinouHoje}</span></div>
+          ${agenda.length ? agenda.map(o=>`<button class="coach-agenda-row" data-c="open" data-id="${esc(o.u)}"><span class="coach-agenda-check">✓</span><span><b>${esc(D.perfis[o.u].n)}</b><small>${esc(o.treino.n || 'Treino concluído')} · ${dt(o.treino.d)}</small></span><span class="coach-row-arrow">›</span></button>`).join('') : '<div class="coach-rail-empty">Os treinos concluídos hoje aparecerão aqui.</div>'}
+        </section>
+        <section class="coach-rail-panel coach-finance-panel"><div class="coach-panel-heading"><h3>Financeiro do mês</h3><button class="btn s g" onclick="setCoachTab('financeiro')">Abrir</button></div>
+          <b class="coach-finance-total">R$ ${fmt(receitaRecebidaTotal)} <small>/ R$ ${fmt(receitaEsperadaTotal)}</small></b><div class="coach-finance-track"><i style="width:${receitaEsperadaTotal ? Math.min(100, Math.round(receitaRecebidaTotal / receitaEsperadaTotal * 100)) : 0}%"></i></div><small class="coach-finance-caption">${totalAlunos-pendenciasCount} pagos · ${pendenciasCount} pendentes</small>
+        </section>
+        <section class="coach-rail-panel coach-tools-panel"><h3>Acesso rápido</h3>
+          <button onclick="setCoachTab('treinos')">🏋️ <span>Criar treino a partir de modelo</span><b>›</b></button>
+          <button onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
+          <button onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
+          <button onclick="exportarDadosCSV()">📥 <span>Exportar planilha</span><b>›</b></button>
+          <button onclick="abrirModalTrocarSenhaCoach()">🔑 <span>Trocar senha do painel</span><b>›</b></button>
+          <input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">
+          <small>${ultBk ? 'Último backup: '+dtFull(ultBk)+(diasBk>=7?' · atualizar recomendado':'') : 'Ainda não há backup neste aparelho.'}</small>
+        </section>
+      </aside>
     </div>
    `;
  }
@@ -3177,6 +3202,18 @@ function viewC(){
      }).join('');
      h += `</table></div>`;
    }
+ }
+
+ if(coachTab !== 'inicio' && coachTab !== 'financeiro' && coachTab !== 'treinos' && coachTab !== 'alunos' && coachTab !== 'ranking'){
+   const ultBk = localStorage.getItem('reis_ultimo_backup') || '';
+   h += `<section class="coach-rail-panel coach-tools-panel"><h3>Dados e segurança</h3>
+     <button onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
+     <button onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
+     <button onclick="exportarDadosCSV()">📥 <span>Exportar planilha</span><b>›</b></button>
+     <button onclick="abrirModalTrocarSenhaCoach()">🔑 <span>Trocar senha do painel</span><b>›</b></button>
+     <input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">
+     <small>${ultBk ? 'Último backup: '+dtFull(ultBk) : 'Ainda não há backup neste aparelho.'}</small>
+   </section>`;
  }
 
  if(coachTab === 'treinos'){
@@ -3258,7 +3295,10 @@ if(open && D.perfis[open]){
   else if(profTab === 'chat')       h += htmlPerfilChat(u);
   else                              h += htmlPerfilHistorico(u);
  }
- $('vt').innerHTML = h;
+ $('vt').innerHTML = open && D.perfis[open] ? h : h + '</div></div>';
+ $('vt').querySelectorAll('[data-coach-tab]').forEach(btn => {
+   btn.onclick = () => setCoachTab(btn.dataset.coachTab);
+ });
 }
 
 async function toggleCheck(u, status){
