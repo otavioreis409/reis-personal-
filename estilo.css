@@ -764,6 +764,56 @@ body.is-coach .coach-mobile-nav{scrollbar-width:none}
 @media(max-width:780px){body.is-coach .coach-app-layout{display:block}body.is-coach .coach-sidebar{display:none}body.is-coach .coach-content{padding:4px 0 20px}body.is-coach .coach-app-layout:has(> .coach-sidebar) .coach-content>.coach-mobile-nav{display:flex}body.is-coach .coach-mobile-nav{position:sticky;top:73px;z-index:4;margin:0 -1px 18px;padding:8px 2px}body.is-coach .coach-mobile-nav>[data-coach-tab]{border-radius:999px}body.is-coach main{padding:12px 16px}main{padding:18px 16px}}
 @media(max-width:580px){.top{padding-left:16px;padding-right:16px}.hero{padding:18px;border-radius:20px}.tabs{gap:0;padding-left:5px;padding-right:5px}.tabs button{min-width:0;padding-left:2px;padding-right:2px;font-size:.66rem}body.is-coach main{padding:10px 12px}body.is-coach .coach-page-heading h1{font-size:1.55rem}body.is-coach .coach-priority-panel,body.is-coach .coach-rail-panel{border-radius:14px}body.is-coach .coach-mobile-nav{top:68px}}
 
+/* ===== Diagramação do progresso e ranking do aluno ===== */
+body:not(.is-coach) #v2,body:not(.is-coach) #v4{max-width:960px;margin:0 auto}
+body:not(.is-coach) .student-kicker{display:block;margin-bottom:5px;color:var(--mu);font-size:.62rem;font-weight:800;letter-spacing:.12em}
+body:not(.is-coach) .progress-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:2px 0 20px}
+body:not(.is-coach) .progress-heading h2{margin:0;font-family:var(--fh);font-size:1.5rem;letter-spacing:-.04em}
+body:not(.is-coach) .progress-heading p,body:not(.is-coach) .ranking-page-heading p{margin:5px 0 0;color:var(--mu);font-size:.8rem}
+body:not(.is-coach) #btnRelatorio{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:42px;margin:0;padding:9px 13px;border-radius:12px;box-shadow:none;font-size:.74rem;white-space:nowrap}
+body:not(.is-coach) .progress-filter{display:grid;gap:6px;margin-bottom:12px}
+body:not(.is-coach) .progress-filter label{font-size:.7rem!important;font-weight:700}
+body:not(.is-coach) .progress-filter select{min-height:44px;border:1px solid var(--ln2);border-radius:12px;background:var(--bg2);padding:0 12px;color:var(--tx);font:inherit}
+body:not(.is-coach) #v2 .progress-stats{gap:10px;margin:0 0 12px}
+body:not(.is-coach) #v2 .progress-stats>div{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:96px;padding:14px;border:1px solid var(--ln);border-radius:16px;background:var(--bg2);box-shadow:none;text-align:left}
+body:not(.is-coach) #v2 .progress-stats b{font-family:var(--fd);font-size:1.75rem;line-height:1.05}
+body:not(.is-coach) #v2 .progress-stats span{margin-top:6px;font-size:.68rem;line-height:1.3}
+body:not(.is-coach) #v2 .progress-chart{padding:17px;border:1px solid var(--ln);border-radius:17px;background:var(--bg2)}
+body:not(.is-coach) #v2 .progress-chart h4{margin:0 0 13px!important;font-size:.86rem}
+body:not(.is-coach) #v2 #cooperProgressoContainer>h2,body:not(.is-coach) #v2 #anamneseProgressoContainer>h2{margin:28px 0 10px!important;font-family:var(--fh);font-size:1.1rem;letter-spacing:-.025em}
+body:not(.is-coach) #v2 #cpHistoryCard,body:not(.is-coach) #v2 #anamHistoryCard{border-radius:16px}
+body:not(.is-coach) .ranking-page-heading{margin:2px 0 18px}
+body:not(.is-coach) .ranking-page-heading h2{margin:0;font-family:var(--fh);font-size:1.5rem;letter-spacing:-.04em}
+body:not(.is-coach) #rankAlunoBox{display:grid;gap:18px}
+body:not(.is-coach) #rankAlunoBox .rank-explainer{margin:0;padding:14px 16px;border:1px solid var(--ln);border-left:3px solid var(--pri);border-radius:14px;background:var(--bg2)}
+body:not(.is-coach) #rankAlunoBox .rank-explainer .mu{font-size:.73rem;line-height:1.5}
+body:not(.is-coach) #rankAlunoBox .rank-section{display:grid;gap:9px;min-width:0}
+body:not(.is-coach) #rankAlunoBox .rank-section-heading{grid-column:1/-1;margin:0 0 2px}
+body:not(.is-coach) #rankAlunoBox .rank-section-heading h2{margin:0;font-family:var(--fh);font-size:1rem;letter-spacing:-.025em}
+body:not(.is-coach) #rankAlunoBox .rank-invite-card,body:not(.is-coach) #rankAlunoBox .rank-group-card,body:not(.is-coach) #rankAlunoBox .rank-create-card{margin:0;padding:16px;border:1px solid var(--ln);border-radius:16px;background:var(--bg2)}
+body:not(.is-coach) #rankAlunoBox .rank-invite-card>b{display:block;font-size:.9rem}
+body:not(.is-coach) #rankAlunoBox .rank-invite-card>.mu{display:block;margin-top:3px}
+body:not(.is-coach) #rankAlunoBox .rank-group-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+body:not(.is-coach) #rankAlunoBox .rank-group-heading h3,body:not(.is-coach) #rankAlunoBox .rank-create-card h3{margin:0;font-family:var(--fh);font-size:.94rem;letter-spacing:-.02em}
+body:not(.is-coach) #rankAlunoBox .rank-member-count{padding:5px 9px;border:1px solid var(--ln);border-radius:99px;color:var(--mu2);font-size:.65rem;white-space:nowrap}
+body:not(.is-coach) #rankAlunoBox .rank-your-position{display:flex;align-items:center;gap:7px;margin-bottom:10px;color:var(--mu);font-size:.72rem}
+body:not(.is-coach) #rankAlunoBox .rank-your-position b{color:var(--pri);font-size:1rem}
+body:not(.is-coach) #rankAlunoBox .rank-members{display:grid;gap:0}
+body:not(.is-coach) #rankAlunoBox .rank-member-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--ln);font-size:.74rem}
+body:not(.is-coach) #rankAlunoBox .rank-member-row>span:first-child{min-width:0}
+body:not(.is-coach) #rankAlunoBox .rank-member-points{color:var(--mu2);font-size:.69rem;white-space:nowrap}
+body:not(.is-coach) #rankAlunoBox .rank-group-hint{margin-top:10px;color:var(--mu);font-size:.68rem;line-height:1.45}
+body:not(.is-coach) #rankAlunoBox .rank-group-card select{min-height:40px;border:1px solid var(--ln2);border-radius:10px;background:var(--bg);color:var(--tx);padding:0 9px;font:inherit}
+body:not(.is-coach) #rankAlunoBox .rank-leave-button{margin:12px 0 0;padding:7px 11px;min-height:34px;border-radius:10px;font-size:.68rem}
+body:not(.is-coach) #rankAlunoBox .rank-empty{margin:0;padding:15px;border:1px dashed var(--ln2);border-radius:14px}
+body:not(.is-coach) #rankAlunoBox .rank-create-card{display:grid;gap:9px;border-style:dashed}
+body:not(.is-coach) #rankAlunoBox .rank-create-card p{margin:0;font-size:.71rem}
+body:not(.is-coach) #rankAlunoBox .rank-create-card input{min-height:42px;margin:0!important;border-radius:10px}
+body:not(.is-coach) #rankAlunoBox .rank-create-card .btn{min-height:42px;margin:0!important;border-radius:11px;font-size:.78rem}
+body:not(.is-coach) #rankAlunoBox .rank-create-card .rank-group-hint{margin:0}
+@media(min-width:720px){body:not(.is-coach) #rankAlunoBox .rank-groups{grid-template-columns:repeat(2,minmax(0,1fr))}body:not(.is-coach) #rankAlunoBox .rank-create-card{align-content:start}}
+@media(max-width:520px){body:not(.is-coach) .progress-heading{align-items:flex-start;flex-direction:column;gap:11px}body:not(.is-coach) #btnRelatorio{align-self:flex-start}body:not(.is-coach) #v2 .progress-stats{gap:6px}body:not(.is-coach) #v2 .progress-stats>div{min-height:80px;padding:9px 7px}body:not(.is-coach) #v2 .progress-stats b{font-size:1.35rem}body:not(.is-coach) #v2 .progress-stats span{font-size:.59rem}body:not(.is-coach) #rankAlunoBox .rank-invites,body:not(.is-coach) #rankAlunoBox .rank-groups{grid-template-columns:1fr}body:not(.is-coach) #rankAlunoBox .rank-section-heading{grid-column:auto}}
+
 /* ===== Melhorias de experiência ===== */
 :focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:8px}
 button:focus-visible,.btn:focus-visible{outline-offset:3px}

@@ -1107,13 +1107,13 @@ function renderRankingAluno(){
     return;
   }
   const mes = mesAt();
-  const minhaParte = `<div class="card" style="margin-bottom:12px">
+  const minhaParte = `<div class="card rank-explainer">
     <div class="mu">Pontuação do mês: ${Math.round(RANK_PESO_ADESAO*100)}% adesão à meta + ${Math.round(RANK_PESO_CARGA*100)}% evolução de força (1RM estimado). Zera todo dia 1.</div>
   </div>`;
 
   const convites = convitesRecebidos(me).map(c => {
     const g = D.grupos[c.grupoId];
-    return `<div class="card">
+    return `<div class="card rank-invite-card">
       <b>${esc(g ? g.nome : 'Grupo removido')}</b>
       <div class="mu">Convite de ${esc(primeiroNome(c.de))}</div>
       ${g ? `<div style="display:flex;gap:6px;margin-top:10px">
@@ -1134,31 +1134,32 @@ function renderRankingAluno(){
            <select class="t" id="sel_conv_${g.id}" style="flex:1">${candidatos.map(u => `<option value="${u}">${esc(primeiroNome(u))}</option>`).join('')}</select>
            <button class="btn s t" onclick="convidarAGrupo('${g.id}', document.getElementById('sel_conv_${g.id}').value)">Convidar</button>
          </div>` : '';
-    return `<div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center">
+    return `<div class="card rank-group-card">
+      <div class="rank-group-heading">
         <h3>${esc(g.nome)}</h3>
-        <span class="mu">${(g.membros || []).length}/${GRUPO_MAX}</span>
+        <span class="rank-member-count">${(g.membros || []).length}/${GRUPO_MAX} alunos</span>
       </div>
-      ${(() => { const p = rg.findIndex(r => r.u === me) + 1; return p ? `<div class="mu" style="margin-top:6px">Você está em <b style="color:var(--tx)">${p}º</b> de ${rg.length} neste grupo</div>` : ''; })()}
-      ${rg.map(r => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--ln)">
+      ${(() => { const p = rg.findIndex(r => r.u === me) + 1; return p ? `<div class="rank-your-position">Sua posição <b>${p}º</b> de ${rg.length}</div>` : ''; })()}
+      <div class="rank-members">${rg.map(r => `<div class="rank-member-row">
         <span>${r.posicao}º <b>${esc(primeiroNome(r.u))}</b>${r.u === me ? ' <span class="mu">(você)</span>' : ''}</span>
-        <span class="mu">${r.score} pts</span></div>`).join('')}
+        <span class="rank-member-points">${r.score} pts</span></div>`).join('')}</div>
       ${convidar}
-      ${(g.membros || []).length <= GRUPO_MIN - 1 ? '<div class="mu" style="margin-top:8px">Convide pelo menos 1 colega para o grupo ter disputa.</div>' : ''}
-      <button class="btn s g" style="margin-top:10px" onclick="sairDoGrupo('${g.id}')">Sair do grupo</button>
+      ${(g.membros || []).length <= GRUPO_MIN - 1 ? '<div class="rank-group-hint">Convide pelo menos 1 colega para começar a disputa.</div>' : ''}
+      <button class="btn s g rank-leave-button" onclick="sairDoGrupo('${g.id}')">Sair do grupo</button>
     </div>`;
   }).join('');
 
   box.innerHTML = minhaParte
-    + (convites ? '<h2>Convites recebidos</h2>' + convites : '')
-    + '<h2>Meus grupos</h2>'
-    + (grupos || '<p class="mu">Você ainda não está em nenhum grupo.</p>')
-    + `<div class="card" style="margin-top:12px">
+    + (convites ? '<section class="rank-section rank-invites"><div class="rank-section-heading"><span class="student-kicker">CONVITES</span><h2>Convites recebidos</h2></div>' + convites + '</section>' : '')
+    + '<section class="rank-section rank-groups"><div class="rank-section-heading"><span class="student-kicker">JUNTOS É MAIS DIVERTIDO</span><h2>Meus grupos</h2></div>'
+    + (grupos || '<p class="mu rank-empty">Você ainda não está em nenhum grupo.</p>')
+    + `<div class="card rank-create-card">
          <h3>Criar grupo</h3>
-         <input class="t" id="grupoNomeInput" placeholder="Nome do grupo (ex: Gym rats do bairro)" style="margin-top:8px">
-         <button class="btn t" style="margin-top:10px" onclick="criarGrupoAluno()">Criar grupo</button>
-         <div class="mu" style="margin-top:8px">Você pode convidar de ${GRUPO_MIN - 1} a ${GRUPO_MAX - 1} colegas.</div>
-       </div>`;
+         <p class="mu">Monte um grupo e convide seus colegas para competir.</p>
+         <input class="t" id="grupoNomeInput" placeholder="Nome do grupo (ex: Gym rats do bairro)">
+         <button class="btn t" onclick="criarGrupoAluno()">Criar grupo</button>
+         <div class="mu rank-group-hint">Você pode convidar de ${GRUPO_MIN - 1} a ${GRUPO_MAX - 1} colegas.</div>
+       </div></section>`;
 }
 
 async function criarGrupoAluno(){

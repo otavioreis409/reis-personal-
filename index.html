@@ -117,12 +117,13 @@
  </section>
  <section id="v1" hidden><h2>Histórico</h2><div id="hs"></div></section>
  <section id="v2" hidden>
-  <h2>Progresso da Musculação</h2>
-  <button class="btn t" id="btnRelatorio" style="margin-bottom:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px" onclick="if(me&&D.perfis[me])gerarRelatorioPDF(me,this)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="ic-inline" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Baixar meu relatório (PDF)</button>
-  <label class="mu" style="font-size:.75rem;display:block;margin-bottom:6px">Exercício</label>
-  <select id="sel"></select>
-  <div class="st"><div><b id="p1">–</b><span class="mu">Melhor 1RM est.</span></div><div><b id="p2">–</b><span class="mu">Maior carga</span></div><div><b id="p3">–</b><span class="mu">Treinos</span></div></div>
-  <div class="card" id="ch"></div>
+  <div class="progress-heading">
+   <div><span class="student-kicker">EVOLUÇÃO</span><h2>Progresso da Musculação</h2><p>Acompanhe suas cargas e veja sua evolução ao longo do tempo.</p></div>
+   <button class="btn g" id="btnRelatorio" onclick="if(me&&D.perfis[me])gerarRelatorioPDF(me,this)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="ic-inline" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Baixar relatório</button>
+  </div>
+  <div class="progress-filter"><label class="mu" for="sel">Exercício</label><select id="sel"></select></div>
+  <div class="st progress-stats"><div><b id="p1">–</b><span class="mu">Melhor 1RM estimado</span></div><div><b id="p2">–</b><span class="mu">Maior carga</span></div><div><b id="p3">–</b><span class="mu">Treinos</span></div></div>
+  <div class="card progress-chart" id="ch"></div>
 
   <div id="cooperProgressoContainer" hidden>
     <h2 style="margin-top:24px">🏃 Evolução do Teste de Cooper & Zonas</h2>
@@ -146,7 +147,7 @@
   </div>
 </section>
 <section id="v4" hidden>
-  <h2>Ranking do mês</h2>
+  <div class="ranking-page-heading"><span class="student-kicker">DESAFIO DO MÊS</span><h2>Ranking</h2><p>Convide colegas e acompanhe a disputa nos seus grupos.</p></div>
   <div id="rankAlunoBox"></div>
 </section>
  <section id="vt" hidden></section>
