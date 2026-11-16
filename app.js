@@ -1069,6 +1069,12 @@ const GRUPO_MIN = 2, GRUPO_MAX = 10;
 const primeiroNome = u => (((D.perfis[u] || {}).n) || '—').split(' ')[0];
 const gruposDoAluno = u => Object.values(D.grupos || {}).filter(g => (g.membros || []).includes(u));
 const convitesRecebidos = u => Object.values(D.convites || {}).filter(c => c.para === u && c.status === 'pendente');
+function limparConvitesDeGruposRemovidos(u){
+  const removidos = Object.values(D.convites || {}).filter(c => c.para === u && c.status === 'pendente' && !D.grupos[c.grupoId]);
+  if(!removidos.length) return;
+  removidos.forEach(c => delete D.convites[c.id]);
+  savePartial('convites');
+}
 
 
 function rankingVisualHTML(geral, eu){
@@ -1095,6 +1101,7 @@ function rankingVisualHTML(geral, eu){
 }
 function renderRankingAluno(){
   const box = $('rankAlunoBox'); if(!box || !me) return;
+  limparConvitesDeGruposRemovidos(me);
   if(!(D.rankingHabilitado && D.rankingHabilitado[me])){
     box.innerHTML = '<div class="card vazio"><b>Ranking ainda não liberado</b><span class="mu">Fale com seu treinador para participar.</span></div>';
     return;
@@ -1190,12 +1197,13 @@ async function responderConvite(id, aceitar){
     else { g.membros.push(me); c.status = 'aceito'; await savePartial('grupos', g.id, g); }
   } else {
     delete D.convites[id];
-    await savePartial('convites', id, null);
+    await savePartial('convites');
     renderRankingAluno();
     return;
   }
   if(c.status === 'recusado') delete D.convites[id];
-  await savePartial('convites', id, c.status === 'recusado' ? null : c);
+  if(c.status === 'recusado') await savePartial('convites');
+  else await savePartial('convites', id, c);
   renderRankingAluno();
 }
 
