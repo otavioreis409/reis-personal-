@@ -272,5 +272,82 @@ window.CATALOGO_TREINOS_PRONTOS = [
     exercicios:[
       ['Agachamento com Elásticos','Pernas',3,'10-15'],['Levantamento Terra Sumô com Elásticos','Pernas',3,'8-12'],['Elevação de Quadril com Banda','Glúteos',3,'10-15'],['Flexão de Pernas Sentado com Banda','Pernas',2,'10-15'],['Bom Dia com Banda','Pernas',2,'10-15'],['Elevação de Panturrilha com Banda','Panturrilhas',2,'12-20']
     ]
+  },
+  {
+    id:'corpo-todo-intermediario-c', nome:'Corpo todo C · halteres e cabos', objetivo:'Geral', nivel:'Intermediário', dias:3, grupo:'Corpo todo', equipamentos:'Academia', diaSemana:'Sexta-feira',
+    resumo:'Terceira opção de corpo todo, com variações de halteres e cabos para alternar na semana.',
+    exercicios:[
+      ['Agachamento com Halteres','Pernas',3,'8-12'],['Supino com Halteres e Pegada Neutra','Peitoral',3,'8-12'],['Remada Unilateral com Halter','Costas',3,'8-12'],['Cadeira Flexora Sentada','Pernas',2,'10-15'],['Desenvolvimento de Ombros com Halteres','Ombros',2,'8-12'],['Abdominal na Polia','Abdômen',2,'10-15']
+    ]
+  },
+  {
+    id:'corpo-todo-halteres-a', nome:'Corpo todo · halteres A', objetivo:'Hipertrofia', nivel:'Iniciante', dias:3, grupo:'Corpo todo', equipamentos:'Academia', diaSemana:'Segunda-feira',
+    resumo:'Sessão de corpo todo com halteres e exercícios simples para ajustar a carga individualmente.',
+    exercicios:[
+      ['Agachamento com Halteres','Pernas',3,'8-12'],['Supino com Halteres','Peitoral',3,'8-12'],['Remada Curvada com Dois Halteres','Costas',3,'8-12'],['Elevação de Quadril','Glúteos',2,'10-15'],['Elevação Lateral com Halteres','Ombros',2,'10-15'],['Prancha','Abdômen',2,'20-40 s']
+    ]
+  },
+  {
+    id:'empurrar-halteres-b', nome:'Empurrar B · halteres', objetivo:'Hipertrofia', nivel:'Intermediário', dias:3, grupo:'Peito, ombros e tríceps', equipamentos:'Academia', diaSemana:'Quinta-feira',
+    resumo:'Variação de peito, ombros e tríceps para alternar com uma sessão de puxar.',
+    exercicios:[
+      ['Supino com Halteres e Pegada Neutra','Peitoral',3,'8-12'],['Supino Inclinado com Halteres','Peitoral',3,'8-12'],['Desenvolvimento de Ombros com Halteres','Ombros',3,'8-12'],['Elevação Lateral com Halteres','Ombros',2,'12-15'],['Extensão de Tríceps Declinada com Halteres','Tríceps',3,'10-15']
+    ]
+  },
+  {
+    id:'puxar-pulley-b', nome:'Puxar B · cabos e halteres', objetivo:'Hipertrofia', nivel:'Intermediário', dias:3, grupo:'Costas e braços', equipamentos:'Academia', diaSemana:'Quarta-feira',
+    resumo:'Alterna puxadas e remadas, com acessórios para bíceps e deltoide posterior.',
+    exercicios:[
+      ['Puxada no Pulley com Barra V','Costas',3,'8-12'],['Remada Sentada no Pulley','Costas',3,'8-12'],['Remada Curvada com Dois Halteres','Costas',2,'10-12'],['Face Pull','Costas',2,'12-15'],['Rosca Alternada com Halteres','Bíceps',3,'8-12'],['Rosca Martelo','Bíceps',2,'10-15']
+    ]
+  },
+  {
+    id:'pernas-maquinas-b', nome:'Pernas B · máquinas e halteres', objetivo:'Hipertrofia', nivel:'Intermediário', dias:4, grupo:'Pernas e glúteos', equipamentos:'Academia', diaSemana:'Sexta-feira',
+    resumo:'Variação de pernas com movimentos para quadríceps, posteriores e glúteos.',
+    exercicios:[
+      ['Leg Press','Pernas',3,'8-12'],['Extensão de Pernas','Pernas',3,'10-15'],['Agachamento com Halteres','Pernas',3,'8-12'],['Cadeira Flexora Sentada','Pernas',3,'10-15'],['Elevação de Quadril com Barra','Glúteos',3,'8-12'],['Elevação de Panturrilha Sentada','Panturrilhas',2,'12-20']
+    ]
+  },
+  {
+    id:'gluteos-elastico-intermediario', nome:'Glúteos · elásticos intermediário', objetivo:'Hipertrofia', nivel:'Intermediário', dias:3, grupo:'Glúteos e pernas', equipamentos:'Casa · peso corporal/elástico', diaSemana:'Terça-feira',
+    resumo:'Sessão com banda e movimentos de quadril; adapte resistência e amplitude ao aluno.',
+    exercicios:[
+      ['Agachamento na Caixa com Elásticos','Pernas',3,'8-12'],['Elevação de Quadril com Banda','Glúteos',3,'10-15'],['Extensão de Quadril com Banda','Glúteos',3,'10-15'],['Levantamento Terra Sumô com Elásticos','Pernas',3,'8-12'],['Ponte de Glúteo Unilateral','Glúteos',2,'8-12']
+    ]
+  },
+  {
+    id:'corpo-todo-elastico-c', nome:'Corpo todo em casa · elástico C', objetivo:'Geral', nivel:'Intermediário', dias:3, grupo:'Corpo todo', equipamentos:'Casa · peso corporal/elástico', diaSemana:'Sábado',
+    resumo:'Terceira variação em casa, combinando banda e movimentos de peso corporal.',
+    exercicios:[
+      ['Agachamento com Elásticos','Pernas',3,'10-15'],['Supino com Elásticos','Peitoral',3,'10-15'],['Barra Fixa Assistida com Banda','Costas',3,'6-10'],['Bom Dia com Banda','Pernas',2,'10-15'],['Elevação Lateral com Banda','Ombros',2,'12-15'],['Prancha Lateral','Abdômen',2,'20-30 s']
+    ]
+  },
+  {
+    id:'peito-halteres-completo', nome:'Peito · halteres e peso corporal', objetivo:'Hipertrofia', nivel:'Intermediário', dias:4, grupo:'Peitoral e tríceps', equipamentos:'Academia', diaSemana:'Segunda-feira',
+    resumo:'Variações de supino, crucifixo e extensão de tríceps para uma sessão de empurrar.',
+    exercicios:[
+      ['Supino com Halteres','Peitoral',3,'8-12'],['Supino Declinado com Halteres','Peitoral',3,'8-12'],['Crucifixo com Halteres','Peitoral',2,'10-15'],['Flexão em Pegada Fechada com Halter','Tríceps',2,'8-12'],['Extensão de Tríceps Declinada com Halteres','Tríceps',3,'10-15']
+    ]
+  },
+  {
+    id:'core-roda-intermediario', nome:'Core · roda e controle', objetivo:'Geral', nivel:'Intermediário', dias:3, grupo:'Abdômen e core', equipamentos:'Academia', diaSemana:'Terça-feira',
+    resumo:'Complemento de core com exercícios de flexão e sustentação do tronco.',
+    exercicios:[
+      ['Roda Abdominal','Abdômen',3,'6-10'],['Abdominal na Polia','Abdômen',3,'10-15'],['Prancha','Abdômen',3,'30-45 s'],['Prancha Lateral','Abdômen',2,'20-40 s']
+    ]
+  },
+  {
+    id:'bracos-halteres-b', nome:'Braços B · halteres', objetivo:'Hipertrofia', nivel:'Intermediário', dias:4, grupo:'Bíceps e tríceps', equipamentos:'Academia', diaSemana:'Sábado',
+    resumo:'Variação de braços com halteres para alternar com exercícios de polia ou barra.',
+    exercicios:[
+      ['Rosca Alternada com Halteres','Bíceps',3,'8-12'],['Rosca Martelo','Bíceps',3,'10-15'],['Extensão de Tríceps Declinada com Halteres','Tríceps',3,'10-15'],['Supino com Halteres em Pegada Fechada','Tríceps',3,'8-12'],['Desenvolvimento de Ombros com Halteres','Ombros',2,'8-12']
+    ]
+  },
+  {
+    id:'full-body-misto-rapido', nome:'Corpo todo · sessão compacta', objetivo:'Geral', nivel:'Iniciante', dias:2, grupo:'Corpo todo', equipamentos:'Academia', diaSemana:'Quarta-feira',
+    resumo:'Ficha compacta com poucos movimentos para facilitar uma sessão mais curta.',
+    exercicios:[
+      ['Leg Press','Pernas',3,'8-12'],['Supino com Halteres','Peitoral',3,'8-12'],['Remada Sentada no Pulley','Costas',3,'8-12'],['Elevação de Quadril','Glúteos',2,'10-15'],['Abdominal 3/4','Abdômen',2,'10-15']
+    ]
   }
 ];
