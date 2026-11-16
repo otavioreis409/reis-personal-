@@ -3128,7 +3128,7 @@ function viewC(){
    const linha = (u, motivo, acoes) => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px"><div style="min-width:0"><b>${esc(D.perfis[u].n)}</b><div class="mu">${motivo}</div></div><div style="display:flex;gap:6px;flex-shrink:0">${acoes || abrirBtn(u)}</div></div>`;
    const rank = ids.map(u => ({u, ...aderenciaAluno(u, mesAtual)})).filter(o => o.treinosMes > 0).sort((a, b) => b.treinosMes - a.treinosMes).slice(0, 5);
    const prioridades = avisos.map(u => ({u, tipo:'mensagem', texto:String(D.avisosCoach[u].texto).slice(0, 90), detalhe:'Mensagem nova'}))
-     .concat(parados.map(o => ({u, tipo:'inativo', texto:o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias', detalhe:'Acompanhamento'})))
+     .concat(parados.map(o => ({u:o.u, tipo:'inativo', texto:o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias', detalhe:'Acompanhamento'})))
      .concat(reav.map(o => ({u:o.u, tipo:'avaliacao', texto:o.dias === null ? 'Ainda sem avaliação registrada' : 'Reavaliação há ' + o.dias + ' dias', detalhe:'Avaliação'})))
      .filter((item, i, all) => all.findIndex(x => x.u === item.u) === i).slice(0, 8);
    const prioridadeHTML = prioridades.map(item => `<div class="coach-priority-row">
