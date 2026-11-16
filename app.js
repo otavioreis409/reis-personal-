@@ -128,6 +128,9 @@ let coachView = !urlAluno && localStorage.getItem('reis_coach') === '1', coachTa
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos';
+let filtroTemplatesBusca = '', filtroTemplatesObjetivo = 'todos', filtroTemplatesNivel = 'todos';
+let filtroTemplatesDias = 'todos', filtroTemplatesEquipamento = 'todos';
+let abaTemplatesAtual = 'catalogo', templateExpandido = '';
 // Perfil do aluno (sub-abas) e controle de seções recolhidas
 let profTab = 'resumo', profHistLim = 5;
 const detAbertos = new Set();
@@ -2444,8 +2447,97 @@ function abrirModalDuplicarTreino(alunoOrigemId, alunosIds, rotinasOrigem){
   };
 }
 
+function templateDoCatalogo(item){
+  return {
+    n: item.nome,
+    diaSemana: item.diaSemana || 'Segunda-feira',
+    objetivo: item.objetivo,
+    nivel: item.nivel,
+    dias: item.dias,
+    grupo: item.grupo,
+    equipamentos: item.equipamentos,
+    resumo: item.resumo,
+    origemCatalogo: item.id,
+    ex: item.exercicios.map(([e, m, quantidade, reps]) => ({
+      ...novoEx(), e, m, v:linkDaBiblioteca(e), descanso: 90,
+      s: Array.from({length: quantidade}, () => ({kg:0, r:reps, rpe:'7'}))
+    }))
+  };
+}
+
+function idTemplateCatalogo(id){ return 'catalogo_' + String(id).replace(/[^A-Za-z0-9_]/g, '_'); }
+
+function obterTemplate(tid){
+  if(D.templates && D.templates[tid]) return D.templates[tid];
+  const item = (window.CATALOGO_TREINOS_PRONTOS || []).find(t => idTemplateCatalogo(t.id) === String(tid));
+  return item ? templateDoCatalogo(item) : null;
+}
+
+function textoTemplateBusca(t){
+  return [t.n,t.objetivo,t.nivel,t.grupo,t.equipamentos,t.resumo,...(t.ex || []).map(x => x.e)].join(' ').toLowerCase();
+}
+
+function cardTemplateCatalogo(item){
+  const expandido = templateExpandido === item.id;
+  const exercicios = item.exercicios.map(([e,m,n,reps]) => `<li><span>${esc(e)}</span><small>${n} × ${esc(reps)} · ${esc(m)}</small></li>`).join('');
+  return `<article class="template-card">
+    <div class="template-card-main"><div class="template-card-title"><span class="template-mark" aria-hidden="true">${item.grupo === 'Corpo todo' ? '◉' : '↗'}</span><div><h3>${esc(item.nome)}</h3><p>${esc(item.resumo)}</p></div></div>
+      <div class="template-tags"><span>${esc(item.objetivo)}</span><span>${esc(item.nivel)}</span><span>${item.dias} dias/semana</span><span>${esc(item.equipamentos)}</span></div>
+      <div class="template-card-meta">${item.exercicios.length} exercícios <span>·</span> ${esc(item.grupo)}</div>
+      ${expandido ? `<ul class="template-ex-list">${exercicios}</ul>` : ''}
+    </div>
+    <div class="template-card-actions"><button class="btn s g" data-c="verCatalogoTemplate" data-tid="${esc(item.id)}">${expandido ? 'Ocultar exercícios' : 'Ver exercícios'}</button><button class="btn s g" data-c="salvarCatalogoTemplate" data-tid="${esc(item.id)}">Salvar nos meus modelos</button><button class="btn s t" data-c="aplicarCatalogoTemplate" data-tid="${esc(item.id)}">Aplicar a aluno(s)</button></div>
+  </article>`;
+}
+
+function cardTemplatePessoal(tid, t){
+  const total = (t.ex || []).length;
+  const tags = [t.objetivo,t.nivel,t.dias ? t.dias + ' dias/semana' : '',t.equipamentos].filter(Boolean);
+  return `<article class="template-card pessoal"><div class="template-card-main"><div class="template-card-title"><span class="template-mark" aria-hidden="true">▤</span><div><h3>${esc(t.n)}</h3><p>${esc(t.resumo || 'Modelo salvo pelo treinador.')}</p></div></div><div class="template-tags">${tags.map(x => `<span>${esc(x)}</span>`).join('') || '<span>Modelo pessoal</span>'}</div><div class="template-card-meta">${total} exercício(s)</div></div><div class="template-card-actions"><button class="btn s g" data-c="editarTemplate" data-tid="${esc(tid)}">Editar</button><button class="btn s t" onclick="abrirModalAplicarTemplate('${esc(tid)}')">Aplicar a aluno(s)</button><button class="x" data-c="delTemplate" data-tid="${esc(tid)}" style="color:var(--danger)">Excluir</button></div></article>`;
+}
+
+function atualizarTemplatesBusca(){
+  const alvo = $('listaTemplatesBusca'); if(!alvo) return;
+  const termo = norm(filtroTemplatesBusca.trim());
+  const objetivo = filtroTemplatesObjetivo;
+  const nivel = filtroTemplatesNivel;
+  if(abaTemplatesAtual === 'catalogo'){
+    const itens = (window.CATALOGO_TREINOS_PRONTOS || []).filter(t => {
+      const itemTexto = [t.nome,t.resumo,t.objetivo,t.nivel,t.grupo,t.equipamentos,...t.exercicios.map(x => x[0])].join(' ');
+      return (!termo || norm(itemTexto).includes(termo)) && (objetivo === 'todos' || t.objetivo === objetivo) && (nivel === 'todos' || t.nivel === nivel) && (filtroTemplatesDias === 'todos' || String(t.dias) === filtroTemplatesDias) && (filtroTemplatesEquipamento === 'todos' || t.equipamentos === filtroTemplatesEquipamento);
+    });
+    alvo.innerHTML = itens.length ? itens.map(cardTemplateCatalogo).join('') : '<div class="card"><p class="mu">Nenhum modelo corresponde a essa busca. Tente outro termo ou filtro.</p></div>';
+  } else {
+    const itens = Object.entries(D.templates || {}).filter(([,t]) => {
+      const txt = textoTemplateBusca(t);
+      return (!termo || norm(txt).includes(termo)) && (objetivo === 'todos' || t.objetivo === objetivo) && (nivel === 'todos' || t.nivel === nivel) && (filtroTemplatesDias === 'todos' || String(t.dias || '') === filtroTemplatesDias) && (filtroTemplatesEquipamento === 'todos' || t.equipamentos === filtroTemplatesEquipamento);
+    });
+    alvo.innerHTML = itens.length ? itens.map(([id,t]) => cardTemplatePessoal(id,t)).join('') : '<div class="card"><p class="mu">Nenhum modelo salvo corresponde a essa busca.</p></div>';
+  }
+}
+
+function selecionarAbaTemplates(aba){
+  abaTemplatesAtual = aba === 'meus' ? 'meus' : 'catalogo';
+  document.querySelectorAll('[data-template-tab]').forEach(b => b.classList.toggle('on', b.dataset.templateTab === abaTemplatesAtual));
+  atualizarTemplatesBusca();
+}
+
+async function salvarTemplateCatalogo(id){
+  const item = (window.CATALOGO_TREINOS_PRONTOS || []).find(t => t.id === id);
+  if(!item) return;
+  if(!D.templates) D.templates = {};
+  if(Object.values(D.templates).some(t => t.origemCatalogo === item.id)){ mostrarAviso('Esse modelo já está salvo na sua biblioteca.'); return; }
+  const tid = 'tpl_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+  D.templates[tid] = templateDoCatalogo(item);
+  const ok = await savePartial('templates', tid, D.templates[tid]);
+  if(!ok){ delete D.templates[tid]; mostrarAviso('Não foi possível salvar o modelo. Tente novamente.'); return; }
+  mostrarAviso('Modelo salvo na sua biblioteca.');
+  atualizarTemplatesBusca();
+}
+
 function abrirModalAplicarTemplate(tid){
-  const tpl = D.templates[tid];
+  const tpl = obterTemplate(tid);
+  if(!tpl){ alert('Não foi possível localizar este modelo.'); return; }
   const ids = Object.keys(D.perfis || {});
   if(!ids.length){ alert('Nenhum aluno cadastrado.'); return; }
 
@@ -2474,20 +2566,25 @@ function abrirModalAplicarTemplate(tid){
 }
 
 async function confirmarAplicarTemplate(tid){
-  const tpl = D.templates[tid];
+  const tpl = obterTemplate(tid);
+  if(!tpl){ alert('Não foi possível localizar este modelo.'); return; }
   const checkboxes = document.querySelectorAll('.chk-aluno-tpl:checked');
   if(!checkboxes.length){ alert('Selecione pelo menos um aluno.'); return; }
 
+  let aplicados = 0, falhas = 0;
   for(let chk of checkboxes){
     const alunoId = chk.value;
-    const novaRotina = { id: Date.now() + Math.random(), tipo: 'musculacao', n: tpl.n, diaSemana: tpl.diaSemana || 'Segunda-feira', ex: JSON.parse(JSON.stringify(tpl.ex)) };
+    const anteriores = D.rotinas[alunoId] ? [...(D.rotinas[alunoId].rt || [])] : null;
+    const novaRotina = { id: Date.now() + Math.random(), tipo: 'musculacao', n: tpl.n, diaSemana: tpl.diaSemana || 'Segunda-feira', objetivo: tpl.objetivo || '', ex: JSON.parse(JSON.stringify(tpl.ex)) };
     if(!D.rotinas[alunoId]) D.rotinas[alunoId] = { rt: [] };
     D.rotinas[alunoId].rt.push(novaRotina);
-    await savePartial('rotinas', alunoId, D.rotinas[alunoId]);
+    if(await savePartial('rotinas', alunoId, D.rotinas[alunoId])) aplicados++;
+    else { falhas++; if(anteriores) D.rotinas[alunoId].rt = anteriores; else delete D.rotinas[alunoId]; }
   }
 
   $('modalAplicarTemplate').hidden = true;
-  alert('Template aplicado com sucesso para os alunos selecionados!');
+  if(falhas) alert(`Modelo aplicado para ${aplicados} aluno(s). Não foi possível salvar para ${falhas}; confira a conexão e tente novamente.`);
+  else alert(`Modelo aplicado com sucesso para ${aplicados} aluno(s)!`);
   view();
 }
 
@@ -3234,9 +3331,7 @@ function viewC(){
  }
 
  if(coachTab === 'treinos'){
-   h += `
-    <h2>Modelos de treino</h2>
-   `;
+   h += `<div class="templates-heading"><div><span class="coach-eyebrow">BIBLIOTECA DE TREINOS</span><h2>Encontre um modelo para começar</h2><p>Pesquise por objetivo, nível, grupo muscular ou exercício. Revise e adapte cada ficha antes de aplicar.</p></div><button class="btn t templates-create" data-c="novoTemplate">＋ Criar meu modelo</button></div>`;
 
    if(edTpl){
      h += `<div class="card" style="border: 2px solid var(--pri)">
@@ -3250,27 +3345,10 @@ function viewC(){
        </div>
      </div>`;
    } else {
-     h += `<div style="display:flex; gap:8px; margin-bottom:14px">
-       <button class="btn t" style="flex:1" data-c="novoTemplate">+ Criar Modelo de Treino</button>
-     </div>`;
-
-     const templates = D.templates || {};
-     const tKeys = Object.keys(templates);
-     if(tKeys.length){
-       h += tKeys.map(tid => {
-         const t = templates[tid];
-         return `<div class="card" style="display:flex; justify-content:space-between; align-items:center">
-           <div><h3>${esc(t.n)}</h3><div class="mu">${t.ex.length} exercício(s) cadastrados</div></div>
-           <div style="display:flex; gap:6px">
-             <button class="btn s g" style="margin:0" data-c="editarTemplate" data-tid="${tid}">Editar</button>
-             <button class="btn s t" style="margin:0" onclick="abrirModalAplicarTemplate('${tid}')">Aplicar</button>
-             <button class="x" data-c="delTemplate" data-tid="${tid}" style="color:var(--danger)">Excluir</button>
-           </div>
-         </div>`;
-       }).join('');
-     } else {
-       h += '<div class="card"><p class="mu">Nenhum modelo de treino criado ainda.</p></div>';
-     }
+     h += `<div class="templates-search"><label class="sr-only" for="buscaTemplatesInput">Buscar modelos de treino</label><input class="t" id="buscaTemplatesInput" autocomplete="off" placeholder="🔍 Buscar treino, exercício ou grupo muscular" value="${esc(filtroTemplatesBusca)}" oninput="filtroTemplatesBusca=this.value; atualizarTemplatesBusca()"><label class="sr-only" for="filtroTemplatesObjetivo">Filtrar por objetivo</label><select class="t" id="filtroTemplatesObjetivo" onchange="filtroTemplatesObjetivo=this.value; atualizarTemplatesBusca()"><option value="todos">Todos os objetivos</option>${['Geral','Hipertrofia','Força','Condicionamento'].map(x => `<option value="${x}" ${filtroTemplatesObjetivo===x?'selected':''}>${x}</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesNivel">Filtrar por nível</label><select class="t" id="filtroTemplatesNivel" onchange="filtroTemplatesNivel=this.value; atualizarTemplatesBusca()"><option value="todos">Todos os níveis</option>${['Iniciante','Intermediário','Avançado'].map(x => `<option value="${x}" ${filtroTemplatesNivel===x?'selected':''}>${x}</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesDias">Filtrar por dias na semana</label><select class="t" id="filtroTemplatesDias" onchange="filtroTemplatesDias=this.value; atualizarTemplatesBusca()"><option value="todos">Qualquer frequência</option>${[2,3,4,5].map(x => `<option value="${x}" ${filtroTemplatesDias===String(x)?'selected':''}>${x} dias/semana</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesEquipamento">Filtrar por equipamento</label><select class="t" id="filtroTemplatesEquipamento" onchange="filtroTemplatesEquipamento=this.value; atualizarTemplatesBusca()"><option value="todos">Qualquer equipamento</option>${['Academia','Casa · peso corporal/elástico'].map(x => `<option value="${x}" ${filtroTemplatesEquipamento===x?'selected':''}>${x}</option>`).join('')}</select></div>
+       <div class="templates-tabs"><button class="coach-nav-tab ${abaTemplatesAtual==='catalogo'?'on':''}" data-template-tab="catalogo" onclick="selecionarAbaTemplates('catalogo')">Catálogo pronto <span>${(window.CATALOGO_TREINOS_PRONTOS||[]).length}</span></button><button class="coach-nav-tab ${abaTemplatesAtual==='meus'?'on':''}" data-template-tab="meus" onclick="selecionarAbaTemplates('meus')">Meus modelos <span>${Object.keys(D.templates||{}).length}</span></button></div>
+       <div class="templates-note"><b>Como usar:</b> abra os exercícios para conferir a ficha, salve nos seus modelos ou aplique diretamente a um ou mais alunos. As sugestões são pontos de partida; ajuste cargas, volume e exercícios ao histórico e às necessidades de cada pessoa. Se houver dor, condição de saúde ou limitação, personalize com cuidado e procure orientação profissional adequada. <span class="template-sources">Referências gerais: <a href="https://www.acsm.org/docs/default-source/files-for-resource-library/resistance-training-for-health.pdf" target="_blank" rel="noopener">ACSM</a> · <a href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html" target="_blank" rel="noopener">CDC</a>.</span></div>
+       <div id="listaTemplatesBusca" class="templates-list"></div>`;
    }
  }
 
@@ -3313,6 +3391,7 @@ if(open && D.perfis[open]){
   else                              h += htmlPerfilHistorico(u);
  }
  $('vt').innerHTML = open && D.perfis[open] ? h : h + '</div></div>';
+ if(coachTab === 'treinos' && !edTpl && !open) atualizarTemplatesBusca();
  $('vt').querySelectorAll('[data-coach-tab]').forEach(btn => {
    btn.onclick = () => setCoachTab(btn.dataset.coachTab);
  });
@@ -3791,6 +3870,18 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     ex: JSON.parse(JSON.stringify(tpl.ex))
   };
   view();
+ }
+ else if(c==='verCatalogoTemplate'){
+  const tid = b.dataset.tid;
+  templateExpandido = templateExpandido === tid ? '' : tid;
+  atualizarTemplatesBusca();
+ }
+ else if(c==='salvarCatalogoTemplate'){
+  await salvarTemplateCatalogo(b.dataset.tid);
+  viewC();
+ }
+ else if(c==='aplicarCatalogoTemplate'){
+  abrirModalAplicarTemplate(idTemplateCatalogo(b.dataset.tid));
  }
  else if(c==='salvarComoTemplate'){
   const lista = rts(u).filter(r => r.tipo !== 'corrida');
