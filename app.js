@@ -109,6 +109,7 @@ let D = {
   rankingHabilitado:{}, grupos:{}, convites:{}
 };
 let isLoaded = false;
+let exclusaoAlunoPendente = null;
 
 const urlParams = new URLSearchParams(window.location.search);
 let urlAluno = urlParams.get('aluno');
@@ -124,7 +125,7 @@ function acharAlunoPorEmail(email, perfis){
   return Object.keys(perfis).find(k => String((perfis[k] || {}).email || '').trim().toLowerCase() === email) || null;
 }
 
-let coachView = !urlAluno && localStorage.getItem('reis_coach') === '1', coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null;
+let coachView = !urlAluno && localStorage.getItem('reis_coach') === '1' && Boolean(localStorage.getItem('reis_coach_hash')) && Boolean(localStorage.getItem('reis_coach_salt')), coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null;
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos';
@@ -538,11 +539,6 @@ async function loadFromCloud(){
   montarBanco();
   migrarBibliotecaLocal();
 
-  if(urlAluno && !D.perfis[me] && !(emailAluno && !urlParams.get('aluno'))){
-    D.perfis[me] = {n: urlAluno.charAt(0).toUpperCase() + urlAluno.slice(1), valor: 150};
-    save();
-  }
-
   if(me){
     const chavePend = 'reis_pend_' + me;
     try{
@@ -572,12 +568,30 @@ async function loadFromCloud(){
   }
 
   view();
+  const exclusaoMarcada = localStorage.getItem('reis_exclusao_pendente');
+  if(exclusaoMarcada){
+    localStorage.removeItem('reis_exclusao_pendente');
+    mostrarAviso('A página foi recarregada antes da confirmação. O aluno foi mantido no cadastro.');
+  }
 }
 
 async function save(){ 
   if(!isLoaded) return false; 
   try {
-    await db.collection('app').doc('reis_db').set(D);
+    let dadosSalvar = D;
+    if(exclusaoAlunoPendente){
+      const pendente = exclusaoAlunoPendente;
+      dadosSalvar = {...D, perfis:{...D.perfis}, grupos:{...D.grupos}, convites:{...D.convites}};
+      dadosSalvar.perfis[pendente.id] = pendente.perfil;
+      CHAVES_DADOS_ALUNO.forEach(k => {
+        dadosSalvar[k] = {...(D[k] || {})};
+        if(pendente.dados[k] === undefined) delete dadosSalvar[k][pendente.id];
+        else dadosSalvar[k][pendente.id] = pendente.dados[k];
+      });
+      dadosSalvar.grupos = pendente.grupos;
+      dadosSalvar.convites = pendente.convites;
+    }
+    await db.collection('app').doc('reis_db').set(dadosSalvar);
     return true;
   } catch(e){ console.error("Erro ao salvar nuvem", e); return false; }
 }
@@ -598,6 +612,10 @@ async function savePartial(key, subKey, data){
   }
 }
 
+function avisarFalhaAoSalvar(){
+  mostrarAviso('Não foi possível salvar na nuvem. Verifique a internet e tente novamente.');
+}
+
 function saveActiveWorkout(){
   if(W && me){
     W.ult = Date.now();
@@ -611,29 +629,84 @@ if(urlAluno){
   $('seg').style.display = 'none';
 }
 
-function senhaCoachAtual(){ return localStorage.getItem('reis_coach_senha') || 'Gimao255!'; }
+function senhaCoachAtual(){ return localStorage.getItem('reis_coach_hash') || ''; }
+
+function cryptoSenhaCoachDisponivel(){
+  return Boolean(window.isSecureContext && window.crypto && window.crypto.subtle && window.crypto.getRandomValues && window.TextEncoder);
+}
+
+function novoSaltSenhaCoach(){
+  const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function hashSenhaCoach(senha, salt){
+  const bytes = new TextEncoder().encode(salt + ':' + senha);
+  const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function senhaCoachConfere(senha){
+  const hashSalvo = senhaCoachAtual();
+  const saltSalvo = localStorage.getItem('reis_coach_salt') || '';
+  if(hashSalvo && saltSalvo) return (await hashSenhaCoach(senha, saltSalvo)) === hashSalvo;
+  const senhaLegada = localStorage.getItem('reis_coach_senha');
+  return senhaLegada !== null && senha === senhaLegada;
+}
+
+async function salvarHashSenhaCoach(senha){
+  const salt = novoSaltSenhaCoach();
+  const hash = await hashSenhaCoach(senha, salt);
+  localStorage.setItem('reis_coach_salt', salt);
+  localStorage.setItem('reis_coach_hash', hash);
+  localStorage.removeItem('reis_coach_senha');
+}
 
 function abrirModalLoginCoach(){
+  if(!cryptoSenhaCoachDisponivel()){
+    alert('Para configurar ou validar a senha, abra o app pelo endereço HTTPS.');
+    return;
+  }
+  const hashCompleto = Boolean(senhaCoachAtual() && localStorage.getItem('reis_coach_salt'));
+  const temSenhaLegada = localStorage.getItem('reis_coach_senha') !== null;
+  const criarSenha = !hashCompleto && !temSenhaLegada;
   const modal = $('modalCheckin');
   modal.innerHTML = `<div class="modal-box" style="max-width:360px">
-    <h3 style="color:var(--pri);margin-bottom:4px">Acesso do Treinador</h3>
-    <p class="mu" style="margin-bottom:14px">Digite a senha para entrar no painel de gestão.</p>
-    <input class="t" id="loginCoachSenha" type="password" placeholder="Senha" autocomplete="current-password" style="margin-bottom:8px">
+    <h3 style="color:var(--pri);margin-bottom:4px">${criarSenha ? 'Crie sua senha do treinador' : 'Acesso do Treinador'}</h3>
+    <p class="mu" style="margin-bottom:14px">${criarSenha ? 'Na primeira entrada, escolha uma senha com pelo menos 8 caracteres. Ela fica somente neste navegador.' : 'Digite sua senha para entrar no painel de gestão.'}</p>
+    <input class="t" id="loginCoachSenha" type="password" placeholder="${criarSenha ? 'Nova senha (mínimo 8 caracteres)' : 'Senha'}" autocomplete="${criarSenha ? 'new-password' : 'current-password'}" style="margin-bottom:8px">
+    ${criarSenha ? '<input class="t" id="loginCoachSenhaConfirmar" type="password" placeholder="Repita a nova senha" autocomplete="new-password" style="margin-bottom:8px">' : ''}
     <div id="loginCoachErro" class="mu" style="color:var(--danger);margin-bottom:10px;display:none">Senha incorreta. Tente novamente.</div>
-    <button class="btn t" id="btnLoginCoachOk" style="margin-bottom:8px">Entrar</button>
+    <button class="btn t" id="btnLoginCoachOk" style="margin-bottom:8px">${criarSenha ? 'Criar senha e entrar' : 'Entrar'}</button>
     <button class="btn g" onclick="$('modalCheckin').hidden=true;var o=$('loginOverlay');if(o)o.style.display='flex'">Cancelar</button>
   </div>`;
   modal.hidden = false;
   const input = $('loginCoachSenha');
-  const tentar = () => {
-    if(input.value === senhaCoachAtual()){
+  const erro = $('loginCoachErro');
+  const tentar = async () => {
+    const senha = input.value;
+    try {
+      if(criarSenha){
+        if(senha.length < 8){ erro.textContent = 'Use pelo menos 8 caracteres.'; erro.style.display = 'block'; return; }
+        if(senha !== $('loginCoachSenhaConfirmar').value){ erro.textContent = 'As senhas não são iguais.'; erro.style.display = 'block'; return; }
+        await salvarHashSenhaCoach(senha);
+      } else if(await senhaCoachConfere(senha)){
+        if(!senhaCoachAtual()) await salvarHashSenhaCoach(senha);
+      } else {
+        erro.textContent = 'Senha incorreta. Tente novamente.';
+        erro.style.display = 'block';
+        input.value = ''; input.focus();
+        return;
+      }
       coachView = true; localStorage.setItem('reis_coach', '1'); open = null; ed = null; edTpl = null;
+      input.value = '';
       modal.hidden = true;
       const ov = $('loginOverlay'); if(ov) ov.remove();
       if(isLoaded) view(); else loadFromCloud();
-    } else {
-      $('loginCoachErro').style.display = 'block';
-      input.value = ''; input.focus();
+    } catch(e){
+      console.error('Erro ao validar senha do treinador', e);
+      erro.textContent = 'Não foi possível salvar a senha. Confira o navegador e tente novamente.';
+      erro.style.display = 'block';
     }
   };
   $('btnLoginCoachOk').onclick = tentar;
@@ -642,24 +715,37 @@ function abrirModalLoginCoach(){
 }
 
 function abrirModalTrocarSenhaCoach(){
+  if(!cryptoSenhaCoachDisponivel()){
+    alert('Para trocar a senha, abra o app pelo endereço HTTPS.');
+    return;
+  }
   const modal = $('modalCheckin');
   modal.innerHTML = `<div class="modal-box" style="max-width:360px">
     <h3 style="color:var(--pri);margin-bottom:4px">Trocar senha do painel</h3>
     <p class="mu" style="margin-bottom:14px">Só vale neste aparelho/navegador.</p>
     <input class="t" id="senhaAtualCampo" type="password" placeholder="Senha atual" autocomplete="current-password" style="margin-bottom:8px">
     <input class="t" id="senhaNovaCampo" type="password" placeholder="Nova senha" autocomplete="new-password" style="margin-bottom:8px">
+    <input class="t" id="senhaNovaConfirmarCampo" type="password" placeholder="Repita a nova senha" autocomplete="new-password" style="margin-bottom:8px">
     <div id="trocarSenhaErro" class="mu" style="color:var(--danger);margin-bottom:10px;display:none">Senha atual incorreta.</div>
     <button class="btn t" id="btnTrocarSenhaOk" style="margin-bottom:8px">Salvar nova senha</button>
     <button class="btn g" onclick="$('modalCheckin').hidden=true">Cancelar</button>
   </div>`;
   modal.hidden = false;
-  $('btnTrocarSenhaOk').onclick = () => {
+  $('btnTrocarSenhaOk').onclick = async () => {
     const atual = $('senhaAtualCampo').value, nova = $('senhaNovaCampo').value;
-    if(atual !== senhaCoachAtual()){ $('trocarSenhaErro').style.display = 'block'; return; }
-    if(!nova.trim()){ return; }
-    localStorage.setItem('reis_coach_senha', nova);
-    modal.hidden = true;
-    alert('Senha atualizada com sucesso.');
+    const erro = $('trocarSenhaErro');
+    if(!await senhaCoachConfere(atual)){ erro.textContent = 'Senha atual incorreta.'; erro.style.display = 'block'; return; }
+    if(nova.length < 8){ erro.textContent = 'Use pelo menos 8 caracteres na nova senha.'; erro.style.display = 'block'; return; }
+    if(nova !== $('senhaNovaConfirmarCampo').value){ erro.textContent = 'As novas senhas não são iguais.'; erro.style.display = 'block'; return; }
+    try {
+      await salvarHashSenhaCoach(nova);
+      modal.hidden = true;
+      alert('Senha atualizada com sucesso. Ela continua valendo apenas neste navegador.');
+    } catch(e){
+      console.error('Erro ao trocar senha do treinador', e);
+      erro.textContent = 'Não foi possível salvar a nova senha. Tente novamente.';
+      erro.style.display = 'block';
+    }
   };
   setTimeout(() => $('senhaAtualCampo').focus(), 50);
 }
@@ -1248,6 +1334,8 @@ function viewA(){
  if($('resumoSemana')) $('resumoSemana').innerHTML = resumoSemanaHTML();
  const _ds=['dom','seg','ter','qua','qui','sex','sab'][new Date().getDay()];
  const _ehHoje=r=>r.diaSemana&&norm(r.diaSemana).startsWith(_ds);
+ const _treinoMarcadoHoje = R.find(_ehHoje);
+ const _treinoConcluidoHoje = hist(me).some(w => w.d === hojeIso);
  R.sort((a,b)=>(_ehHoje(b)?1:0)-(_ehHoje(a)?1:0));
 
  const _anamAluno = getAnamneseList(me)[0];
@@ -1300,7 +1388,10 @@ const _lista = !R.length
   ? '<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>'
   : _heroHTML(_heroR, _hoje.length ? 'Treino de hoje' : 'Próximo treino')
     + (_resto.length ? '<h2>Sua ficha</h2><div class="poster-strip">' + _resto.map(_posterHTML).join('') + '</div>' : '');
-$('rt').innerHTML = _dispHTML + _lista;
+const _lembreteTreinoHTML = _treinoMarcadoHoje && !_treinoConcluidoHoje
+  ? `<div class="card" role="status" style="border-left:3px solid var(--pri); margin-bottom:12px; padding:12px 16px">📅 Hoje é dia de treino: <b>${esc(_treinoMarcadoHoje.n || 'Treino')}</b></div>`
+  : '';
+$('rt').innerHTML = _lembreteTreinoHTML + _dispHTML + _lista;
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
 
@@ -1315,18 +1406,21 @@ $('rt').innerHTML = _dispHTML + _lista;
 document.addEventListener('click', async e => {
   const bHab = e.target.closest('[data-hab]');
   if(bHab && bHab.dataset.hab === 'salvar'){
+    if(!isLoaded){ mostrarAviso('Aguarde os dados carregarem antes de salvar.'); return; }
     const agua = parseFloat($('habAgua').value) || 0;
     const sono = parseFloat($('habSono').value) || 0;
     const hojeIso = hoje();
     if(!D.habitos[me]) D.habitos[me] = {};
     D.habitos[me][hojeIso] = { agua, sono };
-    await savePartial('habitos', me, D.habitos[me]);
+    const salvo = await savePartial('habitos', me, D.habitos[me]);
+    if(!salvo){ mostrarAviso('Não foi possível salvar seus hábitos. Tente novamente.'); return; }
     renderHabitos();
     mostrarAviso('Hábitos salvos');
   }
 
   const btnCooper = e.target.closest('[data-cooper]');
   if(btnCooper && btnCooper.dataset.cooper === 'salvar'){
+    if(!isLoaded){ mostrarAviso('Aguarde os dados carregarem antes de salvar.'); return; }
     const distInput = parseFloat($('cooperDist').value);
     if(isNaN(distInput) || distInput <= 0){
       alert('Insira uma distância válida em metros.');
@@ -1342,7 +1436,8 @@ document.addEventListener('click', async e => {
     };
     if(!D.cooper[me]) D.cooper[me] = [];
     D.cooper[me].unshift(novoTeste);
-    await savePartial('cooper', me, D.cooper[me]);
+    const salvo = await savePartial('cooper', me, D.cooper[me]);
+    if(!salvo){ D.cooper[me].shift(); mostrarAviso('Não foi possível salvar o teste. Tente novamente.'); return; }
     $('cooperDist').value = '';
     alert('Teste de Cooper registrado em ' + dtFull(hojeIso) + ' e zonas calculadas!');
     view();
@@ -1350,6 +1445,7 @@ document.addEventListener('click', async e => {
 });
 
 $('sel').onchange = () => renderProgressoAluno();
+$('selPeriodo').onchange = () => renderProgressoAluno();
 
 function renderZonasCooperAluno(){
   const list = (D.cooper && D.cooper[me]) || [];
@@ -1416,7 +1512,17 @@ function calcularRmEfetivo(kg, reps, rpeStr) {
 
 function renderProgressoAluno(){
   const exercicioSelecionado = $('sel').value;
-  const hList = hist(me).filter(h => h.tipo !== 'corrida');
+  const periodo = $('selPeriodo') ? $('selPeriodo').value : '90';
+  let hList = hist(me).filter(h => h.tipo !== 'corrida');
+  if(periodo !== 'todos'){
+    const dias = periodo === '30' ? 30 : 90;
+    const dataCorte = new Date();
+    dataCorte.setHours(0, 0, 0, 0);
+    dataCorte.setDate(dataCorte.getDate() - dias + 1);
+    const corte = hoje(dataCorte.getTime());
+    const hojeIso = hoje();
+    hList = hList.filter(w => typeof w.d === 'string' && w.d >= corte && w.d <= hojeIso);
+  }
 
   let melhorRm = 0;
   let maiorCarga = 0;
@@ -2156,7 +2262,11 @@ async function concluirFinalizacaoTreino(){
 
   const chavePend = 'reis_pend_' + me;
   try{ localStorage.setItem(chavePend, JSON.stringify(W)); }catch(e){}
-  savePartial('treinos', me, D.treinos[me]).then(ok => { if(ok) localStorage.removeItem(chavePend); }).catch(() => {});
+  const salvandoTreino = savePartial('treinos', me, D.treinos[me]).then(ok => {
+    if(ok) localStorage.removeItem(chavePend);
+    else avisarFalhaAoSalvar();
+    return ok;
+  }).catch(() => { avisarFalhaAoSalvar(); return false; });
 
   localStorage.removeItem('reis_treino_ativo_' + me);
   const treinoSalvo = W;
@@ -2179,6 +2289,7 @@ async function concluirFinalizacaoTreino(){
     }
   }
 
+  await salvandoTreino;
   setTimeout(() => mostrarResumoTreino(treinoSalvo, isPR), isPR ? 1200 : 300);
 }
 
@@ -2400,21 +2511,43 @@ function abrirModalConfirmarExclusaoAluno(id){
     const perfilCopia = D.perfis[id];
     const dadosCopia = {};
     CHAVES_DADOS_ALUNO.forEach(k => { dadosCopia[k] = D[k][id]; });
+    const gruposCopia = JSON.parse(JSON.stringify(D.grupos || {}));
+    const convitesCopia = JSON.parse(JSON.stringify(D.convites || {}));
 
     delete D.perfis[id];
     CHAVES_DADOS_ALUNO.forEach(k => delete D[k][id]);
     if(open === id) open = null;
 
-    removerAlunoDeGrupos(id);    
-mostrarToastDesfazer('Aluno "' + nome + '" excluído.',
-      () => { D.perfis[id] = perfilCopia; CHAVES_DADOS_ALUNO.forEach(k => { D[k][id] = dadosCopia[k]; }); view(); },
-      async () => { await save(); }
+    exclusaoAlunoPendente = {id, perfil:perfilCopia, dados:dadosCopia, grupos:gruposCopia, convites:convitesCopia};
+    localStorage.setItem('reis_exclusao_pendente', JSON.stringify({id, criadaEm:Date.now()}));
+    mostrarToastDesfazer('Aluno "' + nome + '" excluído.',
+      () => {
+        D.perfis[id] = perfilCopia;
+        CHAVES_DADOS_ALUNO.forEach(k => { if(dadosCopia[k] === undefined) delete D[k][id]; else D[k][id] = dadosCopia[k]; });
+        exclusaoAlunoPendente = null;
+        localStorage.removeItem('reis_exclusao_pendente');
+        view();
+      },
+      async () => {
+        removerAlunoDeGrupos(id);
+        const salvo = await save();
+        exclusaoAlunoPendente = null;
+        localStorage.removeItem('reis_exclusao_pendente');
+        if(!salvo){
+          D.perfis[id] = perfilCopia;
+          CHAVES_DADOS_ALUNO.forEach(k => { if(dadosCopia[k] === undefined) delete D[k][id]; else D[k][id] = dadosCopia[k]; });
+          D.grupos = gruposCopia;
+          D.convites = convitesCopia;
+          mostrarAviso('Não foi possível excluir o aluno. Os dados foram mantidos.');
+        }
+        view();
+      }
     );
     view();
   };
 }
 
-async function removerAlunoDeGrupos(u){
+function removerAlunoDeGrupos(u){
   Object.values(D.grupos || {}).forEach(g => {
     if(!(g.membros || []).includes(u)) return;
     g.membros = g.membros.filter(x => x !== u);
@@ -2422,7 +2555,6 @@ async function removerAlunoDeGrupos(u){
     if(!g.membros.length) delete D.grupos[g.id];
   });
   Object.values(D.convites || {}).forEach(c => { if(c.para === u || c.de === u) delete D.convites[c.id]; });
-  await save();
 }
 function abrirModalDuplicarTreino(alunoOrigemId, alunosIds, rotinasOrigem){
   const modal = $('modalCheckin');
@@ -2978,12 +3110,22 @@ function renderChatAluno(){
 async function enviarChatAluno(){
   const inp = $('chatAlunoInput'); const t = inp.value.trim();
   if(!t) return;
+  if(!isLoaded){ mostrarAviso('Aguarde os dados carregarem antes de enviar.'); return; }
   if(!D.mensagens[me]) D.mensagens[me] = [];
   const data = Date.now();
+  const avisoAnterior = D.avisosCoach[me];
   D.mensagens[me].push({de:'aluno', texto:t, data});
   D.avisosCoach[me] = {texto:t, data, lido:false};
-  await savePartial('mensagens', me, D.mensagens[me]);
-  await savePartial('avisosCoach', me, D.avisosCoach[me]);
+  const mensagemSalva = await savePartial('mensagens', me, D.mensagens[me]);
+  const avisoSalvo = mensagemSalva && await savePartial('avisosCoach', me, D.avisosCoach[me]);
+  if(!mensagemSalva || !avisoSalvo){
+    D.mensagens[me].pop();
+    if(!D.mensagens[me].length) delete D.mensagens[me];
+    if(avisoAnterior === undefined) delete D.avisosCoach[me];
+    else D.avisosCoach[me] = avisoAnterior;
+    avisarFalhaAoSalvar();
+    return;
+  }
   inp.value = '';
   renderChatAluno();
 }
@@ -3210,7 +3352,8 @@ function viewC(){
  const mediaAderencia = totalAlunos > 0 ? Math.round(somaAderencia / totalAlunos) : 0;
  const hojeStr = hoje();
  const ultBkGlobal = localStorage.getItem('reis_ultimo_backup') || '';
- const diasBkGlobal = ultBkGlobal ? Math.floor((Date.parse(hojeStr) - Date.parse(ultBkGlobal)) / 864e5) : 0;
+  const diasBkGlobal = ultBkGlobal ? Math.floor((Date.parse(hojeStr) - Date.parse(ultBkGlobal)) / 864e5) : null;
+  const backupAtrasado = diasBkGlobal === null || !Number.isFinite(diasBkGlobal) || diasBkGlobal >= 7;
  const treinouHoje = ids.filter(u => { const x = hist(u)[0]; return x && x.d === hojeStr; }).length;
  const avisos = ids.filter(u => D.avisosCoach && D.avisosCoach[u]);
  const parados = ids.map(u => { const x = hist(u)[0]; return {u, dias: x && x.d ? Math.floor((Date.parse(hojeStr) - Date.parse(x.d)) / 864e5) : null}; })
@@ -3321,6 +3464,7 @@ function viewC(){
  if(coachTab !== 'inicio' && coachTab !== 'financeiro' && coachTab !== 'treinos' && coachTab !== 'alunos' && coachTab !== 'ranking'){
    const ultBk = ultBkGlobal;
    h += `<section class="coach-rail-panel coach-tools-panel"><h3>Dados e segurança</h3>
+     ${backupAtrasado ? `<div role="status" style="padding:12px; margin:0 0 10px; border:1px solid var(--wn-tx); border-radius:12px; background:var(--wn-tx); color:var(--bg)"><b>${ultBk ? 'Seu backup está desatualizado.' : 'Você ainda não baixou um backup neste navegador.'}</b><p style="margin:5px 0 10px; font-size:.82rem">${ultBk ? 'Baixe uma cópia nova para proteger os dados do app.' : 'Baixe uma cópia dos dados para poder recuperá-los se necessário.'}</p><button class="btn s" style="width:100%; margin:0" onclick="baixarBackup()">💾 Baixar backup</button></div>` : ''}
      <button onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
      <button onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
      <button onclick="exportarDadosCSV()">📥 <span>Exportar planilha</span><b>›</b></button>
