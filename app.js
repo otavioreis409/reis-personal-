@@ -1,4 +1,4 @@
- // CONFIGURAÇÃO DO FIREBASE
+// CONFIGURAÇÃO DO FIREBASE
 const firebaseConfig = {
   apiKey: "AIzaSyBSvc7FTIGdIe6o8xThAnPrudeXUiERW6o",
   authDomain: "reis-personal-1f7f8.firebaseapp.com",
@@ -2536,7 +2536,7 @@ Responda SOMENTE com JSON válido neste formato:
   const timeoutId = setTimeout(() => controller.abort(), 90000);
 
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODELO}:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: promptTexto }] }], generationConfig: { responseMimeType: 'application/json' } }),
@@ -2597,6 +2597,8 @@ function aderenciaAluno(u, mes){
   return { treinosMes, metaMes, pct: Math.min(100, Math.round(treinosMes / metaMes * 100)) };
 }
 /* ===== Ranking mensal: adesão (70%) + progressão de carga (30%) ===== */
+// Modelo do Gemini usado pela geração com IA (atualize aqui se o Google descontinuar)
+const GEMINI_MODELO = 'gemini-3.8-flash';
 // Pontuação do mês: adesão à meta + evolução de força (1RM estimado). Ajuste os pesos aqui.
 const RANK_PESO_ADESAO = 0.6, RANK_PESO_CARGA = 0.4;
 const RANK_TETO_AUMENTO = 10; // % máximo de aumento de carga contado por exercício no mês
