@@ -1189,9 +1189,13 @@ async function responderConvite(id, aceitar){
     else if((g.membros || []).length >= GRUPO_MAX){ c.status = 'recusado'; alert('Esse grupo já está lotado.'); }
     else { g.membros.push(me); c.status = 'aceito'; await savePartial('grupos', g.id, g); }
   } else {
-    c.status = 'recusado';
+    delete D.convites[id];
+    await savePartial('convites', id, null);
+    renderRankingAluno();
+    return;
   }
-  await savePartial('convites', id, c);
+  if(c.status === 'recusado') delete D.convites[id];
+  await savePartial('convites', id, c.status === 'recusado' ? null : c);
   renderRankingAluno();
 }
 
@@ -1201,6 +1205,8 @@ async function sairDoGrupo(grupoId){
   g.membros = (g.membros || []).filter(x => x !== me);
   if(g.criador === me) g.criador = g.membros[0] || null;
   if(!g.membros.length) delete D.grupos[grupoId];
+  const convitesDoGrupo = Object.values(D.convites || {}).filter(c => c.grupoId === grupoId);
+  convitesDoGrupo.forEach(c => delete D.convites[c.id]);
   await save();
   renderRankingAluno();
 }
