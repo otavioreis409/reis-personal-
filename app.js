@@ -110,6 +110,7 @@ let D = {
 };
 let isLoaded = false;
 let exclusaoAlunoPendente = null;
+let D_cloudSnapshot = {};
 
 const urlParams = new URLSearchParams(window.location.search);
 let urlAluno = urlParams.get('aluno');
@@ -523,6 +524,7 @@ async function loadFromCloud(){
     const doc = await db.collection('app').doc('reis_db').get();
     const cloud = doc.exists ? (doc.data() || {}) : {};
     Object.keys(D).forEach(k => D[k] = { ...cloud[k], ...D[k] });
+    D_cloudSnapshot = JSON.parse(JSON.stringify(D));
     isLoaded = true;
   } catch(e){
     console.error("Erro ao carregar nuvem", e);
@@ -591,24 +593,146 @@ async function save(){
       dadosSalvar.grupos = pendente.grupos;
       dadosSalvar.convites = pendente.convites;
     }
+    if(!documentoFirestoreDentroDoLimite(dadosSalvar)) return false;
     await db.collection('app').doc('reis_db').set(dadosSalvar);
+    D_cloudSnapshot = JSON.parse(JSON.stringify(dadosSalvar));
     return true;
-  } catch(e){ console.error("Erro ao salvar nuvem", e); return false; }
+  } catch(e){ console.error("Erro ao salvar nuvem", e); avisarFalhaAoSalvar(); return false; }
+}
+
+const LIMITE_CONSERVADOR_DOC_FIRESTORE = 800 * 1024;
+function documentoFirestoreDentroDoLimite(dados){
+  let bytes;
+  try {
+    const json = JSON.stringify(dados);
+    bytes = window.TextEncoder ? new TextEncoder().encode(json).length : new Blob([json]).size;
+  }
+  catch(e){
+    console.error('Não foi possível estimar o tamanho dos dados', e);
+    mostrarAviso('Não foi possível conferir o tamanho dos dados. A gravação foi cancelada para protegê-los.');
+    return false;
+  }
+  if(bytes <= LIMITE_CONSERVADOR_DOC_FIRESTORE) return true;
+  mostrarAviso('Os dados estão próximos do limite do Firebase. Baixe um backup e procure ajuda antes de continuar salvando.');
+  return false;
 }
 
 async function savePartial(key, subKey, data){
   if(!isLoaded) return false;
   try {
-    if(subKey){
-      if(!D[key]) D[key] = {};
-      D[key][subKey] = data;
-      await db.collection('app').doc('reis_db').update({ [`${key}.${subKey}`]: data });
-    } else {
-      await db.collection('app').doc('reis_db').update({ [key]: D[key] });
+    if(!subKey){
+      mostrarAviso('Este tipo de salvamento foi bloqueado para proteger alterações feitas em outras abas.');
+      return false;
     }
+    const candidato = subKey
+      ? {...D, [key]:{...(D[key] || {}), [subKey]:data}}
+      : {...D, [key]:D[key]};
+    if(!documentoFirestoreDentroDoLimite(candidato)) return false;
+    if(!D[key]) D[key] = {};
+    if(!D_cloudSnapshot[key]) D_cloudSnapshot[key] = {};
+    D[key][subKey] = data;
+    const anterior = D_cloudSnapshot[key] && D_cloudSnapshot[key][subKey];
+    const objeto = data && typeof data === 'object' && !Array.isArray(data);
+    const anteriorObjeto = anterior && typeof anterior === 'object' && !Array.isArray(anterior);
+    const atualizacoes = {};
+    if(objeto && anteriorObjeto){
+      const campos = new Set([...Object.keys(anterior), ...Object.keys(data)]);
+      campos.forEach(campo => {
+        if(JSON.stringify(anterior[campo]) === JSON.stringify(data[campo])) return;
+        atualizacoes[`${key}.${subKey}.${campo}`] = Object.prototype.hasOwnProperty.call(data, campo)
+          ? data[campo]
+          : firebase.firestore.FieldValue.delete();
+      });
+      if(!Object.keys(atualizacoes).length) return true;
+    } else {
+      atualizacoes[`${key}.${subKey}`] = data;
+    }
+    await db.collection('app').doc('reis_db').update(atualizacoes);
+    D_cloudSnapshot[key][subKey] = JSON.parse(JSON.stringify(data));
     return true;
   } catch(e) {
-    return await save();
+    console.error('Erro ao salvar campo na nuvem', e);
+    avisarFalhaAoSalvar();
+    return false;
+  }
+}
+
+async function savePartialDelete(key, subKey){
+  if(!isLoaded) return false;
+  try {
+    const mapa = {...(D[key] || {})};
+    delete mapa[subKey];
+    const candidato = {...D, [key]:mapa};
+    if(!documentoFirestoreDentroDoLimite(candidato)) return false;
+    await db.collection('app').doc('reis_db').update({ [`${key}.${subKey}`]: firebase.firestore.FieldValue.delete() });
+    if(D_cloudSnapshot[key]) delete D_cloudSnapshot[key][subKey];
+    return true;
+  } catch(e){
+    console.error('Erro ao excluir campo na nuvem', e);
+    avisarFalhaAoSalvar();
+    return false;
+  }
+}
+
+async function salvarExclusaoAluno(u){
+  if(!isLoaded) return false;
+  const ref = db.collection('app').doc('reis_db');
+  try {
+    const resultado = await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if(!snap.exists) throw new Error('O cadastro principal não foi encontrado.');
+      const cloud = snap.data() || {};
+      const alteracoes = {};
+      if(cloud.perfis && Object.prototype.hasOwnProperty.call(cloud.perfis, u)) alteracoes[`perfis.${u}`] = firebase.firestore.FieldValue.delete();
+      CHAVES_DADOS_ALUNO.forEach(k => {
+        if(cloud[k] && Object.prototype.hasOwnProperty.call(cloud[k], u)) alteracoes[`${k}.${u}`] = firebase.firestore.FieldValue.delete();
+      });
+      const grupos = {...(cloud.grupos || {})};
+      Object.values(grupos).forEach(g => {
+        if(!(g.membros || []).includes(u)) return;
+        g.membros = g.membros.filter(x => x !== u);
+        if(g.criador === u) g.criador = g.membros[0] || null;
+        if(!g.membros.length) delete grupos[g.id];
+      });
+      const convites = {...(cloud.convites || {})};
+      Object.values(convites).forEach(c => { if(c.para === u || c.de === u) delete convites[c.id]; });
+      alteracoes.grupos = grupos;
+      alteracoes.convites = convites;
+      tx.update(ref, alteracoes);
+      return {grupos, convites};
+    });
+    D.grupos = resultado.grupos;
+    D.convites = resultado.convites;
+    if(D_cloudSnapshot.perfis) delete D_cloudSnapshot.perfis[u];
+    CHAVES_DADOS_ALUNO.forEach(k => { if(D_cloudSnapshot[k]) delete D_cloudSnapshot[k][u]; });
+    D_cloudSnapshot.grupos = JSON.parse(JSON.stringify(resultado.grupos));
+    D_cloudSnapshot.convites = JSON.parse(JSON.stringify(resultado.convites));
+    return true;
+  } catch(e){
+    console.error('Erro ao excluir aluno', e);
+    avisarFalhaAoSalvar();
+    return false;
+  }
+}
+
+async function salvarNovoAluno(u){
+  if(!isLoaded || !documentoFirestoreDentroDoLimite(D)) return false;
+  const ref = db.collection('app').doc('reis_db');
+  try {
+    await db.runTransaction(async tx => {
+      await tx.get(ref);
+      tx.update(ref, {
+        [`perfis.${u}`]: D.perfis[u],
+        [`anamneseHabilitada.${u}`]: true
+      });
+    });
+    D_cloudSnapshot.perfis[u] = JSON.parse(JSON.stringify(D.perfis[u]));
+    D_cloudSnapshot.anamneseHabilitada[u] = true;
+    return true;
+  } catch(e){
+    console.error('Erro ao cadastrar aluno', e);
+    avisarFalhaAoSalvar();
+    return false;
   }
 }
 
@@ -1162,7 +1286,7 @@ function limparConvitesDeGruposRemovidos(u){
   const removidos = Object.values(D.convites || {}).filter(c => c.para === u && c.status === 'pendente' && !D.grupos[c.grupoId]);
   if(!removidos.length) return;
   removidos.forEach(c => delete D.convites[c.id]);
-  savePartial('convites');
+  removidos.forEach(c => savePartialDelete('convites', c.id));
 }
 
 
@@ -1287,12 +1411,12 @@ async function responderConvite(id, aceitar){
     else { g.membros.push(me); c.status = 'aceito'; await savePartial('grupos', g.id, g); }
   } else {
     delete D.convites[id];
-    await savePartial('convites');
+    await savePartialDelete('convites', id);
     renderRankingAluno();
     return;
   }
   if(c.status === 'recusado') delete D.convites[id];
-  if(c.status === 'recusado') await savePartial('convites');
+  if(c.status === 'recusado') await savePartialDelete('convites', id);
   else await savePartial('convites', id, c);
   renderRankingAluno();
 }
@@ -1305,7 +1429,12 @@ async function sairDoGrupo(grupoId){
   if(!g.membros.length) delete D.grupos[grupoId];
   const convitesDoGrupo = Object.values(D.convites || {}).filter(c => c.grupoId === grupoId);
   convitesDoGrupo.forEach(c => delete D.convites[c.id]);
-  await save();
+  const salvoGrupo = D.grupos[grupoId]
+    ? await savePartial('grupos', grupoId, D.grupos[grupoId])
+    : await savePartialDelete('grupos', grupoId);
+  let salvosConvites = true;
+  for(const convite of convitesDoGrupo) salvosConvites = await savePartialDelete('convites', convite.id) && salvosConvites;
+  if(!salvoGrupo || !salvosConvites) mostrarAviso('Não foi possível salvar todas as alterações do grupo. Verifique a conexão.');
   renderRankingAluno();
 }
 
@@ -2413,8 +2542,22 @@ async function pagarSelecionados(){
   const us = [...document.querySelectorAll('.chkPg:checked')].map(c => c.dataset.u);
   if(!us.length){ alert('Selecione ao menos um aluno pendente.'); return; }
   const m = mesAt();
-  for(const u of us){ if(!D.financeiro[u]) D.financeiro[u] = {}; D.financeiro[u][m] = true; await savePartial('financeiro', u, D.financeiro[u]); }
-  alert(us.length + ' pagamento(s) confirmado(s)!'); view();
+  let confirmados = 0;
+  for(const u of us){
+    const mapaExistia = Boolean(D.financeiro[u]);
+    if(!D.financeiro[u]) D.financeiro[u] = {};
+    const anterior = D.financeiro[u][m];
+    D.financeiro[u][m] = true;
+    if(await savePartial('financeiro', u, D.financeiro[u])) confirmados++;
+    else {
+      if(anterior === undefined) delete D.financeiro[u][m]; else D.financeiro[u][m] = anterior;
+      if(!mapaExistia && !Object.keys(D.financeiro[u]).length) delete D.financeiro[u];
+    }
+  }
+  mostrarAviso(confirmados === us.length
+    ? confirmados + ' pagamento(s) confirmado(s).'
+    : confirmados + ' de ' + us.length + ' pagamentos salvos. Os demais continuam pendentes.');
+  view();
 }
 function sugCarga(u, ex){
   const ant = hist(u).find(w => w.tipo !== 'corrida' && (w.ex || []).some(e => e.e === ex.e && (e.s || []).length));
@@ -2465,10 +2608,19 @@ function restaurarBackup(input){
       if(j.app !== 'reis-personal' || !j.dados || typeof j.dados !== 'object') throw new Error('formato');
       const n = Object.keys(j.dados.perfis || {}).length;
       if(!confirm('Restaurar o backup de ' + dtFull((j.geradoEm || '').slice(0,10)) + ' com ' + n + ' aluno(s)?\n\nIsso SUBSTITUI os dados atuais. Um backup de segurança dos dados de agora será baixado antes.')){ input.value=''; return; }
+      const dadosAnteriores = D;
+      const dadosRestaurados = {...D};
+      new Set([...Object.keys(D), ...Object.keys(j.dados)]).forEach(k => { dadosRestaurados[k] = j.dados[k] || {}; });
+      if(!documentoFirestoreDentroDoLimite(dadosRestaurados)){ input.value=''; return; }
       baixarBackup(true);
-      new Set([...Object.keys(D), ...Object.keys(j.dados)]).forEach(k => { D[k] = j.dados[k] || {}; });
-      await save();
-      alert('Backup restaurado!'); view();
+      D = dadosRestaurados;
+      if(await save()){
+        alert('Backup restaurado!'); view();
+      } else {
+        D = dadosAnteriores;
+        mostrarAviso('O backup não foi restaurado. Os dados atuais foram mantidos.');
+        view();
+      }
     }catch(e){ alert('Arquivo inválido. Escolha um backup gerado por este app (.json).'); }
     input.value = '';
   };
@@ -2530,7 +2682,7 @@ function abrirModalConfirmarExclusaoAluno(id){
       },
       async () => {
         removerAlunoDeGrupos(id);
-        const salvo = await save();
+        const salvo = await salvarExclusaoAluno(id);
         exclusaoAlunoPendente = null;
         localStorage.removeItem('reis_exclusao_pendente');
         if(!salvo){
@@ -3321,7 +3473,7 @@ async function toggleRankingAluno(u, status){
     salvou = true;
   }catch(e){
     console.error('Erro ao salvar ranking (campo)', e);
-    salvou = await save();
+    salvou = await savePartial('rankingHabilitado', u, status);
   }
   if(!salvou){
     D.rankingHabilitado[u] = anterior;
@@ -3390,9 +3542,9 @@ function viewC(){
        <span class="coach-priority-icon ${item.tipo}">${item.tipo==='mensagem'?'💬':item.tipo==='avaliacao'?'📋':'◷'}</span>
        <span class="coach-priority-main"><b>${esc(D.perfis[item.u].n)}</b><small>${esc(item.texto)}</small></span>
        <span class="coach-priority-kind">${item.detalhe}</span>
-       ${item.tipo==='inativo'?`<button class="btn s g coach-contact" onclick="abrirWhats('${esc(item.u)}','sumiu')">Chamar</button>`:''}
-       ${item.tipo==='avaliacao' && D.anamneseHabilitada && D.anamneseHabilitada[item.u]?`<button class="btn s t coach-contact" onclick="toggleAnamneseAluno('${esc(item.u)}', true)">Liberar</button>`:''}
-       <button class="btn s g coach-open" data-c="open" data-id="${esc(item.u)}">Abrir</button>
+       ${item.tipo==='inativo'?`<button class="btn s g coach-contact" aria-label="Chamar ${esc(D.perfis[item.u].n)} pelo WhatsApp" onclick="abrirWhats('${esc(item.u)}','sumiu')">Chamar</button>`:''}
+       ${item.tipo==='avaliacao' && D.anamneseHabilitada && D.anamneseHabilitada[item.u]?`<button class="btn s t coach-contact" aria-label="Liberar avaliação para ${esc(D.perfis[item.u].n)}" onclick="toggleAnamneseAluno('${esc(item.u)}', true)">Liberar</button>`:''}
+       <button class="btn s g coach-open" aria-label="Abrir cadastro de ${esc(D.perfis[item.u].n)}" data-c="open" data-id="${esc(item.u)}">Abrir</button>
      </div>`).join('');
    const agenda = ids.map(u => {
      const treino = hist(u)[0];
@@ -3442,9 +3594,9 @@ function viewC(){
    `;
 
    if(ids.length){
-     h += `<div class="card" style="overflow-x:auto">
+     h += `<div class="card coach-finance-table-wrap" style="overflow-x:auto">
       <button class="btn s t" style="width:auto;margin-bottom:10px" onclick="pagarSelecionados()">✓ Confirmar pagamento dos selecionados</button>
-      <table style="font-size:0.85rem">
+      <table class="coach-finance-table" style="font-size:0.85rem">
         <tr><th><input type="checkbox" title="Selecionar todos os pendentes" onclick="document.querySelectorAll('.chkPg').forEach(c => c.checked = this.checked)"></th><th>Aluno</th><th>Valor Mensal</th><th>Status</th><th>Ação</th></tr>`;
      h += ids.map(u => {
        const pago = pagou(u, mesAtual);
@@ -3542,16 +3694,20 @@ if(open && D.perfis[open]){
 }
 
 async function toggleCheck(u, status){
+ const anterior = D.checks[u];
  D.checks[u] = status;
- await savePartial('checks', u, status);
+ const salvo = await savePartial('checks', u, status);
+ if(!salvo){ if(anterior === undefined) delete D.checks[u]; else D.checks[u] = anterior; }
  viewC();
 }
 
 async function togglePagamentoPin(u, status){
   const mesAtual = mesAt();
   if(!D.financeiro[u]) D.financeiro[u] = {};
+  const anterior = D.financeiro[u][mesAtual];
   D.financeiro[u][mesAtual] = status;
-  await savePartial('financeiro', u, D.financeiro[u]);
+  const salvo = await savePartial('financeiro', u, D.financeiro[u]);
+  if(!salvo){ if(anterior === undefined) delete D.financeiro[u][mesAtual]; else D.financeiro[u][mesAtual] = anterior; }
   view();
 }
 
@@ -3559,8 +3715,10 @@ async function atualizarValorAluno(u, novoValor){
   const val = parseFloat(novoValor);
   if(isNaN(val)) return;
   if(!D.perfis[u]) D.perfis[u] = {};
+  const anterior = D.perfis[u].valor;
   D.perfis[u].valor = val;
-  await savePartial('perfis', u, D.perfis[u]);
+  const salvo = await savePartial('perfis', u, D.perfis[u]);
+  if(!salvo){ if(anterior === undefined) delete D.perfis[u].valor; else D.perfis[u].valor = anterior; view(); }
 }
 
 async function salvarTemplateEditado(){
@@ -4059,7 +4217,13 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   delete D.templates[tid];
   mostrarToastDesfazer('Modelo excluído.',
     () => { D.templates[tid] = copiaTemplate; view(); },
-    async () => { await save(); }
+    async () => {
+      if(!await savePartialDelete('templates', tid)){
+        D.templates[tid] = copiaTemplate;
+        mostrarAviso('O modelo foi mantido porque não foi possível salvar a exclusão.');
+      }
+      view();
+    }
   );
  }
  else if(c==='editarEmail'){
@@ -4084,7 +4248,12 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
    const novoId = 'aluno_' + slug;
    D.perfis[novoId] = {n: nome.trim(), valor: parseFloat(valorMensal) || 150, ...(emailAluno ? {email: emailAluno} : {})};
    D.anamneseHabilitada[novoId] = true;
-   await save();
+   const salvo = await salvarNovoAluno(novoId);
+   if(!salvo){
+     delete D.perfis[novoId];
+     delete D.anamneseHabilitada[novoId];
+     mostrarAviso('Não foi possível cadastrar o aluno. Tente novamente.');
+   }
    view();
   }
  }
