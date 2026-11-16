@@ -3096,6 +3096,14 @@ function viewC(){
  });
 
  const mediaAderencia = totalAlunos > 0 ? Math.round(somaAderencia / totalAlunos) : 0;
+ const hojeStr = hoje();
+ const ultBkGlobal = localStorage.getItem('reis_ultimo_backup') || '';
+ const diasBkGlobal = ultBkGlobal ? Math.floor((Date.parse(hojeStr) - Date.parse(ultBkGlobal)) / 864e5) : 0;
+ const treinouHoje = ids.filter(u => { const x = hist(u)[0]; return x && x.d === hojeStr; }).length;
+ const avisos = ids.filter(u => D.avisosCoach && D.avisosCoach[u]);
+ const parados = ids.map(u => { const x = hist(u)[0]; return {u, dias: x && x.d ? Math.floor((Date.parse(hojeStr) - Date.parse(x.d)) / 864e5) : null}; })
+   .filter(o => (o.dias === null || o.dias >= 7) && !avisos.includes(o.u));
+ const reav = ids.filter(u => !(D.anamneseHabilitada && D.anamneseHabilitada[u])).map(u => { const a = getAnamneseList(u)[0]; return {u, dias: a && a.d ? Math.floor((Date.parse(hojeStr) - Date.parse(a.d)) / 864e5) : null}; }).filter(o => o.dias === null || o.dias >= 60);
 
  const navCoach = [
    ['inicio','Início','🏠'], ['alunos','Alunos','👥'], ['treinos','Treinos','🏋️'],
@@ -3113,17 +3121,11 @@ function viewC(){
     <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navCoachHTML}</div>`;
 
  if(coachTab === 'inicio' && !open){
-   const hojeStr = hoje();
-   const ultBk = localStorage.getItem('reis_ultimo_backup') || '';
-   const diasBk = ultBk ? Math.floor((Date.parse(hojeStr) - Date.parse(ultBk)) / 864e5) : 0;
-   const treinouHoje = ids.filter(u => { const x = hist(u)[0]; return x && x.d === hojeStr; }).length;
-   const avisos = ids.filter(u => D.avisosCoach && D.avisosCoach[u]);
-   const parados = ids.map(u => { const x = hist(u)[0]; return {u, dias: x && x.d ? Math.floor((Date.parse(hojeStr) - Date.parse(x.d)) / 864e5) : null}; })
-     .filter(o => (o.dias === null || o.dias >= 7) && !avisos.includes(o.u));
+   const ultBk = ultBkGlobal;
+   const diasBk = diasBkGlobal;
    const btn = (t, oc, cls) => `<button class="btn s ${cls || 'g'}" style="width:auto;margin:0;padding:6px 12px" ${oc}>${t}</button>`;
    const abrirBtn = u => btn('Abrir', `data-c="open" data-id="${esc(u)}"`);
    const linha = (u, motivo, acoes) => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px"><div style="min-width:0"><b>${esc(D.perfis[u].n)}</b><div class="mu">${motivo}</div></div><div style="display:flex;gap:6px;flex-shrink:0">${acoes || abrirBtn(u)}</div></div>`;
-   const reav = ids.filter(u => !(D.anamneseHabilitada && D.anamneseHabilitada[u])).map(u => { const a = getAnamneseList(u)[0]; return {u, dias: a && a.d ? Math.floor((Date.parse(hojeStr) - Date.parse(a.d)) / 864e5) : null}; }).filter(o => o.dias === null || o.dias >= 60);
    const rank = ids.map(u => ({u, ...aderenciaAluno(u, mesAtual)})).filter(o => o.treinosMes > 0).sort((a, b) => b.treinosMes - a.treinosMes).slice(0, 5);
    const prioridades = avisos.map(u => ({u, tipo:'mensagem', texto:String(D.avisosCoach[u].texto).slice(0, 90), detalhe:'Mensagem nova'}))
      .concat(parados.map(o => ({u, tipo:'inativo', texto:o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias', detalhe:'Acompanhamento'})))
@@ -3205,7 +3207,7 @@ function viewC(){
  }
 
  if(coachTab !== 'inicio' && coachTab !== 'financeiro' && coachTab !== 'treinos' && coachTab !== 'alunos' && coachTab !== 'ranking'){
-   const ultBk = localStorage.getItem('reis_ultimo_backup') || '';
+   const ultBk = ultBkGlobal;
    h += `<section class="coach-rail-panel coach-tools-panel"><h3>Dados e segurança</h3>
      <button onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
      <button onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
