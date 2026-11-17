@@ -5,8 +5,8 @@
 - O Reis Personal é um app web usado por alunos e amigos do usuário.
 - O usuário está começando a aprender programação. Converse em português do Brasil, com explicações curtas, simples e sem jargão desnecessário.
 - Preserve a experiência atual dos alunos e amigos; eles não precisam conhecer programação para usar o app.
-- O app está feito em JavaScript, HTML e CSS. A migração autorizada para Supabase está em andamento; o projeto novo é `reis-personal` (`umiqeeapylvzuwxpdjtw`).
-- A versão publicada ainda usa Firebase. Não aponte a produção para Supabase até concluir a validação e configurar Auth/redirect no painel.
+- O app está feito em JavaScript, HTML e CSS. A migração autorizada para Supabase usa o projeto `reis-personal` (`umiqeeapylvzuwxpdjtw`).
+- O site público de produção na Vercel é `https://reis-personal.vercel.app`.
 
 ## Prioridade de trabalho atual
 
@@ -28,12 +28,13 @@
 - O usuário pediu uma revisão de funcionamento no Safari, aceitação de mensalidade zero ao adicionar aluno, ajuste de diagramação do timer e conclusão automática da série quando o timer terminar.
 - Também apontou que o aviso de recorde pessoal (PR) ficava parado sobre a tela em um iPhone.
 - Foram feitas alterações em `app.js` e `estilo.css` para esses comportamentos. Elas foram registradas no commit `ac997e3` e enviadas à branch `master` do GitHub.
-- O app está publicado na Vercel em `https://reis-personal-jzc2f61oo-reis-8654.vercel.app`; a versão publicada ainda usa Firebase. A migração Supabase está somente no workspace e ainda não foi enviada/publicada.
+- A migração para Supabase foi enviada ao GitHub e publicada na Vercel no commit `d0eb182`. O projeto Firebase foi mantido sem alterações.
+- A página de produção respondeu HTTP 200 com o cliente Supabase e sem os scripts Firebase. O fluxo de autenticação ainda depende de configurar a URL pública estável no Supabase e criar a conta inicial do treinador.
 - A verificação visual no Safari não foi concluída; não afirmar que houve teste em iPhone/Safari.
 
 ## Cuidados ao trabalhar no repositório
 - Confira o estado do Git antes de editar ou publicar. Há arquivos de prévia locais que podem não fazer parte de uma tarefa; não os inclua sem necessidade.
 - Preserve o projeto Firebase antigo sem alterações enquanto a migração não estiver concluída.
-- Ainda falta configurar Auth e URLs de retorno no Dashboard do Supabase, validar login/salvamento e só então migrar o site publicado.
+- No Dashboard do Supabase, manter `https://reis-personal.vercel.app` como Site URL e em Redirect URLs (pode manter a URL antiga também). Depois o treinador deve criar sua conta inicial com `otavioreis409@gmail.com`; nunca pedir ou guardar a senha.
 - Não diga que algo foi testado, enviado ou publicado sem confirmação correspondente. Enviar ao GitHub e publicar o site são etapas diferentes.
 - Ao encerrar uma tarefa, explique em português simples o que mudou e se está local, no GitHub ou efetivamente publicado.
