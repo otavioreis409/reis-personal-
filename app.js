@@ -1,9 +1,9 @@
 const SUPABASE_URL = 'https://umiqeeapylvzuwxpdjtw.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0sq330oSNF_gGj-3Aq3-Og_9wfnV9yj';
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
 });
-supabase.auth.onAuthStateChange(event => {
+supabaseClient.auth.onAuthStateChange(event => {
   if(event==='PASSWORD_RECOVERY') setTimeout(abrirModalNovaSenha,0);
 });
 
@@ -541,11 +541,11 @@ function mostrarTelaLogin(){
     btn.disabled=true; btn.textContent=modoCriarConta?'Criando conta...':'Entrando...';
     try{
       if(modoCriarConta){
-        const result=await supabase.auth.signUp({email,password,options:{data:{name:nome},emailRedirectTo:window.location.origin+window.location.pathname}});
+        const result=await supabaseClient.auth.signUp({email,password,options:{data:{name:nome},emailRedirectTo:window.location.origin+window.location.pathname}});
         if(result.error) throw result.error;
         if(!result.data.session){ mostrarErro('Conta criada. Confirme o link enviado ao seu e-mail e depois entre no app.'); return; }
       } else {
-        const result=await supabase.auth.signInWithPassword({email,password});
+        const result=await supabaseClient.auth.signInWithPassword({email,password});
         if(result.error) throw result.error;
       }
       await carregarSessaoAtual();
@@ -568,19 +568,19 @@ function mostrarTelaLogin(){
   document.getElementById('btnRecuperarSenha').onclick=async()=>{
     const email=document.getElementById('loginEmail').value.trim().toLowerCase();
     if(!email){mostrarErro('Digite seu e-mail para receber a recuperação.');return;}
-    const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+    const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
     if(error) mostrarErro(error.message); else mostrarErro('Se a conta existir, enviaremos um link para redefinir a senha.');
   };
   ov.addEventListener('keydown',e=>{if(e.key==='Enter') entrar();});
 }
 
 async function carregarSessaoAtual(){
-  const {data:{session},error:sessionError}=await supabase.auth.getSession();
+  const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError) throw sessionError;
   if(!session){ currentUser=null; currentProfile=null; isLoaded=false; mostrarTelaLogin(); return false; }
   currentUser=session.user;
   const [{data:profile,error:profileError},{data:payload,error:dataError}]=await Promise.all([
-    supabase.rpc('reis_get_current_profile'),supabase.rpc('reis_get_app_data')
+    supabaseClient.rpc('reis_get_current_profile'),supabaseClient.rpc('reis_get_app_data')
   ]);
   if(profileError) throw profileError;
   if(dataError) throw dataError;
@@ -592,12 +592,12 @@ async function carregarSessaoAtual(){
         const seedResponse=await fetch('reis-workout-library-seed.json',{cache:'no-store'});
         if(!seedResponse.ok)throw new Error('Backup de treinos não encontrado.');
         const seed=await seedResponse.json();
-        const {error:seedError}=await supabase.rpc('reis_bootstrap_library',{p_templates:seed.templates,p_rotinas:seed.rotinas});
+        const {error:seedError}=await supabaseClient.rpc('reis_bootstrap_library',{p_templates:seed.templates,p_rotinas:seed.rotinas});
         if(seedError)throw seedError;
         Object.keys(seed).forEach(k=>D[k]={...seed[k]});
       }catch(seedError){console.error('Não foi possível importar a biblioteca inicial de treinos',seedError);}
     }
-    const {data:students,error:studentsError}=await supabase.rpc('reis_get_students');
+    const {data:students,error:studentsError}=await supabaseClient.rpc('reis_get_students');
     if(studentsError)throw studentsError;
     D.perfis=students||{};
   }else if(profile.profile){ D.perfis={[me]:profile.profile}; }
@@ -617,7 +617,7 @@ async function loadFromCloud(){
 async function save(){
   if(!isLoaded || !coachView) return false;
   try{
-    const {error}=await supabase.rpc('reis_save_app_data',{p_payload:D});
+    const {error}=await supabaseClient.rpc('reis_save_app_data',{p_payload:D});
     if(error) throw error;
     D_cloudSnapshot=JSON.parse(JSON.stringify(D)); return true;
   }catch(e){console.error('Erro ao salvar dados no Supabase',e);avisarFalhaAoSalvar();return false;}
@@ -626,7 +626,7 @@ async function save(){
 async function savePartial(key,subKey,data){
   if(!isLoaded || !subKey) return false;
   try{
-    const {error}=await supabase.rpc('reis_save_app_section',{p_section:key,p_key:String(subKey),p_payload:data});
+    const {error}=await supabaseClient.rpc('reis_save_app_section',{p_section:key,p_key:String(subKey),p_payload:data});
     if(error) throw error;
     if(!D[key])D[key]={};
     if(data===null)delete D[key][subKey]; else D[key][subKey]=data;
@@ -639,7 +639,7 @@ async function savePartial(key,subKey,data){
 async function savePartialDelete(key,subKey){
   if(!isLoaded)return false;
   try{
-    const {error}=await supabase.rpc('reis_delete_app_section',{p_section:key,p_key:String(subKey)});
+    const {error}=await supabaseClient.rpc('reis_delete_app_section',{p_section:key,p_key:String(subKey)});
     if(error)throw error;
     if(D[key])delete D[key][subKey];
     if(D_cloudSnapshot[key])delete D_cloudSnapshot[key][subKey];
@@ -650,7 +650,7 @@ async function savePartialDelete(key,subKey){
 async function salvarExclusaoAluno(u){
   if(!isLoaded||!coachView)return false;
   try{
-    const {error}=await supabase.rpc('reis_delete_student',{p_key:String(u)});
+    const {error}=await supabaseClient.rpc('reis_delete_student',{p_key:String(u)});
     if(error)throw error;
     return true;
   }catch(e){console.error('Erro ao excluir aluno',e);avisarFalhaAoSalvar();return false;}
@@ -659,7 +659,7 @@ async function salvarExclusaoAluno(u){
 async function salvarNovoAluno(u){
   if(!isLoaded||!coachView)return false;
   try{
-    const {error}=await supabase.rpc('reis_create_student',{p_key:String(u),p_profile:D.perfis[u]});
+    const {error}=await supabaseClient.rpc('reis_create_student',{p_key:String(u),p_profile:D.perfis[u]});
     if(error)throw error;
     return true;
   }catch(e){console.error('Erro ao cadastrar aluno',e);avisarFalhaAoSalvar();return false;}
@@ -693,9 +693,9 @@ function abrirModalNovaSenha(){
   $('salvarNovaSenhaSupabase').onclick=async()=>{
     const senha=$('novaSenhaSupabase').value, repetida=$('confirmarNovaSenhaSupabase').value, erro=$('erroNovaSenhaSupabase');
     if(senha.length<8||senha!==repetida){erro.textContent=senha.length<8?'Use pelo menos 8 caracteres.':'As senhas não coincidem.';erro.style.display='block';return;}
-    const {error}=await supabase.auth.updateUser({password:senha});
+    const {error}=await supabaseClient.auth.updateUser({password:senha});
     if(error){erro.textContent=error.message;erro.style.display='block';return;}
-    modal.hidden=true; alert('Senha atualizada. Entre novamente com a nova senha.'); await supabase.auth.signOut(); location.reload();
+    modal.hidden=true; alert('Senha atualizada. Entre novamente com a nova senha.'); await supabaseClient.auth.signOut(); location.reload();
   };
 }
 
@@ -779,11 +779,11 @@ function view(){
  $('seg').hidden = true;
  if(coachView){
    $('who').innerHTML = 'Painel do Treinador · <a href="#" id="btnSair" style="color:var(--pri)">Sair</a>';
-   $('btnSair').onclick = async ev => { ev.preventDefault(); await supabase.auth.signOut(); location.reload(); };
+   $('btnSair').onclick = async ev => { ev.preventDefault(); await supabaseClient.auth.signOut(); location.reload(); };
  }
  else if(currentProfile){
    $('who').innerHTML = esc(currentProfile.name||emailAluno) + ' · <a href="#" id="btnSair" style="color:var(--pri)">Sair</a>';
-   $('btnSair').onclick = async ev => { ev.preventDefault(); await supabase.auth.signOut(); location.reload(); };
+   $('btnSair').onclick = async ev => { ev.preventDefault(); await supabaseClient.auth.signOut(); location.reload(); };
  } else $('who').textContent = '';
 
  if(invalidLink || showAnamnese) return;
@@ -3093,9 +3093,9 @@ async function enviarChatAluno(){
   const inp = $('chatAlunoInput'); const t = inp.value.trim();
   if(!t) return;
   if(!isLoaded){ mostrarAviso('Aguarde os dados carregarem antes de enviar.'); return; }
-  const {error}=await supabase.rpc('reis_send_chat_message',{p_student_key:me,p_text:t});
+  const {error}=await supabaseClient.rpc('reis_send_chat_message',{p_student_key:me,p_text:t});
   if(error){console.error('Erro ao enviar mensagem',error);avisarFalhaAoSalvar();return;}
-  const {data,error:refreshError}=await supabase.rpc('reis_get_app_data');
+  const {data,error:refreshError}=await supabaseClient.rpc('reis_get_app_data');
   if(refreshError){console.error(refreshError);avisarFalhaAoSalvar();return;}
   D.mensagens=data.mensagens||{}; D.avisosCoach=data.avisosCoach||{};
   inp.value = '';
@@ -4124,9 +4124,9 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='enviarCoach'){
   const t = ($('chatCoachInput').value || '').trim();
   if(!t) return;
-  const {error}=await supabase.rpc('reis_send_chat_message',{p_student_key:u,p_text:t});
+  const {error}=await supabaseClient.rpc('reis_send_chat_message',{p_student_key:u,p_text:t});
   if(error){console.error('Erro ao enviar mensagem',error);avisarFalhaAoSalvar();return;}
-  const {data,error:refreshError}=await supabase.rpc('reis_get_app_data');
+  const {data,error:refreshError}=await supabaseClient.rpc('reis_get_app_data');
   if(refreshError){console.error(refreshError);avisarFalhaAoSalvar();return;}
   Object.keys(D).forEach(k=>D[k]={...(data?.[k]||{})});
   open=u; view();
