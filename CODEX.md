@@ -28,8 +28,6 @@
 - A verificação visual no Safari não foi concluída; não afirmar que houve teste em iPhone/Safari.
 
 ## Cuidados ao trabalhar no repositório
-
-- Leia também `AGENTS.md` e `CLAUDE.md` antes de mudanças relevantes e siga as orientações locais.
 - Confira o estado do Git antes de editar ou publicar. Há arquivos de prévia locais que podem não fazer parte de uma tarefa; não os inclua sem necessidade.
 - Preserve os dados existentes do Firestore e os campos que o app já utiliza.
 - Não diga que algo foi testado, enviado ou publicado sem confirmação correspondente. Enviar ao GitHub e publicar o site são etapas diferentes.
