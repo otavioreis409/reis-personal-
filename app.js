@@ -329,28 +329,45 @@ function parseTempo(rTxt){
 
 function chaveTimer(xi, si){ return xi + '_' + si; }
 
+function concluirExTimer(xi, si, totalSeg){
+  const ch = chaveTimer(xi, si);
+  pararExTimer(xi, si);
+  const serie = W && W.ex[xi] && W.ex[xi].s[si];
+  if(serie && !serie.done){
+    serie.done = true;
+    saveActiveWorkout();
+  }
+  const el = document.getElementById('extimer_' + ch);
+  if(el){
+    el.className = 'ex-timer concluido';
+    el.innerHTML = `<span>✅ Tempo concluído!</span><button onclick="resetExTimer(${xi},${si},${totalSeg})">↺ Reiniciar</button>`;
+    const linha = el.closest('.sr');
+    if(linha){
+      linha.classList.add('d');
+      const feito = linha.querySelector('.ck');
+      if(feito){ feito.setAttribute('aria-pressed','true'); feito.setAttribute('aria-label','Série concluída'); }
+    }
+  }
+  if(somOn){ bip(2); try{ navigator.vibrate && navigator.vibrate([300,100,300]); }catch(e){} }
+}
+
 function iniciarExTimer(xi, si, totalSeg){
   const ch = chaveTimer(xi, si);
   pararExTimer(xi, si);
   const fim = Date.now() + totalSeg * 1000;
   exTimers[ch] = { fim, seg: totalSeg };
   exTimers[ch].interval = setInterval(() => {
-    const restante = Math.ceil((exTimers[ch].fim - Date.now()) / 1000);
+    const timer = exTimers[ch];
+    if(!timer) return;
+    const restante = Math.ceil((timer.fim - Date.now()) / 1000);
+    if(restante <= 0){
+      concluirExTimer(xi, si, totalSeg);
+      return;
+    }
     const el = document.getElementById('extimer_' + ch);
     if(!el){ pararExTimer(xi, si); return; }
-    if(restante <= 0){
-      pararExTimer(xi, si);
-      el.className = 'ex-timer concluido';
-      el.innerHTML = `<span>✅ Tempo concluído!</span><button onclick="resetExTimer(${xi},${si},${totalSeg})">↺ Reiniciar</button>`;
-      if(somOn){ bip(2); try{ navigator.vibrate && navigator.vibrate([300,100,300]); }catch(e){} }
-      if(W && W.ex[xi] && W.ex[xi].s[si]){
-        W.ex[xi].s[si].done = true;
-        saveActiveWorkout();
-      }
-    } else {
-      el.className = 'ex-timer ativo';
-      el.innerHTML = `<span>⏱ ${mmss(restante)}</span><button class="stop" onclick="pararExTimer(${xi},${si});document.getElementById('extimer_${ch}').className='ex-timer';document.getElementById('extimer_${ch}').innerHTML=timerHTMLIdle(${xi},${si},${totalSeg})">⏹ Parar</button>`;
-    }
+    el.className = 'ex-timer ativo';
+    el.innerHTML = `<span>⏱ ${mmss(restante)}</span><button class="stop" onclick="pararExTimer(${xi},${si});document.getElementById('extimer_${ch}').className='ex-timer';document.getElementById('extimer_${ch}').innerHTML=timerHTMLIdle(${xi},${si},${totalSeg})">⏹ Parar</button>`;
   }, 500);
   const el = document.getElementById('extimer_' + ch);
   if(el){
@@ -368,8 +385,22 @@ function pararExTimer(xi, si){
 
 function resetExTimer(xi, si, totalSeg){
   const ch = chaveTimer(xi, si);
+  pararExTimer(xi, si);
+  if(W && W.ex[xi] && W.ex[xi].s[si]){
+    W.ex[xi].s[si].done = false;
+    saveActiveWorkout();
+  }
   const el = document.getElementById('extimer_' + ch);
-  if(el){ el.className = 'ex-timer'; el.innerHTML = timerHTMLIdle(xi, si, totalSeg); }
+  if(el){
+    el.className = 'ex-timer';
+    el.innerHTML = timerHTMLIdle(xi, si, totalSeg);
+    const linha = el.closest('.sr');
+    if(linha){
+      linha.classList.remove('d');
+      const feito = linha.querySelector('.ck');
+      if(feito){ feito.setAttribute('aria-pressed','false'); feito.setAttribute('aria-label','Concluir série'); }
+    }
+  }
 }
 
 function timerHTMLIdle(xi, si, totalSeg){
@@ -1764,6 +1795,20 @@ function renderProgressoAluno(){
 
 
 // ===== Etapa 2: Resumo do treino ao finalizar =====
+let _prBannerTimeout = null;
+function mostrarBannerPR(){
+  const banner = $('prBanner');
+  if(!banner) return;
+  if(_prBannerTimeout) clearTimeout(_prBannerTimeout);
+  banner.classList.remove('show');
+  void banner.offsetWidth;
+  banner.classList.add('show');
+  _prBannerTimeout = setTimeout(() => {
+    banner.classList.remove('show');
+    _prBannerTimeout = null;
+  }, 4500);
+}
+
 function proximoTreinoResumo(){
   const lista = rts(me);
   const pref = ['dom','seg','ter','qua','qui','sex','sab'];
@@ -2188,7 +2233,7 @@ function serieRowHTML(xi, si, descansoSeg, antS){
           <label class="sf"><span>Kg</span><input type="number" inputmode="decimal" step="0.5" value="${kgV}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></label>
           <label class="sf"><span>${ehTempo ? '⏱ Tempo' : 'Reps'}</span><input type="text" inputmode="${ehTempo ? 'text' : 'numeric'}" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
           <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:'')}" placeholder="${esc(s.rpe||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
-          <button class="ck" aria-label="Concluir série" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
+          <button class="ck" aria-pressed="${s.done ? 'true' : 'false'}" aria-label="${s.done ? 'Série concluída' : 'Concluir série'}" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
           ${metaTxt ? `<div class="sr-meta">${metaTxt}</div>` : ''}
           ${timerHTML}
         </div>`;
@@ -2404,11 +2449,7 @@ async function concluirFinalizacaoTreino(){
   view();
 
   if(isPR){
-    const banner = $('prBanner');
-    if(banner){
-      banner.classList.add('show');
-      setTimeout(() => banner.classList.remove('show'), 4000);
-    }
+    mostrarBannerPR();
     if(typeof confetti === 'function'){
       confetti({
         particleCount: 120,
@@ -4242,11 +4283,14 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='novoAluno'){
   const nome = prompt('Digite o nome do novo aluno:');
   if(nome && nome.trim()){
-   const valorMensal = prompt('Qual o valor da mensalidade deste aluno (R$)?', '150');
+   const valorDigitado = prompt('Qual o valor da mensalidade deste aluno (R$)?', '150');
+   if(valorDigitado === null) return;
+   const valorMensal = valorDigitado.trim() === '' ? 150 : Number(valorDigitado.trim().replace(',', '.'));
+   if(!Number.isFinite(valorMensal) || valorMensal < 0){ alert('Digite um valor válido igual ou maior que R$ 0,00.'); return; }
    const emailAluno = (prompt('E-mail do aluno (ele entra no app digitando este e-mail). Deixe vazio se ele usa só o link:', '') || '').trim().toLowerCase();
    const slug = slugify(nome);
    const novoId = 'aluno_' + slug;
-   D.perfis[novoId] = {n: nome.trim(), valor: parseFloat(valorMensal) || 150, ...(emailAluno ? {email: emailAluno} : {})};
+   D.perfis[novoId] = {n: nome.trim(), valor: valorMensal, ...(emailAluno ? {email: emailAluno} : {})};
    D.anamneseHabilitada[novoId] = true;
    const salvo = await salvarNovoAluno(novoId);
    if(!salvo){

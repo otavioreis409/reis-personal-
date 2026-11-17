@@ -363,6 +363,8 @@ tr.d .ty{
 .sf input:focus{border-color:var(--pri);background:var(--elev);outline:none}
 .sr .ck{width:46px;height:44px;border-radius:12px;font-size:1.1rem}
 .sr-meta{grid-column:1/-1;font-size:.74rem;color:var(--mu);margin-top:-2px}
+.sr > .ex-timer{grid-column:1/-1;justify-self:start;max-width:100%;box-sizing:border-box;flex-wrap:wrap}
+.sr > .ex-timer button{min-height:36px;white-space:nowrap}
 .sr.d{border-color:rgba(34,197,94,.4)}
 .sr.d .ty{background:var(--ok-t);color:var(--ok)}
 .sr.d .ck{background:var(--ok);border-color:var(--ok);color:var(--on-ok);box-shadow:0 0 14px rgba(34,197,94,.4)}
@@ -512,9 +514,11 @@ svg.ic-inline{width:1em;height:1em}
 /* Banner PR */
 #prBanner {
   position: fixed;
-  top: 16px;
+  top: calc(12px + env(safe-area-inset-top, 0px));
   left: 50%;
-  transform: translateX(-50%) translateY(-100px);
+  transform: translateX(-50%) translateY(calc(-100% - 24px));
+  width: max-content;
+  max-width: calc(100vw - 32px);
   background: var(--pri);
   color: var(--on-pri);
   padding: 12px 24px;
@@ -523,10 +527,18 @@ svg.ic-inline{width:1em;height:1em}
   font-size: 0.95rem;
   box-shadow: 0 10px 30px rgba(255,208,0,0.4);
   z-index: 999;
-  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
 }
 #prBanner.show {
-  transform: translateX(-50%) translateY(0);
+  visibility: visible;
+  animation: pr-banner-toast 4s ease both;
+}
+@keyframes pr-banner-toast {
+  0% { transform: translateX(-50%) translateY(calc(-100% - 24px)); opacity: 0; }
+  10%, 82% { transform: translateX(-50%) translateY(0); opacity: 1; }
+  100% { transform: translateX(-50%) translateY(calc(-100% - 24px)); opacity: 0; }
 }
 
 /* Modais */
