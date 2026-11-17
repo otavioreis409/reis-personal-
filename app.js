@@ -87,14 +87,18 @@ async function migrarBibliotecaLocal(){
     const antigo = JSON.parse(localStorage.getItem('reis_banco_exer') || 'null');
     if(!Array.isArray(antigo)) return;
     const base = new Set(BANCO_EXER_PADRAO.map(x => slugify(x.n)));
+    let migracaoCompleta = true;
     for(const x of antigo){
       const k = slugify(x.n || '');
       if(k && !base.has(k) && !D.biblioteca[k]){
         D.biblioteca[k] = { n: x.n, m: x.m || 'Outros', v: x.v || '' };
-        await savePartial('biblioteca', k, D.biblioteca[k]);
+        if(!await savePartial('biblioteca', k, D.biblioteca[k])){
+          migracaoCompleta = false;
+          break;
+        }
       }
     }
-    localStorage.removeItem('reis_banco_exer');
+    if(migracaoCompleta) localStorage.removeItem('reis_banco_exer');
     montarBanco();
   } catch(e){ console.error('Erro ao migrar biblioteca local', e); }
 }
