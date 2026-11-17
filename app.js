@@ -430,7 +430,15 @@ function retomarDescanso(){
   restFim = W.restFim; rest = Math.ceil((restFim - Date.now()) / 1000);
   clearInterval(window.restTimer); window.restTimer = setInterval(restTick, 500);
 }
-function pararSessao(){ clearInterval(tk); pararDescanso(); soltarWakeLock(); }
+function pararSessao(){
+  clearInterval(tk);
+  pararDescanso();
+  Object.keys(exTimers).forEach(ch => {
+    if(exTimers[ch] && exTimers[ch].interval) clearInterval(exTimers[ch].interval);
+    delete exTimers[ch];
+  });
+  soltarWakeLock();
+}
 
 function restTick(){
   if(!restFim) return;
