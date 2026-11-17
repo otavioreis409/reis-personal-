@@ -69,28 +69,18 @@
     if(!confirm(`Encontrei ${quantidade} exercício(s) novo(s) e ${ignorados} repetido(s) ou inválido(s). Quer acrescentar os novos ao banco agora?`)) return;
 
     try {
-      const referencia = db.collection('app').doc('reis_db');
-      const resultado = await db.runTransaction(async transacao => {
-        const documento = await transacao.get(referencia);
-        if(!documento.exists) throw new Error('Documento principal não encontrado.');
-        const bibliotecaAtualizada = { ...((documento.data() || {}).biblioteca || {}) };
-        let adicionados = 0;
-        Object.entries(novos).forEach(([chave, item]) => {
-          if(bibliotecaAtualizada[chave]) return;
-          bibliotecaAtualizada[chave] = item;
-          adicionados++;
-        });
-        if(adicionados) transacao.update(referencia, { biblioteca: bibliotecaAtualizada });
-        return { biblioteca: bibliotecaAtualizada, adicionados };
-      });
-      D.biblioteca = resultado.biblioteca;
+      let adicionados = 0;
+      for(const [chave,item] of Object.entries(novos)){
+        if(D.biblioteca[chave]) continue;
+        if(await savePartial('biblioteca',chave,item)) adicionados++;
+      }
       montarBanco();
       atualizarListaBusca();
-      if(!resultado.adicionados){ alert('Os exercícios já estavam no banco. Nenhum dado foi alterado.'); return; }
-      alert(`${resultado.adicionados} exercício(s) foram acrescentados ao banco. ${ignorados + quantidade - resultado.adicionados} repetido(s) ou já existentes foram ignorados.`);
+      if(!adicionados){ alert('Nenhum exercício novo foi salvo. Os nomes já estavam no banco ou houve falha de conexão.'); return; }
+      alert(`${adicionados} exercício(s) foram acrescentados ao banco. ${ignorados + quantidade - adicionados} repetido(s) foram ignorados.`);
     } catch(e){
       console.error('Erro ao importar exercícios', e);
-      alert('Não foi possível salvar os exercícios no Firebase. Nada foi acrescentado. Verifique sua conexão e as regras de acesso e tente novamente.');
+      alert('Não foi possível salvar os exercícios no Supabase. Confira a conexão e tente novamente.');
     }
   };
 })();

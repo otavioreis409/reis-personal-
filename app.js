@@ -1,16 +1,11 @@
-// CONFIGURAÇÃO DO FIREBASE
-const firebaseConfig = {
-  apiKey: "AIzaSyBSvc7FTIGdIe6o8xThAnPrudeXUiERW6o",
-  authDomain: "reis-personal-1f7f8.firebaseapp.com",
-  projectId: "reis-personal-1f7f8",
-  storageBucket: "reis-personal-1f7f8.firebasestorage.app",
-  messagingSenderId: "560725921614",
-  appId: "1:560725921614:web:44918158a512fc5d20581f",
-  measurementId: "G-7QNF1N9S6R"
-};
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore();
-const auth = firebase.auth();
+const SUPABASE_URL = 'https://umiqeeapylvzuwxpdjtw.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0sq330oSNF_gGj-3Aq3-Og_9wfnV9yj';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+});
+supabase.auth.onAuthStateChange(event => {
+  if(event==='PASSWORD_RECOVERY') setTimeout(abrirModalNovaSenha,0);
+});
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -117,12 +112,12 @@ let exclusaoAlunoPendente = null;
 let D_cloudSnapshot = {};
 
 const urlParams = new URLSearchParams(window.location.search);
-let urlAluno = urlParams.get('aluno');
-let me = urlAluno ? ('aluno_' + slugify(urlAluno)) : '';
+let urlAluno = null;
+let me = '';
 let currentUser = null;
-
-// Login só com e-mail: o e-mail digitado precisa estar cadastrado em um perfil de aluno
-let emailAluno = (localStorage.getItem('reis_email_aluno') || '').trim().toLowerCase();
+let currentProfile = null;
+let emailAluno = '';
+let modoCriarConta = false;
 function acharAlunoPorEmail(email, perfis){
   email = String(email || '').trim().toLowerCase();
   if(!email) return null;
@@ -130,7 +125,7 @@ function acharAlunoPorEmail(email, perfis){
   return Object.keys(perfis).find(k => String((perfis[k] || {}).email || '').trim().toLowerCase() === email) || null;
 }
 
-let coachView = !urlAluno && localStorage.getItem('reis_coach') === '1' && Boolean(localStorage.getItem('reis_coach_hash')) && Boolean(localStorage.getItem('reis_coach_salt')), coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null;
+let coachView = false, coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null;
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos';
@@ -521,262 +516,153 @@ function mostrarTelaLogin(){
   const ov = document.createElement('div');
   ov.id = 'loginOverlay';
   ov.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px';
-  ov.innerHTML = `
-      <div style="width:100%;max-width:360px">
-        <h1 style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--pri);text-align:center;margin-bottom:4px">Reis <span style="color:var(--tx)">Personal</span></h1>
-        <p style="text-align:center;color:var(--mu);margin-bottom:24px;font-size:.9rem">Digite seu e-mail para acessar seus treinos</p>
-        <input class="t" id="loginEmail" type="email" autocomplete="email" placeholder="Seu e-mail" style="margin-bottom:6px">
-        <div id="loginErro" style="color:var(--danger);font-size:.82rem;margin-bottom:10px;display:none"></div>
-        <button class="btn t" id="btnEntrar" style="margin:10px 0">Entrar</button>
-        <button class="btn g" id="btnSouCoach">Sou o treinador</button>
-      </div>`;
+  ov.innerHTML = `<div style="width:100%;max-width:360px">
+    <h1 style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--pri);text-align:center;margin-bottom:4px">Reis <span style="color:var(--tx)">Personal</span></h1>
+    <p style="text-align:center;color:var(--mu);margin-bottom:24px;font-size:.9rem">Entre com seu e-mail e senha. Alunos precisam ser cadastrados pelo treinador.</p>
+    <input class="t" id="loginEmail" type="email" autocomplete="email" placeholder="Seu e-mail" style="margin-bottom:8px">
+    <input class="t" id="loginSenha" type="password" autocomplete="current-password" placeholder="Senha" style="margin-bottom:8px">
+    <input class="t" id="loginNome" type="text" autocomplete="name" placeholder="Seu nome" style="margin-bottom:8px;display:none">
+    <div id="loginErro" role="alert" style="color:var(--danger);font-size:.82rem;margin-bottom:10px;display:none"></div>
+    <button class="btn t" id="btnEntrar" style="margin:10px 0;width:100%">Entrar</button>
+    <button class="btn g" id="btnAlternarCriar" style="width:100%">Primeiro acesso / criar conta</button>
+    <button class="btn g" id="btnRecuperarSenha" style="width:100%;margin-top:8px">Esqueci minha senha</button>
+  </div>`;
   document.body.appendChild(ov);
-
+  const erro = document.getElementById('loginErro');
+  const mostrarErro = msg => { erro.textContent=msg; erro.style.display='block'; };
   const entrar = async () => {
     const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-    const erro = document.getElementById('loginErro');
+    const password = document.getElementById('loginSenha').value;
+    const nome = document.getElementById('loginNome').value.trim();
     const btn = document.getElementById('btnEntrar');
-    if(!email){ erro.textContent = 'Digite seu e-mail.'; erro.style.display = 'block'; return; }
-    btn.textContent = 'Entrando...'; btn.disabled = true; erro.style.display = 'none';
+    erro.style.display='none';
+    if(!email || !password){ mostrarErro('Informe seu e-mail e senha.'); return; }
+    if(modoCriarConta && (!nome || password.length<8)){ mostrarErro(!nome?'Informe seu nome.':'Use uma senha com pelo menos 8 caracteres.'); return; }
+    btn.disabled=true; btn.textContent=modoCriarConta?'Criando conta...':'Entrando...';
     try{
-      const doc = await db.collection('app').doc('reis_db').get();
-      const perfis = (doc.exists && (doc.data() || {}).perfis) || {};
-      if(!acharAlunoPorEmail(email, perfis)){
-        erro.textContent = 'E-mail não encontrado. Peça ao seu treinador para cadastrar este e-mail.';
-        erro.style.display = 'block';
-        btn.textContent = 'Entrar'; btn.disabled = false;
-        return;
+      if(modoCriarConta){
+        const result=await supabase.auth.signUp({email,password,options:{data:{name:nome},emailRedirectTo:window.location.origin+window.location.pathname}});
+        if(result.error) throw result.error;
+        if(!result.data.session){ mostrarErro('Conta criada. Confirme o link enviado ao seu e-mail e depois entre no app.'); return; }
+      } else {
+        const result=await supabase.auth.signInWithPassword({email,password});
+        if(result.error) throw result.error;
       }
-      localStorage.setItem('reis_email_aluno', email);
-      location.reload();
+      await carregarSessaoAtual();
+      ov.remove();
     } catch(e){
-      console.error('Erro ao entrar:', e);
-      erro.textContent = 'Não foi possível conectar. Verifique a internet e tente de novo. (' + (e.code || 'erro') + ')';
-      erro.style.display = 'block';
-      btn.textContent = 'Entrar'; btn.disabled = false;
-    }
+      console.error('Erro de autenticação Supabase',e);
+      const msg=String(e.message||'');
+      mostrarErro(/invalid login credentials/i.test(msg)?'E-mail ou senha incorretos.':/already registered/i.test(msg)?'Este e-mail já tem uma conta. Entre com sua senha.':msg||'Não foi possível autenticar. Tente novamente.');
+    } finally { btn.disabled=false; btn.textContent=modoCriarConta?'Criar conta':'Entrar'; }
   };
-  document.getElementById('btnEntrar').onclick = entrar;
-  ov.addEventListener('keydown', e => { if(e.key === 'Enter') entrar(); });
-  document.getElementById('btnSouCoach').onclick = () => { ov.style.display = 'none'; abrirModalLoginCoach(); };
+  document.getElementById('btnEntrar').onclick=entrar;
+  document.getElementById('btnAlternarCriar').onclick=()=>{
+    modoCriarConta=!modoCriarConta;
+    document.getElementById('loginNome').style.display=modoCriarConta?'block':'none';
+    document.getElementById('loginSenha').autocomplete=modoCriarConta?'new-password':'current-password';
+    document.getElementById('btnEntrar').textContent=modoCriarConta?'Criar conta':'Entrar';
+    document.getElementById('btnAlternarCriar').textContent=modoCriarConta?'Voltar para entrar':'Primeiro acesso / criar conta';
+    erro.style.display='none';
+  };
+  document.getElementById('btnRecuperarSenha').onclick=async()=>{
+    const email=document.getElementById('loginEmail').value.trim().toLowerCase();
+    if(!email){mostrarErro('Digite seu e-mail para receber a recuperação.');return;}
+    const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+    if(error) mostrarErro(error.message); else mostrarErro('Se a conta existir, enviaremos um link para redefinir a senha.');
+  };
+  ov.addEventListener('keydown',e=>{if(e.key==='Enter') entrar();});
+}
+
+async function carregarSessaoAtual(){
+  const {data:{session},error:sessionError}=await supabase.auth.getSession();
+  if(sessionError) throw sessionError;
+  if(!session){ currentUser=null; currentProfile=null; isLoaded=false; mostrarTelaLogin(); return false; }
+  currentUser=session.user;
+  const [{data:profile,error:profileError},{data:payload,error:dataError}]=await Promise.all([
+    supabase.rpc('reis_get_current_profile'),supabase.rpc('reis_get_app_data')
+  ]);
+  if(profileError) throw profileError;
+  if(dataError) throw dataError;
+  currentProfile=profile; emailAluno=profile.email||session.user.email||''; me=profile.app_key; coachView=profile.role==='trainer'; urlAluno=coachView?null:(profile.name||'aluno');
+  Object.keys(D).forEach(k=>D[k]={...(payload?.[k]||{})});
+  if(coachView){
+    if(!Object.keys(D.templates||{}).length&&!Object.keys(D.rotinas||{}).length){
+      try{
+        const seedResponse=await fetch('reis-workout-library-seed.json',{cache:'no-store'});
+        if(!seedResponse.ok)throw new Error('Backup de treinos não encontrado.');
+        const seed=await seedResponse.json();
+        const {error:seedError}=await supabase.rpc('reis_bootstrap_library',{p_templates:seed.templates,p_rotinas:seed.rotinas});
+        if(seedError)throw seedError;
+        Object.keys(seed).forEach(k=>D[k]={...seed[k]});
+      }catch(seedError){console.error('Não foi possível importar a biblioteca inicial de treinos',seedError);}
+    }
+    const {data:students,error:studentsError}=await supabase.rpc('reis_get_students');
+    if(studentsError)throw studentsError;
+    D.perfis=students||{};
+  }else if(profile.profile){ D.perfis={[me]:profile.profile}; }
+  D_cloudSnapshot=JSON.parse(JSON.stringify(D)); isLoaded=true;
+  $('seg').style.display=coachView?'':'none';
+  montarBanco(); if(coachView) await migrarBibliotecaLocal();
+  const savedW=localStorage.getItem('reis_supabase_treino_ativo_'+me);
+  if(savedW&&!W){try{const parsed=JSON.parse(savedW);if(parsed&&parsed.ex){W=parsed;if(W.ini&&W.ult&&Date.now()-W.ult>3*3600*1000)W.ini=Date.now()-(W.ult-W.ini);iniciarCronometro();retomarDescanso();renderW();}}catch(e){console.error('Erro ao restaurar treino ativo',e);}}
+  view(); return true;
 }
 
 async function loadFromCloud(){
-  if(!emailAluno && !coachView && !urlAluno){ mostrarTelaLogin(); return; }
-  try {
-    const doc = await db.collection('app').doc('reis_db').get();
-    const cloud = doc.exists ? (doc.data() || {}) : {};
-    Object.keys(D).forEach(k => D[k] = { ...cloud[k], ...D[k] });
-    D_cloudSnapshot = JSON.parse(JSON.stringify(D));
-    isLoaded = true;
-  } catch(e){
-    console.error("Erro ao carregar nuvem", e);
-    alert('Não foi possível carregar os dados da nuvem. Verifique a conexão e recarregue a página. Nada será salvo até lá, para não apagar seus dados.');
-  }
-
-  // Aluno logado com e-mail/senha: descobre qual perfil é o dele
-  if(emailAluno && !urlParams.get('aluno') && !coachView){
-    me = acharAlunoPorEmail(emailAluno) || '';
-    urlAluno = (D.perfis[me] && D.perfis[me].n) || emailAluno;
-    $('seg').style.display = 'none';
-  }
-
-  montarBanco();
-  migrarBibliotecaLocal();
-
-  if(me){
-    const chavePend = 'reis_pend_' + me;
-    try{
-      const pend = JSON.parse(localStorage.getItem(chavePend) || 'null');
-      if(pend && pend.id){
-        if(!D.treinos[me]) D.treinos[me] = {h: []};
-        if(!D.treinos[me].h) D.treinos[me].h = [];
-        if(D.treinos[me].h.some(w => w.id === pend.id)) localStorage.removeItem(chavePend);
-        else {
-          D.treinos[me].h.unshift(pend);
-          savePartial('treinos', me, D.treinos[me]).then(ok => { if(ok) localStorage.removeItem(chavePend); }).catch(() => {});
-        }
-      }
-    }catch(e){}
-  }
-
-  const savedW = localStorage.getItem('reis_treino_ativo_' + me);
-  if(savedW && !W){
-    try {
-      const parsed = JSON.parse(savedW);
-      if(parsed && parsed.ex){
-        W = parsed;
-        if(W.ini && W.ult && Date.now() - W.ult > 3*3600*1000) W.ini = Date.now() - (W.ult - W.ini);
-        iniciarCronometro(); retomarDescanso(); renderW();
-      }
-    } catch(err){ console.error("Erro ao restaurar treino ativo", err); }
-  }
-
-  view();
-  const exclusaoMarcada = localStorage.getItem('reis_exclusao_pendente');
-  if(exclusaoMarcada){
-    localStorage.removeItem('reis_exclusao_pendente');
-    mostrarAviso('A página foi recarregada antes da confirmação. O aluno foi mantido no cadastro.');
-  }
+  try{await carregarSessaoAtual();}
+  catch(e){console.error('Erro ao carregar dados do Supabase',e);alert('Não foi possível abrir sua conta. Confira o login e tente novamente. Nenhum dado foi salvo.');if(!currentUser)mostrarTelaLogin();}
 }
 
-async function save(){ 
-  if(!isLoaded) return false; 
-  try {
-    let dadosSalvar = D;
-    if(exclusaoAlunoPendente){
-      const pendente = exclusaoAlunoPendente;
-      dadosSalvar = {...D, perfis:{...D.perfis}, grupos:{...D.grupos}, convites:{...D.convites}};
-      dadosSalvar.perfis[pendente.id] = pendente.perfil;
-      CHAVES_DADOS_ALUNO.forEach(k => {
-        dadosSalvar[k] = {...(D[k] || {})};
-        if(pendente.dados[k] === undefined) delete dadosSalvar[k][pendente.id];
-        else dadosSalvar[k][pendente.id] = pendente.dados[k];
-      });
-      dadosSalvar.grupos = pendente.grupos;
-      dadosSalvar.convites = pendente.convites;
-    }
-    if(!documentoFirestoreDentroDoLimite(dadosSalvar)) return false;
-    await db.collection('app').doc('reis_db').set(dadosSalvar);
-    D_cloudSnapshot = JSON.parse(JSON.stringify(dadosSalvar));
+async function save(){
+  if(!isLoaded || !coachView) return false;
+  try{
+    const {error}=await supabase.rpc('reis_save_app_data',{p_payload:D});
+    if(error) throw error;
+    D_cloudSnapshot=JSON.parse(JSON.stringify(D)); return true;
+  }catch(e){console.error('Erro ao salvar dados no Supabase',e);avisarFalhaAoSalvar();return false;}
+}
+
+async function savePartial(key,subKey,data){
+  if(!isLoaded || !subKey) return false;
+  try{
+    const {error}=await supabase.rpc('reis_save_app_section',{p_section:key,p_key:String(subKey),p_payload:data});
+    if(error) throw error;
+    if(!D[key])D[key]={};
+    if(data===null)delete D[key][subKey]; else D[key][subKey]=data;
+    if(!D_cloudSnapshot[key])D_cloudSnapshot[key]={};
+    if(data===null)delete D_cloudSnapshot[key][subKey]; else D_cloudSnapshot[key][subKey]=JSON.parse(JSON.stringify(data));
     return true;
-  } catch(e){ console.error("Erro ao salvar nuvem", e); avisarFalhaAoSalvar(); return false; }
+  }catch(e){console.error('Erro ao salvar registro no Supabase',e);avisarFalhaAoSalvar();return false;}
 }
 
-const LIMITE_CONSERVADOR_DOC_FIRESTORE = 800 * 1024;
-function documentoFirestoreDentroDoLimite(dados){
-  let bytes;
-  try {
-    const json = JSON.stringify(dados);
-    bytes = window.TextEncoder ? new TextEncoder().encode(json).length : new Blob([json]).size;
-  }
-  catch(e){
-    console.error('Não foi possível estimar o tamanho dos dados', e);
-    mostrarAviso('Não foi possível conferir o tamanho dos dados. A gravação foi cancelada para protegê-los.');
-    return false;
-  }
-  if(bytes <= LIMITE_CONSERVADOR_DOC_FIRESTORE) return true;
-  mostrarAviso('Os dados estão próximos do limite do Firebase. Baixe um backup e procure ajuda antes de continuar salvando.');
-  return false;
-}
-
-async function savePartial(key, subKey, data){
-  if(!isLoaded) return false;
-  try {
-    if(!subKey){
-      mostrarAviso('Este tipo de salvamento foi bloqueado para proteger alterações feitas em outras abas.');
-      return false;
-    }
-    const candidato = subKey
-      ? {...D, [key]:{...(D[key] || {}), [subKey]:data}}
-      : {...D, [key]:D[key]};
-    if(!documentoFirestoreDentroDoLimite(candidato)) return false;
-    if(!D[key]) D[key] = {};
-    if(!D_cloudSnapshot[key]) D_cloudSnapshot[key] = {};
-    D[key][subKey] = data;
-    const anterior = D_cloudSnapshot[key] && D_cloudSnapshot[key][subKey];
-    const objeto = data && typeof data === 'object' && !Array.isArray(data);
-    const anteriorObjeto = anterior && typeof anterior === 'object' && !Array.isArray(anterior);
-    const atualizacoes = {};
-    if(objeto && anteriorObjeto){
-      const campos = new Set([...Object.keys(anterior), ...Object.keys(data)]);
-      campos.forEach(campo => {
-        if(JSON.stringify(anterior[campo]) === JSON.stringify(data[campo])) return;
-        atualizacoes[`${key}.${subKey}.${campo}`] = Object.prototype.hasOwnProperty.call(data, campo)
-          ? data[campo]
-          : firebase.firestore.FieldValue.delete();
-      });
-      if(!Object.keys(atualizacoes).length) return true;
-    } else {
-      atualizacoes[`${key}.${subKey}`] = data;
-    }
-    await db.collection('app').doc('reis_db').update(atualizacoes);
-    D_cloudSnapshot[key][subKey] = JSON.parse(JSON.stringify(data));
+async function savePartialDelete(key,subKey){
+  if(!isLoaded)return false;
+  try{
+    const {error}=await supabase.rpc('reis_delete_app_section',{p_section:key,p_key:String(subKey)});
+    if(error)throw error;
+    if(D[key])delete D[key][subKey];
+    if(D_cloudSnapshot[key])delete D_cloudSnapshot[key][subKey];
     return true;
-  } catch(e) {
-    console.error('Erro ao salvar campo na nuvem', e);
-    avisarFalhaAoSalvar();
-    return false;
-  }
-}
-
-async function savePartialDelete(key, subKey){
-  if(!isLoaded) return false;
-  try {
-    const mapa = {...(D[key] || {})};
-    delete mapa[subKey];
-    const candidato = {...D, [key]:mapa};
-    if(!documentoFirestoreDentroDoLimite(candidato)) return false;
-    await db.collection('app').doc('reis_db').update({ [`${key}.${subKey}`]: firebase.firestore.FieldValue.delete() });
-    if(D_cloudSnapshot[key]) delete D_cloudSnapshot[key][subKey];
-    return true;
-  } catch(e){
-    console.error('Erro ao excluir campo na nuvem', e);
-    avisarFalhaAoSalvar();
-    return false;
-  }
+  }catch(e){console.error('Erro ao excluir registro no Supabase',e);avisarFalhaAoSalvar();return false;}
 }
 
 async function salvarExclusaoAluno(u){
-  if(!isLoaded) return false;
-  const ref = db.collection('app').doc('reis_db');
-  try {
-    const resultado = await db.runTransaction(async tx => {
-      const snap = await tx.get(ref);
-      if(!snap.exists) throw new Error('O cadastro principal não foi encontrado.');
-      const cloud = snap.data() || {};
-      const alteracoes = {};
-      if(cloud.perfis && Object.prototype.hasOwnProperty.call(cloud.perfis, u)) alteracoes[`perfis.${u}`] = firebase.firestore.FieldValue.delete();
-      CHAVES_DADOS_ALUNO.forEach(k => {
-        if(cloud[k] && Object.prototype.hasOwnProperty.call(cloud[k], u)) alteracoes[`${k}.${u}`] = firebase.firestore.FieldValue.delete();
-      });
-      const grupos = {...(cloud.grupos || {})};
-      Object.values(grupos).forEach(g => {
-        if(!(g.membros || []).includes(u)) return;
-        g.membros = g.membros.filter(x => x !== u);
-        if(g.criador === u) g.criador = g.membros[0] || null;
-        if(!g.membros.length) delete grupos[g.id];
-      });
-      const convites = {...(cloud.convites || {})};
-      Object.values(convites).forEach(c => { if(c.para === u || c.de === u) delete convites[c.id]; });
-      alteracoes.grupos = grupos;
-      alteracoes.convites = convites;
-      tx.update(ref, alteracoes);
-      return {grupos, convites};
-    });
-    D.grupos = resultado.grupos;
-    D.convites = resultado.convites;
-    if(D_cloudSnapshot.perfis) delete D_cloudSnapshot.perfis[u];
-    CHAVES_DADOS_ALUNO.forEach(k => { if(D_cloudSnapshot[k]) delete D_cloudSnapshot[k][u]; });
-    D_cloudSnapshot.grupos = JSON.parse(JSON.stringify(resultado.grupos));
-    D_cloudSnapshot.convites = JSON.parse(JSON.stringify(resultado.convites));
+  if(!isLoaded||!coachView)return false;
+  try{
+    const {error}=await supabase.rpc('reis_delete_student',{p_key:String(u)});
+    if(error)throw error;
     return true;
-  } catch(e){
-    console.error('Erro ao excluir aluno', e);
-    avisarFalhaAoSalvar();
-    return false;
-  }
+  }catch(e){console.error('Erro ao excluir aluno',e);avisarFalhaAoSalvar();return false;}
 }
 
 async function salvarNovoAluno(u){
-  if(!isLoaded || !documentoFirestoreDentroDoLimite(D)) return false;
-  const ref = db.collection('app').doc('reis_db');
-  try {
-    await db.runTransaction(async tx => {
-      await tx.get(ref);
-      tx.update(ref, {
-        [`perfis.${u}`]: D.perfis[u],
-        [`anamneseHabilitada.${u}`]: true
-      });
-    });
-    D_cloudSnapshot.perfis[u] = JSON.parse(JSON.stringify(D.perfis[u]));
-    D_cloudSnapshot.anamneseHabilitada[u] = true;
+  if(!isLoaded||!coachView)return false;
+  try{
+    const {error}=await supabase.rpc('reis_create_student',{p_key:String(u),p_profile:D.perfis[u]});
+    if(error)throw error;
     return true;
-  } catch(e){
-    console.error('Erro ao cadastrar aluno', e);
-    avisarFalhaAoSalvar();
-    return false;
-  }
+  }catch(e){console.error('Erro ao cadastrar aluno',e);avisarFalhaAoSalvar();return false;}
 }
 
 function avisarFalhaAoSalvar(){
@@ -786,146 +672,35 @@ function avisarFalhaAoSalvar(){
 function saveActiveWorkout(){
   if(W && me){
     W.ult = Date.now();
-    localStorage.setItem('reis_treino_ativo_' + me, JSON.stringify(W));
+    localStorage.setItem('reis_supabase_treino_ativo_' + me, JSON.stringify(W));
   }
 }
 
 const hist=u=>(D.treinos[u]&&D.treinos[u].h)||[],rts=u=>(D.rotinas[u]&&D.rotinas[u].rt)||[],cms=u=>(D.coment[u]&&D.coment[u].c)||{};
 
-if(urlAluno){
-  $('seg').style.display = 'none';
-}
+function abrirModalLoginCoach(){ mostrarTelaLogin(); }
 
-function senhaCoachAtual(){ return localStorage.getItem('reis_coach_hash') || ''; }
+function abrirModalTrocarSenhaCoach(){ alert('Use a opção “Esqueci minha senha” na tela de entrada para criar uma nova senha.'); }
 
-function cryptoSenhaCoachDisponivel(){
-  return Boolean(window.isSecureContext && window.crypto && window.crypto.subtle && window.crypto.getRandomValues && window.TextEncoder);
-}
-
-function novoSaltSenhaCoach(){
-  const bytes = window.crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function hashSenhaCoach(senha, salt){
-  const bytes = new TextEncoder().encode(salt + ':' + senha);
-  const digest = await window.crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function senhaCoachConfere(senha){
-  const hashSalvo = senhaCoachAtual();
-  const saltSalvo = localStorage.getItem('reis_coach_salt') || '';
-  if(hashSalvo && saltSalvo) return (await hashSenhaCoach(senha, saltSalvo)) === hashSalvo;
-  const senhaLegada = localStorage.getItem('reis_coach_senha');
-  return senhaLegada !== null && senha === senhaLegada;
-}
-
-async function salvarHashSenhaCoach(senha){
-  const salt = novoSaltSenhaCoach();
-  const hash = await hashSenhaCoach(senha, salt);
-  localStorage.setItem('reis_coach_salt', salt);
-  localStorage.setItem('reis_coach_hash', hash);
-  localStorage.removeItem('reis_coach_senha');
-}
-
-function abrirModalLoginCoach(){
-  if(!cryptoSenhaCoachDisponivel()){
-    alert('Para configurar ou validar a senha, abra o app pelo endereço HTTPS.');
-    return;
-  }
-  const hashCompleto = Boolean(senhaCoachAtual() && localStorage.getItem('reis_coach_salt'));
-  const temSenhaLegada = localStorage.getItem('reis_coach_senha') !== null;
-  const criarSenha = !hashCompleto && !temSenhaLegada;
-  const modal = $('modalCheckin');
-  modal.innerHTML = `<div class="modal-box" style="max-width:360px">
-    <h3 style="color:var(--pri);margin-bottom:4px">${criarSenha ? 'Crie sua senha do treinador' : 'Acesso do Treinador'}</h3>
-    <p class="mu" style="margin-bottom:14px">${criarSenha ? 'Na primeira entrada, escolha uma senha com pelo menos 8 caracteres. Ela fica somente neste navegador.' : 'Digite sua senha para entrar no painel de gestão.'}</p>
-    <input class="t" id="loginCoachSenha" type="password" placeholder="${criarSenha ? 'Nova senha (mínimo 8 caracteres)' : 'Senha'}" autocomplete="${criarSenha ? 'new-password' : 'current-password'}" style="margin-bottom:8px">
-    ${criarSenha ? '<input class="t" id="loginCoachSenhaConfirmar" type="password" placeholder="Repita a nova senha" autocomplete="new-password" style="margin-bottom:8px">' : ''}
-    <div id="loginCoachErro" class="mu" style="color:var(--danger);margin-bottom:10px;display:none">Senha incorreta. Tente novamente.</div>
-    <button class="btn t" id="btnLoginCoachOk" style="margin-bottom:8px">${criarSenha ? 'Criar senha e entrar' : 'Entrar'}</button>
-    <button class="btn g" onclick="$('modalCheckin').hidden=true;var o=$('loginOverlay');if(o)o.style.display='flex'">Cancelar</button>
-  </div>`;
-  modal.hidden = false;
-  const input = $('loginCoachSenha');
-  const erro = $('loginCoachErro');
-  const tentar = async () => {
-    const senha = input.value;
-    try {
-      if(criarSenha){
-        if(senha.length < 8){ erro.textContent = 'Use pelo menos 8 caracteres.'; erro.style.display = 'block'; return; }
-        if(senha !== $('loginCoachSenhaConfirmar').value){ erro.textContent = 'As senhas não são iguais.'; erro.style.display = 'block'; return; }
-        await salvarHashSenhaCoach(senha);
-      } else if(await senhaCoachConfere(senha)){
-        if(!senhaCoachAtual()) await salvarHashSenhaCoach(senha);
-      } else {
-        erro.textContent = 'Senha incorreta. Tente novamente.';
-        erro.style.display = 'block';
-        input.value = ''; input.focus();
-        return;
-      }
-      coachView = true; localStorage.setItem('reis_coach', '1'); open = null; ed = null; edTpl = null;
-      input.value = '';
-      modal.hidden = true;
-      const ov = $('loginOverlay'); if(ov) ov.remove();
-      if(isLoaded) view(); else loadFromCloud();
-    } catch(e){
-      console.error('Erro ao validar senha do treinador', e);
-      erro.textContent = 'Não foi possível salvar a senha. Confira o navegador e tente novamente.';
-      erro.style.display = 'block';
-    }
+function abrirModalNovaSenha(){
+  const modal=$('modalCheckin');
+  modal.innerHTML=`<div class="modal-box" style="max-width:360px"><h3 style="color:var(--pri);margin-bottom:8px">Criar nova senha</h3>
+    <input class="t" id="novaSenhaSupabase" type="password" autocomplete="new-password" placeholder="Nova senha (mínimo 8 caracteres)" style="margin-bottom:8px">
+    <input class="t" id="confirmarNovaSenhaSupabase" type="password" autocomplete="new-password" placeholder="Repita a nova senha" style="margin-bottom:8px">
+    <div id="erroNovaSenhaSupabase" role="alert" style="color:var(--danger);margin-bottom:10px;display:none"></div>
+    <button class="btn t" id="salvarNovaSenhaSupabase">Salvar senha</button></div>`;
+  modal.hidden=false;
+  $('salvarNovaSenhaSupabase').onclick=async()=>{
+    const senha=$('novaSenhaSupabase').value, repetida=$('confirmarNovaSenhaSupabase').value, erro=$('erroNovaSenhaSupabase');
+    if(senha.length<8||senha!==repetida){erro.textContent=senha.length<8?'Use pelo menos 8 caracteres.':'As senhas não coincidem.';erro.style.display='block';return;}
+    const {error}=await supabase.auth.updateUser({password:senha});
+    if(error){erro.textContent=error.message;erro.style.display='block';return;}
+    modal.hidden=true; alert('Senha atualizada. Entre novamente com a nova senha.'); await supabase.auth.signOut(); location.reload();
   };
-  $('btnLoginCoachOk').onclick = tentar;
-  input.addEventListener('keydown', e => { if(e.key === 'Enter') tentar(); });
-  setTimeout(() => input.focus(), 50);
-}
-
-function abrirModalTrocarSenhaCoach(){
-  if(!cryptoSenhaCoachDisponivel()){
-    alert('Para trocar a senha, abra o app pelo endereço HTTPS.');
-    return;
-  }
-  const modal = $('modalCheckin');
-  modal.innerHTML = `<div class="modal-box" style="max-width:360px">
-    <h3 style="color:var(--pri);margin-bottom:4px">Trocar senha do painel</h3>
-    <p class="mu" style="margin-bottom:14px">Só vale neste aparelho/navegador.</p>
-    <input class="t" id="senhaAtualCampo" type="password" placeholder="Senha atual" autocomplete="current-password" style="margin-bottom:8px">
-    <input class="t" id="senhaNovaCampo" type="password" placeholder="Nova senha" autocomplete="new-password" style="margin-bottom:8px">
-    <input class="t" id="senhaNovaConfirmarCampo" type="password" placeholder="Repita a nova senha" autocomplete="new-password" style="margin-bottom:8px">
-    <div id="trocarSenhaErro" class="mu" style="color:var(--danger);margin-bottom:10px;display:none">Senha atual incorreta.</div>
-    <button class="btn t" id="btnTrocarSenhaOk" style="margin-bottom:8px">Salvar nova senha</button>
-    <button class="btn g" onclick="$('modalCheckin').hidden=true">Cancelar</button>
-  </div>`;
-  modal.hidden = false;
-  $('btnTrocarSenhaOk').onclick = async () => {
-    const atual = $('senhaAtualCampo').value, nova = $('senhaNovaCampo').value;
-    const erro = $('trocarSenhaErro');
-    if(!await senhaCoachConfere(atual)){ erro.textContent = 'Senha atual incorreta.'; erro.style.display = 'block'; return; }
-    if(nova.length < 8){ erro.textContent = 'Use pelo menos 8 caracteres na nova senha.'; erro.style.display = 'block'; return; }
-    if(nova !== $('senhaNovaConfirmarCampo').value){ erro.textContent = 'As novas senhas não são iguais.'; erro.style.display = 'block'; return; }
-    try {
-      await salvarHashSenhaCoach(nova);
-      modal.hidden = true;
-      alert('Senha atualizada com sucesso. Ela continua valendo apenas neste navegador.');
-    } catch(e){
-      console.error('Erro ao trocar senha do treinador', e);
-      erro.textContent = 'Não foi possível salvar a nova senha. Tente novamente.';
-      erro.style.display = 'block';
-    }
-  };
-  setTimeout(() => $('senhaAtualCampo').focus(), 50);
 }
 
 $('seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{
- const m = b.dataset.m;
- if(m === '1'){
-  if(!coachView){
-   abrirModalLoginCoach();
-  }
- } else {
-  coachView = false; localStorage.setItem('reis_coach', '0'); open = null; ed = null; edTpl = null; view();
- }
+ abrirModalLoginCoach();
 });
 
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=+b.dataset.v;view()});
@@ -1001,11 +776,14 @@ function view(){
 
 [0,1,2,3,4].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on', +x.dataset.v===tab));
- $('seg').hidden = !!urlAluno;
- if(coachView) $('who').textContent = 'Painel do Treinador';
- else if(emailAluno && !urlParams.get('aluno')){
-   $('who').innerHTML = esc(emailAluno) + ' · <a href="#" id="btnSair" style="color:var(--pri)">Sair</a>';
-   $('btnSair').onclick = ev => { ev.preventDefault(); localStorage.removeItem('reis_email_aluno'); location.reload(); };
+ $('seg').hidden = true;
+ if(coachView){
+   $('who').innerHTML = 'Painel do Treinador · <a href="#" id="btnSair" style="color:var(--pri)">Sair</a>';
+   $('btnSair').onclick = async ev => { ev.preventDefault(); await supabase.auth.signOut(); location.reload(); };
+ }
+ else if(currentProfile){
+   $('who').innerHTML = esc(currentProfile.name||emailAluno) + ' · <a href="#" id="btnSair" style="color:var(--pri)">Sair</a>';
+   $('btnSair').onclick = async ev => { ev.preventDefault(); await supabase.auth.signOut(); location.reload(); };
  } else $('who').textContent = '';
 
  if(invalidLink || showAnamnese) return;
@@ -2664,7 +2442,6 @@ function restaurarBackup(input){
       const dadosAnteriores = D;
       const dadosRestaurados = {...D};
       new Set([...Object.keys(D), ...Object.keys(j.dados)]).forEach(k => { dadosRestaurados[k] = j.dados[k] || {}; });
-      if(!documentoFirestoreDentroDoLimite(dadosRestaurados)){ input.value=''; return; }
       baixarBackup(true);
       D = dadosRestaurados;
       if(await save()){
@@ -3316,21 +3093,11 @@ async function enviarChatAluno(){
   const inp = $('chatAlunoInput'); const t = inp.value.trim();
   if(!t) return;
   if(!isLoaded){ mostrarAviso('Aguarde os dados carregarem antes de enviar.'); return; }
-  if(!D.mensagens[me]) D.mensagens[me] = [];
-  const data = Date.now();
-  const avisoAnterior = D.avisosCoach[me];
-  D.mensagens[me].push({de:'aluno', texto:t, data});
-  D.avisosCoach[me] = {texto:t, data, lido:false};
-  const mensagemSalva = await savePartial('mensagens', me, D.mensagens[me]);
-  const avisoSalvo = mensagemSalva && await savePartial('avisosCoach', me, D.avisosCoach[me]);
-  if(!mensagemSalva || !avisoSalvo){
-    D.mensagens[me].pop();
-    if(!D.mensagens[me].length) delete D.mensagens[me];
-    if(avisoAnterior === undefined) delete D.avisosCoach[me];
-    else D.avisosCoach[me] = avisoAnterior;
-    avisarFalhaAoSalvar();
-    return;
-  }
+  const {error}=await supabase.rpc('reis_send_chat_message',{p_student_key:me,p_text:t});
+  if(error){console.error('Erro ao enviar mensagem',error);avisarFalhaAoSalvar();return;}
+  const {data,error:refreshError}=await supabase.rpc('reis_get_app_data');
+  if(refreshError){console.error(refreshError);avisarFalhaAoSalvar();return;}
+  D.mensagens=data.mensagens||{}; D.avisosCoach=data.avisosCoach||{};
   inp.value = '';
   renderChatAluno();
 }
@@ -3520,14 +3287,7 @@ async function toggleRankingAluno(u, status){
     viewC(); return;
   }
   D.rankingHabilitado[u] = status;
-  let salvou = false;
-  try{
-    await db.collection('app').doc('reis_db').update({ [`rankingHabilitado.${u}`]: status });
-    salvou = true;
-  }catch(e){
-    console.error('Erro ao salvar ranking (campo)', e);
-    salvou = await savePartial('rankingHabilitado', u, status);
-  }
+  const salvou = await savePartial('rankingHabilitado',u,status);
   if(!salvou){
     D.rankingHabilitado[u] = anterior;
     mostrarAviso('Não foi possível salvar. Verifique a conexão e tente de novo.');
@@ -4299,7 +4059,8 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
    if(valorDigitado === null) return;
    const valorMensal = valorDigitado.trim() === '' ? 150 : Number(valorDigitado.trim().replace(',', '.'));
    if(!Number.isFinite(valorMensal) || valorMensal < 0){ alert('Digite um valor válido igual ou maior que R$ 0,00.'); return; }
-   const emailAluno = (prompt('E-mail do aluno (ele entra no app digitando este e-mail). Deixe vazio se ele usa só o link:', '') || '').trim().toLowerCase();
+   const emailAluno = (prompt('E-mail do aluno (ele usará este e-mail para criar a conta):', '') || '').trim().toLowerCase();
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAluno)){ alert('Informe um e-mail válido para que o aluno possa criar a conta.'); return; }
    const slug = slugify(nome);
    const novoId = 'aluno_' + slug;
    D.perfis[novoId] = {n: nome.trim(), valor: valorMensal, ...(emailAluno ? {email: emailAluno} : {})};
@@ -4363,9 +4124,12 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='enviarCoach'){
   const t = ($('chatCoachInput').value || '').trim();
   if(!t) return;
-  if(!D.mensagens[u]) D.mensagens[u] = [];
-  D.mensagens[u].push({de:'coach', texto:t, data:Date.now()});
-  await savePartial('mensagens', u, D.mensagens[u]);
+  const {error}=await supabase.rpc('reis_send_chat_message',{p_student_key:u,p_text:t});
+  if(error){console.error('Erro ao enviar mensagem',error);avisarFalhaAoSalvar();return;}
+  const {data,error:refreshError}=await supabase.rpc('reis_get_app_data');
+  if(refreshError){console.error(refreshError);avisarFalhaAoSalvar();return;}
+  Object.keys(D).forEach(k=>D[k]={...(data?.[k]||{})});
+  open=u; view();
  }
  else if(c==='saveR'){
   if(!ed.n.trim()) return;
