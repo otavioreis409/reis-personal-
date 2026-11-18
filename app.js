@@ -553,7 +553,7 @@ function mostrarTelaLogin(){
     } catch(e){
       console.error('Erro de autenticação Supabase',e);
       const msg=String(e.message||'');
-      mostrarErro(/invalid login credentials/i.test(msg)?'E-mail ou senha incorretos.':/already registered/i.test(msg)?'Este e-mail já tem uma conta. Entre com sua senha.':msg||'Não foi possível autenticar. Tente novamente.');
+      mostrarErro(/over_email_send_rate_limit|email rate limit exceeded/i.test(msg)?'O Supabase atingiu o limite de envio de e-mails. O treinador precisa configurar o SMTP para liberar a confirmação. Esta tentativa não criou a conta.':/invalid login credentials/i.test(msg)?'E-mail ou senha incorretos.':/already registered/i.test(msg)?'Este e-mail já tem uma conta. Entre com sua senha.':msg||'Não foi possível autenticar. Tente novamente.');
     } finally { btn.disabled=false; btn.textContent=modoCriarConta?'Criar conta':'Entrar'; }
   };
   document.getElementById('btnEntrar').onclick=entrar;
