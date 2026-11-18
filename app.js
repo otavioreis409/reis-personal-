@@ -604,8 +604,16 @@ async function carregarSessaoAtual(){
   D_cloudSnapshot=JSON.parse(JSON.stringify(D)); isLoaded=true;
   $('seg').style.display=coachView?'':'none';
   montarBanco(); if(coachView) await migrarBibliotecaLocal();
-  const savedW=localStorage.getItem('reis_supabase_treino_ativo_'+me);
-  if(savedW&&!W){try{const parsed=JSON.parse(savedW);if(parsed&&parsed.ex){W=parsed;if(W.ini&&W.ult&&Date.now()-W.ult>3*3600*1000)W.ini=Date.now()-(W.ult-W.ini);iniciarCronometro();retomarDescanso();renderW();}}catch(e){console.error('Erro ao restaurar treino ativo',e);}}
+  const chaveTreinoAtivo='reis_supabase_treino_ativo_'+me;
+  const savedW=localStorage.getItem(chaveTreinoAtivo);
+  if(savedW&&!W){try{
+    const parsed=JSON.parse(savedW);
+    if(parsed&&parsed.ex){
+      const jaFinalizado=parsed.id!==undefined&&hist(me).some(h=>String(h.id)===String(parsed.id));
+      if(jaFinalizado) limparTreinoAtivo();
+      else {W=parsed;if(W.ini&&W.ult&&Date.now()-W.ult>3*3600*1000)W.ini=Date.now()-(W.ult-W.ini);iniciarCronometro();retomarDescanso();renderW();}
+    }
+  }catch(e){console.error('Erro ao restaurar treino ativo',e);}}
   view(); return true;
 }
 
@@ -674,6 +682,11 @@ function saveActiveWorkout(){
     W.ult = Date.now();
     localStorage.setItem('reis_supabase_treino_ativo_' + me, JSON.stringify(W));
   }
+}
+function limparTreinoAtivo(u=me){
+  if(!u) return;
+  localStorage.removeItem('reis_supabase_treino_ativo_' + u);
+  localStorage.removeItem('reis_treino_ativo_' + u);
 }
 
 const hist=u=>(D.treinos[u]&&D.treinos[u].h)||[],rts=u=>(D.rotinas[u]&&D.rotinas[u].rt)||[],cms=u=>(D.coment[u]&&D.coment[u].c)||{};
@@ -2122,7 +2135,7 @@ function renderW(){
   }
 
   h += `<button class="btn t" style="margin-top:20px" onclick="solicitarPseFinalizacao()">Finalizar Treino</button>
-        <button class="btn g" style="margin-top:10px" onclick="if(confirm('Cancelar treino atual?')){pararSessao();W=null;localStorage.removeItem('reis_treino_ativo_'+me);$('w').hidden=true;view()}">Cancelar Treino</button>
+        <button class="btn g" style="margin-top:10px" onclick="if(confirm('Cancelar treino atual?')){pararSessao();W=null;limparTreinoAtivo();$('w').hidden=true;view()}">Cancelar Treino</button>
         </main>`;
 
   const sc = $('w').scrollTop;
@@ -2139,7 +2152,7 @@ function voltarDoTreino(){
     mostrarAviso('Treino pausado. Toque nele de novo para continuar.');
   } else {
     pararSessao(); W = null;
-    localStorage.removeItem('reis_treino_ativo_' + me);
+    limparTreinoAtivo();
   }
   view();
 }
@@ -2234,7 +2247,7 @@ async function concluirFinalizacaoTreino(){
     return ok;
   }).catch(() => { avisarFalhaAoSalvar(); return false; });
 
-  localStorage.removeItem('reis_treino_ativo_' + me);
+  limparTreinoAtivo();
   const treinoSalvo = W;
   W = null;
   $('w').hidden = true;
