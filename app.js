@@ -1085,6 +1085,8 @@ function renderHabitos(){
           '<div class="hab-faixa"><i style="width:'+pSono+'%"></i></div>'+
           '<p>'+sonoTxt+'</p>'+
         '</div>'+
+        '<label class="hab-sono-label" for="habSono">Sono noite passada (horas)</label>'+
+        '<div class="hab-sono-editar"><input class="t" id="habSono" type="number" min="0" max="24" step="0.5" value="'+(hj.sono||'')+'" placeholder="Ex: 7.5" aria-label="Horas de sono na noite passada"><button class="btn s t" data-hab="salvar">Salvar</button></div>'+
       '</div>'+
       '<div class="hab-semana">'+
         '<p class="hab-titulo">Últimos 7 dias</p>'+
@@ -1672,7 +1674,7 @@ function iniciarComCheckin(r){
     <div class="modal-box">
       <h3 style="color:var(--pri); margin-bottom:6px">⚡ Check-in de Prontidão</h3>
       <p class="mu" style="margin-bottom:16px">Como você está se sentindo para iniciar o treino "${esc(r.n)}" hoje?</p>
-      
+
       <label class="mu" style="font-size:0.75rem">🔋 Disposição / Energia (1 a 5)</label>
       <select class="t" id="chkDisp" style="margin-bottom:12px">
         <option value="5">5 - Excelente / Muito Disposto</option>
