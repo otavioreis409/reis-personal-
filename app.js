@@ -1199,10 +1199,10 @@ function renderRankingAluno(){
     const candidatos = Object.keys(D.perfis || {}).filter(u =>
       u !== me && D.rankingHabilitado[u] && !(g.membros || []).includes(u) &&
       !Object.values(D.convites || {}).some(c => c.grupoId === g.id && c.para === u && c.status === 'pendente'));
-    const convidar = ehCriador && (g.membros || []).length < GRUPO_MAX && candidatos.length
+    const convidar = ehCriador && (g.membros || []).length < GRUPO_MAX
       ? `<div style="margin-top:10px;display:flex;gap:6px">
-           <select class="t" id="sel_conv_${esc(g.id)}" style="flex:1">${candidatos.map(u => `<option value="${esc(u)}">${esc(primeiroNome(u))}</option>`).join('')}</select>
-           <button class="btn s t" data-invite-group="${esc(g.id)}">Convidar</button>
+           ${candidatos.length ? `<select class="t" id="sel_conv_${esc(g.id)}" style="flex:1">${candidatos.map(u => `<option value="${esc(u)}">${esc(primeiroNome(u))}</option>`).join('')}</select>
+           <button class="btn s t" data-invite-group="${esc(g.id)}">Convidar</button>` : `<span class="mu">Para convidar, peça ao treinador para cadastrar o amigo e liberar o ranking.</span>`}
          </div>` : '';
     return `<div class="card rank-group-card">
       <div class="rank-group-heading">
@@ -1237,12 +1237,12 @@ function renderRankingAluno(){
 }
 
 async function criarGrupoAluno(){
-  const nome = ($('grupoNomeInput').value || '').trim();
+  const nome = (($('grupoNomeInput')||{}).value || '').trim();
   if(!nome){ alert('Dê um nome para o grupo.'); return; }
   if(!(D.rankingHabilitado && D.rankingHabilitado[me])){ alert('O ranking ainda não está liberado pelo treinador.'); return; }
   const id = 'g' + Date.now();
-  D.grupos[id] = { id, nome, criador: me, membros: [me], data: Date.now() };
-  await savePartial('grupos', id, D.grupos[id]);
+  const grupo = { id, nome, criador: me, membros: [me], data: Date.now() };
+  if(!await savePartial('grupos', id, grupo)){ alert('Não foi possível salvar o grupo. Tente novamente.'); return; }
   alert('Grupo criado! Convide colegas para começar a disputa.');
   renderRankingAluno();
 }
@@ -1255,9 +1255,10 @@ async function convidarAGrupo(grupoId, u){
   if(Object.values(D.convites || {}).some(c => c.grupoId === grupoId && c.para === u && c.status === 'pendente')){
     alert('Já existe um convite pendente para essa pessoa.'); return;
   }
+  if(!(D.rankingHabilitado && D.rankingHabilitado[u])){ alert('Peça ao treinador para liberar o ranking desse aluno antes de convidá-lo.'); return; }
   const id = 'c' + Date.now() + Math.floor(Math.random() * 1000);
-  D.convites[id] = { id, grupoId, de: me, para: u, status: 'pendente', data: Date.now() };
-  await savePartial('convites', id, D.convites[id]);
+  const convite = { id, grupoId, de: me, para: u, status: 'pendente', data: Date.now() };
+  if(!await savePartial('convites', id, convite)){ alert('Não foi possível enviar o convite. Verifique se o amigo já tem uma conta ativa no app e tente novamente.'); return; }
   alert('Convite enviado para ' + primeiroNome(u) + '.');
   renderRankingAluno();
 }
@@ -1267,18 +1268,19 @@ async function responderConvite(id, aceitar){
   if(!c || c.para !== me || c.status !== 'pendente') return;
   const g = D.grupos[c.grupoId];
   if(aceitar){
-    if(!g){ c.status = 'recusado'; alert('Esse grupo não existe mais.'); }
-    else if((g.membros || []).length >= GRUPO_MAX){ c.status = 'recusado'; alert('Esse grupo já está lotado.'); }
-    else { g.membros.push(me); c.status = 'aceito'; await savePartial('grupos', g.id, g); }
+    if(!g){ alert('Esse grupo não existe mais.'); return; }
+    if((g.membros || []).length >= GRUPO_MAX){ alert('Esse grupo já está lotado.'); return; }
+    if(!g.membros.includes(me)) g.membros.push(me);
+    if(!await savePartial('grupos', g.id, g)){ g.membros = g.membros.filter(u=>u!==me); alert('Não foi possível entrar no grupo. Tente novamente.'); return; }
+    c.status = 'aceito';
   } else {
     delete D.convites[id];
-    await savePartialDelete('convites', id);
+    if(!await savePartialDelete('convites', id)){ D.convites[id]=c; alert('Não foi possível recusar o convite. Tente novamente.'); return; }
     renderRankingAluno();
     return;
   }
-  if(c.status === 'recusado') delete D.convites[id];
-  if(c.status === 'recusado') await savePartialDelete('convites', id);
-  else await savePartial('convites', id, c);
+  delete D.convites[id];
+  if(!await savePartialDelete('convites', id)){ D.convites[id]=c; alert('Você entrou no grupo, mas o convite não foi encerrado. Atualize e tente novamente.'); return; }
   renderRankingAluno();
 }
 
@@ -4098,15 +4100,14 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   delete D.templates[tid];
   view();
   mostrarToastDesfazer('Modelo excluído.',
-    () => { D.templates[tid] = copiaTemplate; view(); },
-    async () => {
-      if(!await savePartialDelete('templates', tid)){
-        D.templates[tid] = copiaTemplate;
-        mostrarAviso('O modelo foi mantido porque não foi possível salvar a exclusão.');
-      }
-      view();
-    }
+    async () => { D.templates[tid] = copiaTemplate; if(!await savePartial('templates',tid,copiaTemplate)){ delete D.templates[tid]; mostrarAviso('Não foi possível desfazer. Atualize e tente novamente.'); } view(); },
+    () => {}
   );
+  if(!await savePartialDelete('templates', tid)){
+    D.templates[tid] = copiaTemplate;
+    mostrarAviso('O modelo foi mantido porque não foi possível salvar a exclusão.');
+    view();
+  }
  }
  else if(c==='editarEmail'){
   if(!u || !D.perfis[u]) return;
@@ -4182,15 +4183,14 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   D.rotinas[u] = {rt: novasRotinas};
   view();
   mostrarToastDesfazer('Ficha excluída.',
-    () => { D.rotinas[u] = {rt: originalRotinas}; view(); },
-    async () => {
-      if(!await saveR(novasRotinas)){
-        D.rotinas[u] = {rt: originalRotinas};
-        mostrarAviso('A ficha foi mantida porque não foi possível salvar a exclusão.');
-      }
-      view();
-    }
+    async () => { D.rotinas[u] = {rt: originalRotinas}; if(!await saveR(originalRotinas)){ D.rotinas[u]={rt:novasRotinas}; mostrarAviso('Não foi possível desfazer. Atualize e tente novamente.'); } view(); },
+    () => {}
   );
+  if(!await saveR(novasRotinas)){
+    D.rotinas[u] = {rt: originalRotinas};
+    mostrarAviso('A ficha foi mantida porque não foi possível salvar a exclusão.');
+    view();
+  }
  }
  else if(c==='addE') (open ? ed : edTpl).ex.push(novoEx());
  else if(c==='ligar'){ const E = (open ? ed : edTpl).ex[b.dataset.ex]; E.liga = !E.liga; }
