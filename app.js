@@ -1197,12 +1197,14 @@ function renderRankingAluno(){
     const rg = calcularRankingGrupo(g.id, mes);
     const ehCriador = g.criador === me;
     const candidatos = Object.keys(D.perfis || {}).filter(u =>
-      u !== me && D.rankingHabilitado[u] && !(g.membros || []).includes(u) &&
-      !Object.values(D.convites || {}).some(c => c.grupoId === g.id && c.para === u && c.status === 'pendente'));
+      u !== me && !(g.membros || []).includes(u) &&
+      !Object.values(D.convites || {}).some(c => c.grupoId === g.id && c.para === u && c.status === 'pendente'))
+      .sort((a,b)=>Number(Boolean(D.rankingHabilitado[b]))-Number(Boolean(D.rankingHabilitado[a])));
+    const candidatosHabilitados = candidatos.filter(u => D.rankingHabilitado[u]);
     const convidar = ehCriador && (g.membros || []).length < GRUPO_MAX
       ? `<div style="margin-top:10px;display:flex;gap:6px">
-           ${candidatos.length ? `<select class="t" id="sel_conv_${esc(g.id)}" style="flex:1">${candidatos.map(u => `<option value="${esc(u)}">${esc(primeiroNome(u))}</option>`).join('')}</select>
-           <button class="btn s t" data-invite-group="${esc(g.id)}">Convidar</button>` : `<span class="mu">Para convidar, peça ao treinador para cadastrar o amigo e liberar o ranking.</span>`}
+           ${candidatos.length ? `<select class="t" id="sel_conv_${esc(g.id)}" style="flex:1">${candidatos.map(u => `<option value="${esc(u)}" ${D.rankingHabilitado[u]?'':'disabled'}>${esc(primeiroNome(u))}${D.rankingHabilitado[u]?'':' · ranking não liberado'}</option>`).join('')}</select>
+           <button class="btn s t" data-invite-group="${esc(g.id)}" ${candidatosHabilitados.length?'':'disabled'}>Enviar convite</button>` : `<span class="mu">Nenhum outro aluno cadastrado pelo treinador está disponível para convidar.</span>`}
          </div>` : '';
     return `<div class="card rank-group-card">
       <div class="rank-group-heading">
