@@ -38,3 +38,20 @@
 - `node --check` passou em `app.js`, `catalogo-treinos.js`, `importador-exercicios.js` e `demo-acesso-links.js`.
 - A página pública, CSS e scripts externos principais responderam HTTP 200. A tela de entrada abriu sem erros de console; alternar cadastro e validar recuperação sem e-mail funcionaram.
 - A revisão foi limitada à sessão sem login, numa janela de 714 px. Não foram testados fluxos autenticados que gravam dados, Safari/iOS, nem breakpoints móveis e desktop completos. Não afirmar que o app inteiro está livre de bugs.
+
+## Atualização confirmada em 2026-11-18
+
+- Exclusão de modelos e fichas foi alterada para salvar imediatamente no Supabase; o botão “Desfazer” restaura o registro no banco. O bootstrap automático da biblioteca vazia foi removido para não recriar modelos excluídos. Commit `9454b48` inclui essas correções e os ajustes de grupo/convite.
+- Grupos do ranking agora persistem após atualizar. A função SQL de gravação antes barrava `grupos` e `convites` para alunos. O usuário aplicou a migration `supabase/migrations/20261118050000_allow_student_ranking_groups.sql` pelo SQL Editor.
+- Para convidar no ranking, não se usa link: o criador escolhe um colega listado no grupo; o convidado aceita na aba Ranking. O convidado precisa ter conta ativa sob o mesmo treinador e o treinador precisa liberar o ranking.
+- A lista de colegas na tela do aluno passou a expor apenas nomes dos alunos da mesma equipe e o status de liberação do ranking; outros dados do perfil permanecem ocultos. O usuário aplicou a migration `supabase/migrations/20261118060000_show_classmates_for_group_invites.sql` manualmente. Um bug adicional no frontend substituía essa lista pelo próprio perfil do aluno; o commit `b58c60e` corrigiu a mesclagem. O usuário confirmou que a lista e o fluxo de convite passaram a funcionar.
+- O botão “Instalar app” aparece para aluno e treinador autenticados quando o site está no navegador, e fica oculto em modo instalado/standalone. No iOS mostra instruções do Safari; Android usa o prompt nativo quando disponível. Commit `e56db15`; publicação de produção Vercel confirmada como READY.
+- Commits recentes publicados em `master`: `51b2f2c`, `9454b48`, `970b259`, `b58c60e` e `e56db15`. Verificação local mais recente: `node --check app.js` e `git diff --check` passaram. O usuário confirmou o funcionamento da lista de convites e do botão de instalação.
+- O conector Supabase deste ambiente respondeu “You do not have permission” nas tentativas de leitura e aplicação de migrations. Migrations `0500` e `0600` foram aplicadas manualmente pelo usuário; não afirmar que foram verificadas remotamente pelo conector.
+- Continuam sem relação com este trabalho e devem ser preservados: `PLANEJAMENTO-FUTURO-MULTIPERSONAIS.md`, `demo-acesso-links.*`, `previa-aluno.*` e `supabase/.gitignore`.
+
+## Acessibilidade e backup — 2026-11-18
+
+- A navegação do aluno usa abas ARIA com seleção anunciada e suporte às teclas ←/→, Home e End. Foco visível reforçado; textos secundários têm contraste maior; controles principais ganham áreas de toque mínimas de 44 px em dispositivos touch.
+- Backup JSON agora valida versão, estrutura e tamanho máximo de 25 MB antes de restaurar, baixa cópia de segurança antes de substituir os dados e avisa que o arquivo contém informações pessoais. Exportação CSV inclui status do mês, quantidade de treinos e data do último treino, com proteção para abrir no Excel/planilhas.
+- Alterações locais ainda não publicadas: `index.html`, `app.js`, `estilo.css` e este documento. Preservar arquivos não relacionados listados acima.

@@ -736,7 +736,17 @@ $('seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{
  abrirModalLoginCoach();
 });
 
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=+b.dataset.v;view()});
+document.querySelectorAll('#tabs [role="tab"]').forEach(b=>b.onclick=()=>{tab=+b.dataset.v;view()});
+$('tabs').addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+  const botoes=[...$('tabs').querySelectorAll('[role="tab"]')];
+  const atual=botoes.indexOf(document.activeElement);
+  if(atual<0) return;
+  e.preventDefault();
+  const proximo=e.key==='Home'?0:e.key==='End'?botoes.length-1:(atual+(e.key==='ArrowRight'?1:-1)+botoes.length)%botoes.length;
+  botoes[proximo].focus();
+  botoes[proximo].click();
+});
 
 $('btnSalvarAnamnese').onclick = async () => {
   const alt = parseFloat($('anAlt').value);
@@ -808,7 +818,12 @@ function view(){
  $('tabs').hidden = coachView || invalidLink || showAnamnese;
 
 [0,1,2,3,4].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
- document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on', +x.dataset.v===tab));
+ document.querySelectorAll('#tabs [role="tab"]').forEach(x=>{
+   const ativo=+x.dataset.v===tab;
+   x.classList.toggle('on',ativo);
+   x.setAttribute('aria-selected',String(ativo));
+   x.tabIndex=ativo?0:-1;
+ });
  $('seg').hidden = true;
  if(coachView){
    $('who').innerHTML = 'Painel do Treinador · <a href="#" id="btnSair" style="color:var(--pri)">Sair</a>';
@@ -2466,6 +2481,7 @@ async function aplicarProgressao(u, rid){
 
 // ===== Backup completo (baixar / restaurar) =====
 function baixarBackup(silencioso){
+  if(!isLoaded||!coachView){ alert('Entre no painel do treinador para baixar o backup.'); return false; }
   const conteudo = JSON.stringify({ app:'reis-personal', versao:1, geradoEm:new Date().toISOString(), dados:D });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([conteudo], {type:'application/json'}));
@@ -2473,17 +2489,21 @@ function baixarBackup(silencioso){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
   localStorage.setItem('reis_ultimo_backup', hoje());
-  if(!silencioso){ alert('Backup baixado!'); viewC(); }
+  if(!silencioso){ alert('Backup completo baixado. Ele contém dados pessoais dos alunos; guarde o arquivo em local privado.'); viewC(); }
+  return true;
 }
 function restaurarBackup(input){
+  if(!isLoaded||!coachView){ alert('Entre no painel do treinador para restaurar um backup.'); input.value=''; return; }
   const f = input.files && input.files[0]; if(!f) return;
+  if(f.size>25*1024*1024){ alert('O arquivo é maior que 25 MB e não pode ser restaurado por aqui.'); input.value=''; return; }
   const r = new FileReader();
   r.onload = async () => {
     try{
       const j = JSON.parse(r.result);
-      if(j.app !== 'reis-personal' || !j.dados || typeof j.dados !== 'object') throw new Error('formato');
+      const secoes=Object.keys(D);
+      if(j.app !== 'reis-personal' || j.versao !== 1 || !j.dados || typeof j.dados !== 'object' || Array.isArray(j.dados) || secoes.some(k=>!j.dados[k] || typeof j.dados[k] !== 'object' || Array.isArray(j.dados[k]))) throw new Error('formato');
       const n = Object.keys(j.dados.perfis || {}).length;
-      if(!confirm('Restaurar o backup de ' + dtFull((j.geradoEm || '').slice(0,10)) + ' com ' + n + ' aluno(s)?\n\nIsso SUBSTITUI os dados atuais. Um backup de segurança dos dados de agora será baixado antes.')){ input.value=''; return; }
+      if(!confirm('Restaurar o backup de ' + dtFull((j.geradoEm || '').slice(0,10)) + ' com ' + n + ' aluno(s)?\n\nIsso substituirá os dados atuais de todos os alunos. Um backup de segurança será baixado antes da restauração.')){ input.value=''; return; }
       const dadosAnteriores = D;
       const dadosRestaurados = {...D};
       new Set([...Object.keys(D), ...Object.keys(j.dados)]).forEach(k => { dadosRestaurados[k] = j.dados[k] || {}; });
@@ -2496,29 +2516,34 @@ function restaurarBackup(input){
         mostrarAviso('O backup não foi restaurado. Os dados atuais foram mantidos.');
         view();
       }
-    }catch(e){ alert('Arquivo inválido. Escolha um backup gerado por este app (.json).'); }
+    }catch(e){ console.error('Erro ao validar/restaurar backup',e); alert('Arquivo inválido ou incompatível. Escolha um backup completo gerado por este app (.json).'); }
     input.value = '';
   };
+  r.onerror=()=>{ alert('Não foi possível ler este arquivo. Tente novamente.'); input.value=''; };
   r.readAsText(f);
 }
 
 function exportarDadosCSV(){
-  let csvContent = "data:text/csv;charset=utf-8,ID_Aluno;Nome;Valor_Mensalidade;Total_Treinos_Historico\n";
+  if(!isLoaded||!coachView){ alert('Entre no painel do treinador para exportar a planilha.'); return; }
+  const celulaCSV = valor => {
+    let texto=String(valor??'');
+    if(/^[\s\u0000-\u001f]*[=+@-]/.test(texto)) texto="'"+texto;
+    return '"'+texto.replace(/"/g,'""')+'"';
+  };
+  const linhas=[["ID_Aluno","Nome","Valor_Mensalidade","Status_Mês_Atual","Total_Treinos_Histórico","Último_Treino"]];
+  const mes=mesAt();
   const ids = Object.keys(D.perfis || {});
   ids.forEach(u => {
-    const nome = D.perfis[u].n || '';
-    const valor = D.perfis[u].valor || 0;
-    const qtdTreinos = hist(u).length;
-    csvContent += `${u};"${nome}";${valor};${qtdTreinos}\n`;
+    const historico=hist(u);
+    linhas.push([u,D.perfis[u].n||'',D.perfis[u].valor||0,pagou(u,mes)?'Pago':'Pendente',historico.length,historico[0]?.d||'']);
   });
-
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement("a");
-  link.setAttribute("href", encodedUri);
-  link.setAttribute("download", "alunos_reis_personal.csv");
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const csv='\uFEFF'+linhas.map(linha=>linha.map(celulaCSV).join(';')).join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='alunos_reis_personal_'+hoje()+'.csv';
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 
 const CHAVES_DADOS_ALUNO = ['treinos','rotinas','coment','checks','anamnese','anamneseHabilitada','corrida','habitos','cooper','cooperHabilitado','financeiro','avisosCoach','mensagens','rankingHabilitado'];
@@ -3429,9 +3454,10 @@ function viewC(){
           <b class="coach-finance-total">R$ ${fmt(receitaRecebidaTotal)} <small>/ R$ ${fmt(receitaEsperadaTotal)}</small></b><div class="coach-finance-track"><i style="width:${receitaEsperadaTotal ? Math.min(100, Math.round(receitaRecebidaTotal / receitaEsperadaTotal * 100)) : 0}%"></i></div><small class="coach-finance-caption">${totalAlunos-pendenciasCount} pagos · ${pendenciasCount} pendentes</small>
         </section>
         <section class="coach-rail-panel coach-tools-panel"><h3>Acesso rápido</h3>
+          <p class="coach-tools-note">O backup guarda fichas, históricos e dados pessoais dos alunos. Mantenha o arquivo em local privado.</p>
           <button onclick="setCoachTab('treinos')">🏋️ <span>Criar treino a partir de modelo</span><b>›</b></button>
-          <button onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
-          <button onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
+          <button aria-label="Baixar backup completo dos dados dos alunos" onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
+          <button aria-label="Restaurar backup completo; substituirá os dados atuais" onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
           <button onclick="exportarDadosCSV()">📥 <span>Exportar planilha</span><b>›</b></button>
           <button onclick="abrirModalTrocarSenhaCoach()">🔑 <span>Trocar senha do painel</span><b>›</b></button>
           <input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">
@@ -3475,9 +3501,10 @@ function viewC(){
  if(coachTab !== 'inicio' && coachTab !== 'financeiro' && coachTab !== 'treinos' && coachTab !== 'alunos' && coachTab !== 'ranking'){
    const ultBk = ultBkGlobal;
    h += `<section class="coach-rail-panel coach-tools-panel"><h3>Dados e segurança</h3>
+     <p class="coach-tools-note">O backup guarda fichas, históricos e dados pessoais dos alunos. Mantenha o arquivo em local privado.</p>
      ${backupAtrasado ? `<div role="status" style="padding:12px; margin:0 0 10px; border:1px solid var(--wn-tx); border-radius:12px; background:var(--wn-tx); color:var(--bg)"><b>${ultBk ? 'Seu backup está desatualizado.' : 'Você ainda não baixou um backup neste navegador.'}</b><p style="margin:5px 0 10px; font-size:.82rem">${ultBk ? 'Baixe uma cópia nova para proteger os dados do app.' : 'Baixe uma cópia dos dados para poder recuperá-los se necessário.'}</p><button class="btn s" style="width:100%; margin:0" onclick="baixarBackup()">💾 Baixar backup</button></div>` : ''}
-     <button onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
-     <button onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
+     <button aria-label="Baixar backup completo dos dados dos alunos" onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
+     <button aria-label="Restaurar backup completo; substituirá os dados atuais" onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
      <button onclick="exportarDadosCSV()">📥 <span>Exportar planilha</span><b>›</b></button>
      <button onclick="abrirModalTrocarSenhaCoach()">🔑 <span>Trocar senha do painel</span><b>›</b></button>
      <input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">

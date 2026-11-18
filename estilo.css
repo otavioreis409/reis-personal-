@@ -6,7 +6,7 @@
   --elev:#202024;
   --pill:#27272A;
   --tx:#FAFAFA;
-  --mu:#71717A;
+  --mu:#A1A1AA;
   --mu2:#8A8A94;
   --ln:#27272A;
   --ln2:#3F3F46;
@@ -864,12 +864,19 @@ body:not(.is-coach) #rankAlunoBox .rank-create-card .rank-group-hint{margin:0}
 @media(max-width:520px){body:not(.is-coach) .progress-heading{align-items:flex-start;flex-direction:column;gap:11px}body:not(.is-coach) #btnRelatorio{align-self:flex-start}body:not(.is-coach) #v2 .progress-stats{gap:6px}body:not(.is-coach) #v2 .progress-stats>div{min-height:80px;padding:9px 7px}body:not(.is-coach) #v2 .progress-stats b{font-size:1.35rem}body:not(.is-coach) #v2 .progress-stats span{font-size:.59rem}body:not(.is-coach) #rankAlunoBox .rank-invites,body:not(.is-coach) #rankAlunoBox .rank-groups{grid-template-columns:1fr}body:not(.is-coach) #rankAlunoBox .rank-section-heading{grid-column:auto}}
 
 /* ===== Melhorias de experiência ===== */
-:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:8px}
+:focus-visible{outline:3px solid var(--pri);outline-offset:3px;border-radius:8px}
 button:focus-visible,.btn:focus-visible{outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media (max-width:600px){input.t,select,textarea.t{font-size:16px}}
 .tabs button{min-height:56px}
 .tabs button.on b{transform:translateY(-1px)}
+#tabs [role="tab"]{min-height:60px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px;border-color:var(--pri)}
+input.t:focus-visible,select.t:focus-visible,textarea.t:focus-visible{outline:3px solid var(--pri);outline-offset:2px;border-color:var(--pri)}
+td input:focus-visible,.sf input:focus-visible{outline:3px solid var(--pri);outline-offset:1px}
+.chat-entrada textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+button:disabled,.btn:disabled{cursor:not-allowed;opacity:.55;transform:none;box-shadow:none}
+.coach-tools-note{margin:6px 0 10px;color:var(--mu2);font-size:.76rem;line-height:1.5}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);max-width:calc(100% - 32px);
   background:var(--btn-w);color:var(--on-btn-w);padding:12px 18px;border-radius:9999px;font-weight:700;font-size:.88rem;
   box-shadow:var(--sh-float);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:1000;text-align:center}
@@ -1145,3 +1152,9 @@ body:not(.is-coach) .card:hover{border-color:var(--ln)}
 .rkp-pt{font-weight:800;font-variant-numeric:tabular-nums;color:var(--tx)}
 .rkp-item.eu{border-color:var(--pri);background:var(--pri-t)}
 .rkp-item.eu .rkp-pos,.rkp-item.eu .rkp-pt{color:var(--pri)}
+
+@media (pointer:coarse){
+  .btn.s,.coach-nav-tab,.seg button,.tabs button{min-height:44px}
+  body.is-coach .coach-mobile-nav>[data-coach-tab],body.is-coach .coach-sidebar>[data-coach-tab],body.is-coach .coach-tools-panel>button{min-height:44px}
+  body.is-coach .coach-finance-panel .coach-panel-heading .btn{min-height:44px}
+}
