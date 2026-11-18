@@ -589,16 +589,6 @@ async function carregarSessaoAtual(){
   currentProfile=profile; emailAluno=profile.email||session.user.email||''; me=profile.app_key; coachView=profile.role==='trainer'; urlAluno=coachView?null:(profile.name||'aluno');
   Object.keys(D).forEach(k=>D[k]={...(payload?.[k]||{})});
   if(coachView){
-    if(!Object.keys(D.templates||{}).length&&!Object.keys(D.rotinas||{}).length){
-      try{
-        const seedResponse=await fetch('reis-workout-library-seed.json',{cache:'no-store'});
-        if(!seedResponse.ok)throw new Error('Backup de treinos não encontrado.');
-        const seed=await seedResponse.json();
-        const {error:seedError}=await supabaseClient.rpc('reis_bootstrap_library',{p_templates:seed.templates,p_rotinas:seed.rotinas});
-        if(seedError)throw seedError;
-        Object.keys(seed).forEach(k=>D[k]={...seed[k]});
-      }catch(seedError){console.error('Não foi possível importar a biblioteca inicial de treinos',seedError);}
-    }
     const {data:students,error:studentsError}=await supabaseClient.rpc('reis_get_students');
     if(studentsError)throw studentsError;
     D.perfis=students||{};
@@ -1004,18 +994,19 @@ let _desfazerTimer = null;
 function mostrarToastDesfazer(msg, aoDesfazer, aoConfirmar){
   const t = $('toast');
   if(_desfazerTimer){ clearTimeout(_desfazerTimer); }
-  t.innerHTML = '<span>'+esc(msg)+'</span> <button id="btnDesfazerToast" style="margin-left:10px;background:var(--on-btn-w);color:var(--btn-w);border:0;border-radius:9999px;padding:5px 12px;font-weight:700;font-size:.78rem;cursor:pointer;font-family:inherit">Desfazer</button>';
+  t.innerHTML = '<span>'+esc(msg)+'</span> <button id="btnDesfazerToast" type="button" style="margin-left:10px;background:var(--on-btn-w);color:var(--btn-w);border:0;border-radius:9999px;padding:5px 12px;font-weight:700;font-size:.78rem;cursor:pointer;font-family:inherit;pointer-events:auto">Desfazer</button>';
   t.classList.add('on');
-  $('btnDesfazerToast').onclick = () => {
+  t.style.pointerEvents = 'auto';
+  const finalizarToast = () => { t.classList.remove('on'); t.style.pointerEvents = 'none'; };
+  $('btnDesfazerToast').onclick = async () => {
     clearTimeout(_desfazerTimer);
     _desfazerTimer = null;
-    t.classList.remove('on');
-    aoDesfazer();
+    $('btnDesfazerToast').disabled = true;
+    try { await aoDesfazer(); } finally { finalizarToast(); }
   };
-  _desfazerTimer = setTimeout(() => {
+  _desfazerTimer = setTimeout(async () => {
     _desfazerTimer = null;
-    t.classList.remove('on');
-    aoConfirmar();
+    try { await aoConfirmar(); } finally { finalizarToast(); }
   }, 5000);
 }
 
@@ -4103,7 +4094,9 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='delTemplate'){
   const tid = b.dataset.tid;
   const copiaTemplate = D.templates[tid];
+  if(!copiaTemplate) return;
   delete D.templates[tid];
+  view();
   mostrarToastDesfazer('Modelo excluído.',
     () => { D.templates[tid] = copiaTemplate; view(); },
     async () => {
@@ -4185,10 +4178,18 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='delR'){
   const originalRotinas = rts(u);
   const novasRotinas = originalRotinas.filter(x=>String(x.id)!==id);
+  if(novasRotinas.length===originalRotinas.length) return;
   D.rotinas[u] = {rt: novasRotinas};
+  view();
   mostrarToastDesfazer('Ficha excluída.',
     () => { D.rotinas[u] = {rt: originalRotinas}; view(); },
-    () => saveR(novasRotinas)
+    async () => {
+      if(!await saveR(novasRotinas)){
+        D.rotinas[u] = {rt: originalRotinas};
+        mostrarAviso('A ficha foi mantida porque não foi possível salvar a exclusão.');
+      }
+      view();
+    }
   );
  }
  else if(c==='addE') (open ? ed : edTpl).ex.push(novoEx());
