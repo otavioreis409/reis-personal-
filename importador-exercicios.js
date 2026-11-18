@@ -61,7 +61,12 @@
       if(!chave || vistos.has(chave)){ ignorados++; return; }
       vistos.add(chave);
       const grupo = String(x.m || x.grupoMuscular || x.grupo || 'Outros').trim();
-      novos[chave] = { n: nome, m: gruposPermitidos.has(grupo) ? grupo : 'Outros', v: String(x.v || x.video || '') };
+      novos[chave] = {
+        ...x,
+        n: nome,
+        m: gruposPermitidos.has(grupo) ? grupo : 'Outros',
+        v: String(x.v || x.video || '')
+      };
     });
 
     const quantidade = Object.keys(novos).length;

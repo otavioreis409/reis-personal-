@@ -56,10 +56,45 @@ const DIAS_SEMANA = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-fe
 const linkValido = v => /^https?:\/\//i.test((v || '').trim());
 
 let BANCO_EXER = BANCO_EXER_PADRAO;
+let sincronizacaoCatalogoEmAndamento = false;
 function montarBanco(){
   const mapa = new Map(BANCO_EXER_PADRAO.map(x => [slugify(x.n), x]));
   Object.entries(D.biblioteca || {}).forEach(([k, x]) => mapa.set(k, { ...(mapa.get(k) || {}), ...x }));
   BANCO_EXER = [...mapa.values()];
+}
+async function sincronizarCatalogoExercicios(){
+  if(!isLoaded || !coachView || sincronizacaoCatalogoEmAndamento) return;
+  sincronizacaoCatalogoEmAndamento = true;
+  try{
+    const resposta = await fetch(new URL('banco-exercicios/exercicios.json', document.baseURI), { cache: 'no-cache' });
+    if(!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const dados = await resposta.json();
+    const registros = Array.isArray(dados?.biblioteca) ? dados.biblioteca
+      : dados?.biblioteca && typeof dados.biblioteca === 'object' ? Object.values(dados.biblioteca)
+      : Array.isArray(dados) ? dados : null;
+    if(!registros) throw new Error('Formato de catálogo inválido.');
+    let adicionados = 0;
+    for(const registro of registros){
+      const nome = String(registro?.n || registro?.nome || registro?.name || '').trim();
+      const chave = slugify(nome);
+      if(!chave || D.biblioteca[chave]) continue;
+      const item = {
+        ...registro,
+        n: nome,
+        m: String(registro.m || registro.grupoMuscular || registro.grupo || 'Outros'),
+        v: String(registro.v || registro.video || '')
+      };
+      if(!await savePartial('biblioteca', chave, item)){
+        console.error('A sincronização do catálogo foi interrompida ao salvar:', nome);
+        break;
+      }
+      adicionados++;
+    }
+    montarBanco();
+    if(adicionados) console.info(`${adicionados} exercício(s) do catálogo foram associados à biblioteca.`);
+    else console.info('Catálogo de exercícios conferido; nenhum exercício novo para associar.');
+  }catch(e){ console.error('Não foi possível sincronizar o catálogo de exercícios:', e); }
+  finally{ sincronizacaoCatalogoEmAndamento = false; }
 }
 async function salvarNaBiblioteca(n, m, v){
   const k = slugify(n || '');
@@ -596,7 +631,7 @@ async function carregarSessaoAtual(){
   D_cloudSnapshot=JSON.parse(JSON.stringify(D)); isLoaded=true;
   if(localStorage.getItem('reis_pend_' + me)) await sincronizarTreinoPendente();
   $('seg').style.display=coachView?'':'none';
-  montarBanco(); if(coachView) await migrarBibliotecaLocal();
+  montarBanco(); if(coachView){ await migrarBibliotecaLocal(); await sincronizarCatalogoExercicios(); }
   const chaveTreinoAtivo='reis_supabase_treino_ativo_'+me;
   const savedW=localStorage.getItem(chaveTreinoAtivo);
   if(savedW&&!W){try{
