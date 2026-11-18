@@ -607,7 +607,7 @@ async function carregarSessaoAtual(){
       else {W=parsed;if(W.ini&&W.ult&&Date.now()-W.ult>3*3600*1000)W.ini=Date.now()-(W.ult-W.ini);iniciarCronometro();retomarDescanso();renderW();}
     }
   }catch(e){console.error('Erro ao restaurar treino ativo',e);}}
-  view(); return true;
+  view(); mostrarBtnInstalar(); return true;
 }
 
 async function loadFromCloud(){
@@ -4263,7 +4263,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
 let evInstalar = null;
 const ehStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-function mostrarBtnInstalar(){ const b = $('btnInstalar'); if(b && urlAluno && !ehStandalone()) b.hidden = false; }
+function mostrarBtnInstalar(){ const b = $('btnInstalar'); if(b) b.hidden = !currentUser || ehStandalone(); }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); evInstalar = e; mostrarBtnInstalar(); });
 window.addEventListener('appinstalled', () => { const b = $('btnInstalar'); if(b) b.hidden = true; });
 if(ehIOS) mostrarBtnInstalar();
