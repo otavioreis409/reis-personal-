@@ -1829,7 +1829,7 @@ function abrirRpeInfo(){
 
 /* ===== Compartilhar treino (Instagram / WhatsApp) ===== */
 const LOGO_URL = '';
-const MARCA_HANDLE = '';
+const MARCA_HANDLE = '@otavio_.reis';
 let shareCtx = { w: null, formato: 'story', blob: null, url: '' };
 
 function rrPath(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -1925,7 +1925,7 @@ async function gerarImagemTreino(w, formato){
   }
 
   // lista de exercícios com barra de volume
-  const rodapeY = CH - SAFE_B;
+  const rodapeY = CH - SAFE_B - 86;
   g.font = '800 26px ' + FH; g.fillStyle = '#FFD000';
   g.fillText(isRun ? 'SESSÃO' : 'EXERCÍCIOS', PAD, y); y += 18;
   const RH = isRun ? 84 : (feed ? 118 : 126);
@@ -1954,10 +1954,17 @@ async function gerarImagemTreino(w, formato){
     g.fillText('+ ' + extra + ' exercício' + (extra > 1 ? 's' : ''), PAD, ry + 30);
   }
 
-  // rodapé
-  g.textAlign = 'center'; g.font = '700 30px ' + FH; g.fillStyle = '#A1A1AA';
-  g.fillText(MARCA_HANDLE || 'Reis Personal', CW / 2, CH - SAFE_B + 40);
-  g.textAlign = 'left';
+  // assinatura do treinador dentro da área segura para Story e Feed
+  const handle = 'Instagram  ·  ' + (MARCA_HANDLE || 'Reis Personal');
+  g.font = '700 27px ' + FH;
+  const badgeW = Math.min(CW - 2 * PAD, g.measureText(handle).width + 64), badgeH = 64;
+  const badgeX = (CW - badgeW) / 2, badgeY = CH - SAFE_B - badgeH - 8;
+  rrPath(g, badgeX, badgeY, badgeW, badgeH, 32);
+  g.fillStyle = 'rgba(255,208,0,0.10)'; g.fill();
+  g.strokeStyle = 'rgba(255,208,0,0.42)'; g.lineWidth = 2; g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#FFD000'; g.fillText(handle, CW / 2, badgeY + badgeH / 2);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
 
