@@ -1875,8 +1875,9 @@ async function gerarImagemTreino(w, formato){
     g.fillStyle = '#09090B'; g.font = '800 62px ' + FD; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('R', PAD + 42, y + 46);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.font = '800 52px ' + FH; g.fillStyle = '#FAFAFA'; g.fillText('Reis ', PAD + 104, y + 62);
-    const wd = g.measureText('Reis ').width; g.fillStyle = '#FFD000'; g.fillText('Personal', PAD + 104 + wd, y + 62);
+    const marcaX = PAD + 92;
+    g.font = '800 52px ' + FH; g.fillStyle = '#FAFAFA'; g.fillText('eis ', marcaX, y + 62);
+    const wd = g.measureText('eis ').width; g.fillStyle = '#FFD000'; g.fillText('Personal', marcaX + wd, y + 62);
   }
   y += 84 + (feed ? 60 : 110);
 
@@ -1926,12 +1927,9 @@ async function gerarImagemTreino(w, formato){
 
   // lista de exercícios com barra de volume
   const rodapeY = CH - SAFE_B - 86;
-  g.font = '800 26px ' + FH; g.fillStyle = '#FFD000';
-  g.fillText(isRun ? 'SESSÃO' : 'EXERCÍCIOS', PAD, y); y += 18;
   const RH = isRun ? 84 : (feed ? 118 : 126);
   const maxRows = Math.max(1, Math.floor((rodapeY - 40 - y) / RH));
-  let linhas = lista, extra = 0;
-  if(linhas.length > maxRows){ extra = linhas.length - (maxRows - 1); linhas = linhas.slice(0, maxRows - 1); }
+  const linhas = lista.slice(0, maxRows);
   const maxVol = Math.max(1, ...lista.map(e => e.vol));
   linhas.forEach((e, k) => {
     const ry = y + k * RH + 14;
@@ -1948,12 +1946,6 @@ async function gerarImagemTreino(w, formato){
       rrPath(g, PAD, by, fw, bh, 7); g.fillStyle = '#FFD000'; g.fill();
     }
   });
-  if(extra > 0){
-    const ry = y + linhas.length * RH + 14;
-    g.font = '700 28px ' + FH; g.fillStyle = '#A1A1AA';
-    g.fillText('+ ' + extra + ' exercício' + (extra > 1 ? 's' : ''), PAD, ry + 30);
-  }
-
   // assinatura do treinador dentro da área segura para Story e Feed
   const handle = 'Instagram  ·  ' + (MARCA_HANDLE || 'Reis Personal');
   g.font = '700 27px ' + FH;
