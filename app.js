@@ -592,7 +592,7 @@ async function carregarSessaoAtual(){
     const {data:students,error:studentsError}=await supabaseClient.rpc('reis_get_students');
     if(studentsError)throw studentsError;
     D.perfis=students||{};
-  }else if(profile.profile){ D.perfis={[me]:profile.profile}; }
+  }else if(profile.profile){ D.perfis={...(D.perfis||{}),[me]:profile.profile}; }
   D_cloudSnapshot=JSON.parse(JSON.stringify(D)); isLoaded=true;
   if(localStorage.getItem('reis_pend_' + me)) await sincronizarTreinoPendente();
   $('seg').style.display=coachView?'':'none';
