@@ -8,7 +8,7 @@ supabaseClient.auth.onAuthStateChange(event => {
 });
 
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(Math.round(n*10)/10).toString().replace('.',','),e1=(l,r)=>r<=1?l:l*(1+r/30);
 const serieFeita=s=>String(s.rf)!=='0';
 const descansoDe=v=>{const n=parseInt(v);return Number.isFinite(n)&&n>=0?n:90};
@@ -66,15 +66,17 @@ async function salvarNaBiblioteca(n, m, v){
   if(!k) return;
   const atual = BANCO_EXER.find(x => slugify(x.n) === k);
   const item = { n: atual ? atual.n : n.trim(), m: m || (atual && atual.m) || 'Outros', v: v !== undefined ? v : ((atual && atual.v) || '') };
-  if(atual && atual.m === item.m && (atual.v || '') === item.v) return;
+  if(atual && atual.m === item.m && (atual.v || '') === item.v) return true;
   D.biblioteca[k] = item;
   montarBanco();
-  await savePartial('biblioteca', k, item);
+  if(!await savePartial('biblioteca', k, item)) return false;
+  return true;
 }
 const linkDaBiblioteca = nome => { const b = BANCO_EXER.find(x => slugify(x.n) === slugify(nome || '')); return (b && b.v) || ''; };
 async function sincronizarLinks(lista){
   lista.forEach(x => { if(x.e.trim() && !linkValido(x.v)) x.v = linkDaBiblioteca(x.e); });
-  for(const x of lista) if(x.e.trim() && linkValido(x.v)) await salvarNaBiblioteca(x.e, x.m, x.v.trim());
+  for(const x of lista) if(x.e.trim() && linkValido(x.v) && !await salvarNaBiblioteca(x.e, x.m, x.v.trim())) return false;
+  return true;
 }
 async function migrarBibliotecaLocal(){
   if(!isLoaded) return;
@@ -602,6 +604,7 @@ async function carregarSessaoAtual(){
     D.perfis=students||{};
   }else if(profile.profile){ D.perfis={[me]:profile.profile}; }
   D_cloudSnapshot=JSON.parse(JSON.stringify(D)); isLoaded=true;
+  if(localStorage.getItem('reis_pend_' + me)) await sincronizarTreinoPendente();
   $('seg').style.display=coachView?'':'none';
   montarBanco(); if(coachView) await migrarBibliotecaLocal();
   const chaveTreinoAtivo='reis_supabase_treino_ativo_'+me;
@@ -683,6 +686,33 @@ function saveActiveWorkout(){
     localStorage.setItem('reis_supabase_treino_ativo_' + me, JSON.stringify(W));
   }
 }
+
+async function sincronizarTreinoPendente(){
+  if(!isLoaded || !me) return false;
+  const chavePend = 'reis_pend_' + me;
+  let pendente;
+  try{ pendente = JSON.parse(localStorage.getItem(chavePend) || 'null'); }
+  catch(e){ console.error('Não foi possível ler o treino pendente',e); return false; }
+  if(!pendente || pendente.id === undefined) return false;
+  if(!D.treinos) D.treinos = {};
+  if(!D.treinos[me]) D.treinos[me] = {h:[]};
+  const lista = D.treinos[me].h || (D.treinos[me].h=[]);
+  const idx = lista.findIndex(t => String(t.id) === String(pendente.id));
+  if(idx < 0) lista.unshift(pendente);
+  else lista[idx] = {...lista[idx], ...pendente};
+  const ok = await savePartial('treinos', me, D.treinos[me]);
+  if(ok){
+    localStorage.removeItem(chavePend);
+    limparTreinoAtivo();
+    if(W && String(W.id) === String(pendente.id)){ W = null; $('w').hidden = true; }
+    mostrarAviso('Treino finalizado e sincronizado.');
+  }
+  return ok;
+}
+
+window.addEventListener('online', () => {
+  if(localStorage.getItem('reis_pend_' + me)) sincronizarTreinoPendente().then(ok => { if(ok) view(); });
+});
 function limparTreinoAtivo(u=me){
   if(!u) return;
   localStorage.removeItem('reis_supabase_treino_ativo_' + u);
@@ -1166,8 +1196,8 @@ function renderRankingAluno(){
       <b>${esc(g ? g.nome : 'Grupo removido')}</b>
       <div class="mu">Convite de ${esc(primeiroNome(c.de))}</div>
       ${g ? `<div style="display:flex;gap:6px;margin-top:10px">
-        <button class="btn s t" onclick="responderConvite('${c.id}', true)">Aceitar</button>
-        <button class="btn s g" onclick="responderConvite('${c.id}', false)">Recusar</button>
+        <button class="btn s t" data-accept-invite="${esc(c.id)}">Aceitar</button>
+        <button class="btn s g" data-reject-invite="${esc(c.id)}">Recusar</button>
       </div>` : ''}
     </div>`;
   }).join('');
@@ -1180,8 +1210,8 @@ function renderRankingAluno(){
       !Object.values(D.convites || {}).some(c => c.grupoId === g.id && c.para === u && c.status === 'pendente'));
     const convidar = ehCriador && (g.membros || []).length < GRUPO_MAX && candidatos.length
       ? `<div style="margin-top:10px;display:flex;gap:6px">
-           <select class="t" id="sel_conv_${g.id}" style="flex:1">${candidatos.map(u => `<option value="${u}">${esc(primeiroNome(u))}</option>`).join('')}</select>
-           <button class="btn s t" onclick="convidarAGrupo('${g.id}', document.getElementById('sel_conv_${g.id}').value)">Convidar</button>
+           <select class="t" id="sel_conv_${esc(g.id)}" style="flex:1">${candidatos.map(u => `<option value="${esc(u)}">${esc(primeiroNome(u))}</option>`).join('')}</select>
+           <button class="btn s t" data-invite-group="${esc(g.id)}">Convidar</button>
          </div>` : '';
     return `<div class="card rank-group-card">
       <div class="rank-group-heading">
@@ -1194,7 +1224,7 @@ function renderRankingAluno(){
         <span class="rank-member-points">${r.score} pts</span></div>`).join('')}</div>
       ${convidar}
       ${(g.membros || []).length <= GRUPO_MIN - 1 ? '<div class="rank-group-hint">Convide pelo menos 1 colega para começar a disputa.</div>' : ''}
-      <button class="btn s g rank-leave-button" onclick="sairDoGrupo('${g.id}')">Sair do grupo</button>
+      <button class="btn s g rank-leave-button" data-leave-group="${esc(g.id)}">Sair do grupo</button>
     </div>`;
   }).join('');
 
@@ -1209,6 +1239,10 @@ function renderRankingAluno(){
          <button class="btn t" onclick="criarGrupoAluno()">Criar grupo</button>
          <div class="mu rank-group-hint">Você pode convidar de ${GRUPO_MIN - 1} a ${GRUPO_MAX - 1} colegas.</div>
        </div></section>`;
+  box.querySelectorAll('[data-accept-invite]').forEach(b => b.onclick = () => responderConvite(b.dataset.acceptInvite, true));
+  box.querySelectorAll('[data-reject-invite]').forEach(b => b.onclick = () => responderConvite(b.dataset.rejectInvite, false));
+  box.querySelectorAll('[data-invite-group]').forEach(b => b.onclick = () => convidarAGrupo(b.dataset.inviteGroup, $('sel_conv_' + b.dataset.inviteGroup)?.value));
+  box.querySelectorAll('[data-leave-group]').forEach(b => b.onclick = () => sairDoGrupo(b.dataset.leaveGroup));
 }
 
 async function criarGrupoAluno(){
@@ -2241,14 +2275,24 @@ async function concluirFinalizacaoTreino(){
 
   const chavePend = 'reis_pend_' + me;
   try{ localStorage.setItem(chavePend, JSON.stringify(W)); }catch(e){}
-  const salvandoTreino = savePartial('treinos', me, D.treinos[me]).then(ok => {
+  const salvou = await savePartial('treinos', me, D.treinos[me]).then(ok => {
     if(ok) localStorage.removeItem(chavePend);
     else avisarFalhaAoSalvar();
     return ok;
   }).catch(() => { avisarFalhaAoSalvar(); return false; });
 
-  limparTreinoAtivo();
   const treinoSalvo = W;
+  if(!salvou){
+    W.ini = Date.now() - (Number(W.dur) || 0) * 1000;
+    W.ult = Date.now();
+    saveActiveWorkout();
+    $('w').hidden = true;
+    view();
+    mostrarAviso('O treino ainda não foi sincronizado. Ele ficou salvo neste aparelho; tente novamente quando a internet voltar.');
+    return;
+  }
+
+  limparTreinoAtivo();
   W = null;
   $('w').hidden = true;
   view();
@@ -2264,7 +2308,6 @@ async function concluirFinalizacaoTreino(){
     }
   }
 
-  await salvandoTreino;
   setTimeout(() => mostrarResumoTreino(treinoSalvo, isPR), isPR ? 1200 : 300);
 }
 
@@ -2341,21 +2384,28 @@ function setCoachTab(tabName){
 }
 
 async function toggleCooperAluno(u, status){
+  const anterior = D.cooperHabilitado[u];
   D.cooperHabilitado[u] = status;
-  await savePartial('cooperHabilitado', u, status);
+  if(!await savePartial('cooperHabilitado', u, status)){
+    if(anterior === undefined) delete D.cooperHabilitado[u]; else D.cooperHabilitado[u] = anterior;
+  }
   view();
 }
 
 async function toggleAnamneseAluno(u, status){
+  const anterior = D.anamneseHabilitada[u];
   D.anamneseHabilitada[u] = status;
-  await savePartial('anamneseHabilitada', u, status);
+  if(!await savePartial('anamneseHabilitada', u, status)){
+    if(anterior === undefined) delete D.anamneseHabilitada[u]; else D.anamneseHabilitada[u] = anterior;
+  }
   view();
 }
 
 async function limparAvisoCoach(u){
   if(D.avisosCoach && D.avisosCoach[u]){
+    const anterior = D.avisosCoach[u];
     delete D.avisosCoach[u];
-    await savePartial('avisosCoach', u, null);
+    if(!await savePartial('avisosCoach', u, null)) D.avisosCoach[u] = anterior;
     viewC();
   }
 }
@@ -2426,11 +2476,18 @@ function progHTML(u, r){
     '<br><button class="btn s t" style="width:auto;margin-top:6px;padding:6px 14px" onclick="aplicarProgressao(\'' + u + '\',\'' + r.id + '\')">Aplicar na ficha</button></div>';
 }
 async function aplicarProgressao(u, rid){
+  const anterior = D.rotinas[u] ? JSON.parse(JSON.stringify(D.rotinas[u])) : null;
   const rt = rts(u).map(r => String(r.id) !== String(rid) ? r : {...r, ex:(r.ex || []).map(x => {
     const s = sugCarga(u, x); if(!s) return x; let i = 0;
     return {...x, s:(x.s || []).map(se => { if(se.t === 'A') return se; const b = s.base[i++]; return {...se, kg:(b > 0 ? b : s.de) + s.inc}; })};
   })});
-  D.rotinas[u] = {rt}; await savePartial('rotinas', u, D.rotinas[u]);
+  D.rotinas[u] = {rt};
+  if(!await savePartial('rotinas', u, D.rotinas[u])){
+    if(anterior) D.rotinas[u] = anterior; else delete D.rotinas[u];
+    mostrarAviso('As cargas não foram salvas. Verifique a conexão e tente novamente.');
+    viewC();
+    return;
+  }
   alert('Cargas atualizadas na ficha.'); viewC();
 }
 
@@ -2566,10 +2623,15 @@ function abrirModalDuplicarTreino(alunoOrigemId, alunosIds, rotinasOrigem){
   modal.hidden = false;
   $('btnDuplicarOk').onclick = async () => {
     const alunoDestinoId = $('selAlunoDestino').value;
+    const anterior = D.rotinas[alunoDestinoId] ? JSON.parse(JSON.stringify(D.rotinas[alunoDestinoId])) : null;
     const novasRotinas = JSON.parse(JSON.stringify(rotinasOrigem));
     novasRotinas.forEach(r => { r.id = Date.now() + Math.random(); });
     D.rotinas[alunoDestinoId] = { rt: novasRotinas };
-    await savePartial('rotinas', alunoDestinoId, D.rotinas[alunoDestinoId]);
+    if(!await savePartial('rotinas', alunoDestinoId, D.rotinas[alunoDestinoId])){
+      if(anterior) D.rotinas[alunoDestinoId] = anterior; else delete D.rotinas[alunoDestinoId];
+      mostrarAviso('As fichas não foram copiadas. Verifique a conexão e tente novamente.');
+      return;
+    }
     modal.hidden = true;
     alert('Fichas copiadas para ' + D.perfis[alunoDestinoId].n + '!');
     view();
@@ -2679,18 +2741,19 @@ function abrirModalAplicarTemplate(tid){
       <div style="display:grid; gap:8px; max-height: 250px; overflow-y: auto; margin-bottom: 16px; background:var(--bg2); padding:10px; border-radius:14px">
         ${ids.map(u => `
           <label style="display:flex; align-items:center; gap:10px; cursor:pointer; padding:6px; font-weight:600">
-            <input type="checkbox" class="chk-aluno-tpl" value="${u}" style="width:18px; height:18px; accent-color:var(--pri)">
+          <input type="checkbox" class="chk-aluno-tpl" value="${esc(u)}" style="width:18px; height:18px; accent-color:var(--pri)">
             ${esc(D.perfis[u].n)}
           </label>
         `).join('')}
       </div>
 
       <div style="display:flex; gap:8px">
-        <button class="btn t" onclick="confirmarAplicarTemplate('${tid}')">Aplicar aos Selecionados</button>
+        <button class="btn t" id="btnConfirmarAplicarTemplate">Aplicar aos Selecionados</button>
         <button class="btn g" onclick="document.getElementById('modalAplicarTemplate').hidden=true">Cancelar</button>
       </div>
     </div>
   `;
+  $('btnConfirmarAplicarTemplate').addEventListener('click', () => confirmarAplicarTemplate(tid));
   modal.hidden = false;
 }
 
@@ -2703,12 +2766,12 @@ async function confirmarAplicarTemplate(tid){
   let aplicados = 0, falhas = 0;
   for(let chk of checkboxes){
     const alunoId = chk.value;
-    const anteriores = D.rotinas[alunoId] ? [...(D.rotinas[alunoId].rt || [])] : null;
+    const anterior = D.rotinas[alunoId] ? JSON.parse(JSON.stringify(D.rotinas[alunoId])) : null;
     const novaRotina = { id: Date.now() + Math.random(), tipo: 'musculacao', n: tpl.n, diaSemana: tpl.diaSemana || 'Segunda-feira', objetivo: tpl.objetivo || '', ex: JSON.parse(JSON.stringify(tpl.ex)) };
     if(!D.rotinas[alunoId]) D.rotinas[alunoId] = { rt: [] };
     D.rotinas[alunoId].rt.push(novaRotina);
     if(await savePartial('rotinas', alunoId, D.rotinas[alunoId])) aplicados++;
-    else { falhas++; if(anteriores) D.rotinas[alunoId].rt = anteriores; else delete D.rotinas[alunoId]; }
+    else { falhas++; if(anterior) D.rotinas[alunoId] = anterior; else delete D.rotinas[alunoId]; }
   }
 
   $('modalAplicarTemplate').hidden = true;
@@ -2741,13 +2804,9 @@ async function gerarTreinoComGemini(alunoId){
   const extra = $('iaExtra').value.trim();
   if(!tema){ alert('Informe o tema do treino antes de gerar.'); $('iaTema').focus(); return; }
 
-  let apiKey = localStorage.getItem('reis_gemini_key');
-  if(!apiKey){
-    const keyInput = prompt('Insira sua Chave de API gratuita do Google Gemini (gerada no AI Studio):');
-    if(!keyInput || !keyInput.trim()) return;
-    apiKey = keyInput.trim();
-    localStorage.setItem('reis_gemini_key', apiKey);
-  }
+  const keyInput = prompt('Insira sua Chave de API gratuita do Google Gemini (gerada no AI Studio). Ela será usada somente nesta solicitação e não será salva neste navegador:');
+  if(!keyInput || !keyInput.trim()) return;
+  const apiKey = keyInput.trim();
 
   const anam = getAnamneseList(alunoId)[0] || {};
   const nomeAluno = D.perfis[alunoId] ? D.perfis[alunoId].n : 'Aluno';
@@ -2823,7 +2882,6 @@ Responda SOMENTE com JSON válido neste formato:
       alert('A IA demorou demais e foi cancelada (timeout). Tente novamente em instantes.');
     } else {
       alert('Erro ao processar a geração com o Gemini. Detalhes: ' + err.message);
-      if(/API key|expired|invalid/i.test(err.message)) localStorage.removeItem('reis_gemini_key');
     }
   } finally {
     const b = $('btnGerarIA');
@@ -3203,16 +3261,16 @@ function htmlPerfilTreinos(u, R){
       </summary>
       ${progHTML(u, r)}
       <div style="margin-top:10px">
-        <button class="btn s g" data-c="editR" data-id="${r.id}">Editar</button>
-        <button class="btn s g" data-c="dupR" data-id="${r.id}">Duplicar</button>
-        <button class="x" data-c="delR" data-id="${r.id}">Excluir</button>
+        <button class="btn s g" data-c="editR" data-id="${esc(r.id)}">Editar</button>
+        <button class="btn s g" data-c="dupR" data-id="${esc(r.id)}">Duplicar</button>
+        <button class="x" data-c="delR" data-id="${esc(r.id)}">Excluir</button>
       </div>
     </details>`;
   }).join('');
   return `<h2>Rotinas de Treino</h2>
     ${lista || '<p class="mu">Nenhuma ficha cadastrada ainda.</p>'}
     <div style="display:flex; gap:8px; margin:10px 0"><button class="btn t" style="flex:1" data-c="newR">+ Musculação</button><button class="btn g" style="flex:1; border-color:var(--acc); color:var(--acc)" data-c="newRRun">+ Corrida</button></div>
-    <button class="btn ai" style="width:100%; margin-bottom:10px" onclick="abrirModalIA('${u}')">✨ Gerar Ficha com IA (Gemini)</button>
+    <button class="btn ai" style="width:100%; margin-bottom:10px" data-c="abrirIA" data-id="${esc(u)}">✨ Gerar Ficha com IA (Gemini)</button>
     <button class="btn g" style="width:100%" data-c="salvarComoTemplate">💾 Salvar estas rotinas como Template</button>`;
 }
 
@@ -3227,11 +3285,11 @@ function htmlPerfilAvaliacoes(u, anamList, cooperList){
       ${c ? `<div class="mu" style="margin-top:4px">Cooper ${dtFull(c.d)} · ${c.dist} m · VO₂ ${fmt(c.vo2)}</div>` : ''}
     </div>
     <div style="margin:12px 0;display:flex;align-items:center;gap:10px;background:var(--bg2);padding:10px 12px;border-radius:12px">
-      <input type="checkbox" id="chkHabAnamnese" ${anamHab ? 'checked' : ''} onchange="toggleAnamneseAluno('${u}', this.checked)" style="width:20px;height:20px;accent-color:var(--pri)">
+      <input type="checkbox" id="chkHabAnamnese" ${anamHab ? 'checked' : ''} data-toggle-anamnese="${esc(u)}" style="width:20px;height:20px;accent-color:var(--pri)">
       <label for="chkHabAnamnese" style="font-weight:700">Habilitar Anamnese / Reavaliação</label>
     </div>
     <div style="margin:12px 0;display:flex;align-items:center;gap:10px;background:var(--bg2);padding:10px 12px;border-radius:12px">
-      <input type="checkbox" id="chkHabCooper" ${cooperHab ? 'checked' : ''} onchange="toggleCooperAluno('${u}', this.checked)" style="width:20px;height:20px;accent-color:var(--pri)">
+      <input type="checkbox" id="chkHabCooper" ${cooperHab ? 'checked' : ''} data-toggle-cooper="${esc(u)}" style="width:20px;height:20px;accent-color:var(--pri)">
       <label for="chkHabCooper" style="font-weight:700">Habilitar Teste de Cooper</label>
     </div>
     <details class="card" ${detAttr('evol_completa')}>
@@ -3269,7 +3327,7 @@ function htmlRankingCoach(){
   const mes = mesAt();
   const geral = calcularRankingMes(mes);
   const liberar = ids.map(u => `<label style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--ln);cursor:pointer">
-      <input type="checkbox" ${D.rankingHabilitado && D.rankingHabilitado[u] ? 'checked' : ''} onchange="toggleRankingAluno('${u}', this.checked)" style="width:20px;height:20px;accent-color:var(--pri)">
+      <input type="checkbox" ${D.rankingHabilitado && D.rankingHabilitado[u] ? 'checked' : ''} data-toggle-ranking="${esc(u)}" style="width:20px;height:20px;accent-color:var(--pri)">
       <b>${esc(D.perfis[u].n)}</b></label>`).join('') || '<p class="mu">Nenhum aluno cadastrado.</p>';
   const rk = geral.length
     ? geral.map(r => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--ln)">
@@ -3432,9 +3490,9 @@ function viewC(){
        return `<tr>
          <td>${pago ? '' : `<input type="checkbox" class="chkPg" data-u="${esc(u)}">`}</td>
          <td><b>${esc(D.perfis[u].n)}</b></td>
-         <td><input type="number" style="max-width:90px; text-align:center" value="${val}" onchange="atualizarValorAluno('${u}', this.value)" placeholder="R$"></td>
+         <td><input type="number" style="max-width:90px; text-align:center" value="${val}" data-valor-aluno="${esc(u)}" placeholder="R$"></td>
          <td><span class="bd ${pago ? 'ok' : 'warn'}">${pago ? '✓ Pago' : '⚠️ Pendente'}</span></td>
-         <td><button class="btn s ${pago ? 'g' : 't'}" style="padding:4px 10px; font-size:0.75rem" onclick="togglePagamentoPin('${u}', ${!pago})">${pago ? 'Marcar Pendente' : 'Confirmar'}</button>${pago ? '' : ` <button class="btn s g" style="padding:4px 10px; font-size:0.75rem" onclick="abrirWhats('${u}','cobrar')">💬 Cobrar</button>`}</td>
+         <td><button class="btn s ${pago ? 'g' : 't'}" style="padding:4px 10px; font-size:0.75rem" data-toggle-pagamento="${esc(u)}" data-status-pagamento="${!pago}">${pago ? 'Marcar Pendente' : 'Confirmar'}</button>${pago ? '' : ` <button class="btn s g" style="padding:4px 10px; font-size:0.75rem" data-cobrar-aluno="${esc(u)}">💬 Cobrar</button>`}</td>
        </tr>`;
      }).join('');
      h += `</table></div>`;
@@ -3519,6 +3577,13 @@ if(open && D.perfis[open]){
  $('vt').querySelectorAll('[data-coach-tab]').forEach(btn => {
    btn.onclick = () => setCoachTab(btn.dataset.coachTab);
  });
+ $('vt').querySelectorAll('[data-toggle-anamnese]').forEach(b => b.onchange = () => toggleAnamneseAluno(b.dataset.toggleAnamnese,b.checked));
+ $('vt').querySelectorAll('[data-toggle-cooper]').forEach(b => b.onchange = () => toggleCooperAluno(b.dataset.toggleCooper,b.checked));
+ $('vt').querySelectorAll('[data-toggle-ranking]').forEach(b => b.onchange = () => toggleRankingAluno(b.dataset.toggleRanking,b.checked));
+ $('vt').querySelectorAll('[data-valor-aluno]').forEach(b => b.onchange = () => atualizarValorAluno(b.dataset.valorAluno,b.value));
+ $('vt').querySelectorAll('[data-toggle-pagamento]').forEach(b => b.onclick = () => togglePagamentoPin(b.dataset.togglePagamento,b.dataset.statusPagamento==='true'));
+ $('vt').querySelectorAll('[data-cobrar-aluno]').forEach(b => b.onclick = () => abrirWhats(b.dataset.cobrarAluno,'cobrar'));
+ $('vt').querySelectorAll('[data-c="abrirIA"]').forEach(b => b.onclick = () => abrirModalIA(b.dataset.id));
 }
 
 async function toggleCheck(u, status){
@@ -3553,9 +3618,18 @@ async function salvarTemplateEditado(){
   const nomeInput = $('tplNome').value.trim();
   if(!nomeInput){ alert('Digite um nome para o template.'); return; }
   edTpl.n = nomeInput;
-  await sincronizarLinks(edTpl.ex);
-  D.templates[edTpl.id] = { ...D.templates[edTpl.id], n: edTpl.n, ex: edTpl.ex };
-  await savePartial('templates', edTpl.id, D.templates[edTpl.id]);
+  if(!await sincronizarLinks(edTpl.ex)){
+    mostrarAviso('Não foi possível salvar os links dos exercícios. Verifique a conexão e tente novamente.');
+    return;
+  }
+  const anterior = D.templates[edTpl.id];
+  const atualizado = { ...anterior, n: edTpl.n, ex: edTpl.ex };
+  if(!await savePartial('templates', edTpl.id, atualizado)){
+    D.templates[edTpl.id] = anterior;
+    mostrarAviso('O modelo não foi salvo. Verifique a conexão e tente novamente.');
+    return;
+  }
+  D.templates[edTpl.id] = atualizado;
   edTpl = null;
   alert('Template atualizado com sucesso!');
   view();
@@ -3974,8 +4048,15 @@ function gerarRelatorioPDF(id, btn){
 
 $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c,id=b.dataset.id,i=b.dataset.i,u=open;
  const saveR = async r => {
-  D.rotinas[u] = {rt: r};
-  await savePartial('rotinas', u, D.rotinas[u]);
+  const anterior = D.rotinas[u];
+  const atualizada = {rt: r};
+  if(!await savePartial('rotinas', u, atualizada)){
+    if(anterior === undefined) delete D.rotinas[u]; else D.rotinas[u] = anterior;
+    mostrarAviso('A rotina não foi salva. Verifique a conexão e tente novamente.');
+    return false;
+  }
+  D.rotinas[u] = atualizada;
+  return true;
  };
 
  if(c==='gerarPDF'){
@@ -4018,12 +4099,14 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   if(!lista.length){ alert('Este aluno não tem rotinas de musculação para salvar como template.'); return; }
   const nomeT = prompt(lista.length > 1 ? 'Nome base dos templates (será criado um para cada rotina):' : 'Nome para o novo Modelo/Template:', 'Treino Padrão');
   if(nomeT && nomeT.trim()){
+   let salvos = 0, falhas = 0;
    for(const [i, r] of lista.entries()){
     const tid = Date.now() + i;
     D.templates[tid] = { n: lista.length > 1 ? nomeT.trim() + ' – ' + r.n : nomeT.trim(), diaSemana: r.diaSemana || 'Segunda-feira', ex: JSON.parse(JSON.stringify(r.ex)) };
-    await savePartial('templates', tid, D.templates[tid]);
+    if(await savePartial('templates', tid, D.templates[tid])) salvos++;
+    else { delete D.templates[tid]; falhas++; }
    }
-   alert(lista.length + ' template(s) salvo(s) com sucesso!');
+   alert(falhas ? `${salvos} template(s) salvo(s); ${falhas} não foram salvos. Verifique a conexão.` : salvos + ' template(s) salvo(s) com sucesso!');
    view();
   }
  }
@@ -4077,7 +4160,9 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
    const emailAluno = (prompt('E-mail do aluno (ele usará este e-mail para criar a conta):', '') || '').trim().toLowerCase();
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAluno)){ alert('Informe um e-mail válido para que o aluno possa criar a conta.'); return; }
    const slug = slugify(nome);
-   const novoId = 'aluno_' + slug;
+   const baseId = 'aluno_' + (slug || 'novo');
+   let novoId = baseId;
+   while(D.perfis[novoId]) novoId = baseId + '_' + Math.random().toString(36).slice(2,8);
    D.perfis[novoId] = {n: nome.trim(), valor: valorMensal, ...(emailAluno ? {email: emailAluno} : {})};
    D.anamneseHabilitada[novoId] = true;
    const salvo = await salvarNovoAluno(novoId);
@@ -4118,7 +4203,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   }))};
   profTab='treinos';
  }
- else if(c==='dupR'){ const o = rts(u).find(x => String(x.id) === id); if(o){ const cp = JSON.parse(JSON.stringify(o)); cp.id = Date.now() + Math.random(); cp.n = o.n + ' (cópia)'; await saveR([...rts(u), cp]); alert('Rotina duplicada. Edite a cópia para ajustar.'); } }
+ else if(c==='dupR'){ const o = rts(u).find(x => String(x.id) === id); if(o){ const cp = JSON.parse(JSON.stringify(o)); cp.id = Date.now() + Math.random(); cp.n = o.n + ' (cópia)'; if(await saveR([...rts(u), cp])) alert('Rotina duplicada. Edite a cópia para ajustar.'); } }
  else if(c==='delR'){
   const originalRotinas = rts(u);
   const novasRotinas = originalRotinas.filter(x=>String(x.id)!==id);
@@ -4157,9 +4242,12 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     }));
     if(!ex.length) return;
     const r = {id:ed.rid||Date.now(), tipo:'corrida', n:ed.n.trim(), diaSemana:dSemana, ex};
-    await saveR(ed.rid?rts(u).map(x=>x.id===ed.rid?r:x):[...rts(u),r]);
+    if(!await saveR(ed.rid?rts(u).map(x=>x.id===ed.rid?r:x):[...rts(u),r])) return;
   } else {
-    await sincronizarLinks(ed.ex);
+    if(!await sincronizarLinks(ed.ex)){
+      mostrarAviso('Não foi possível salvar os links dos exercícios. Verifique a conexão e tente novamente.');
+      return;
+    }
     const ex=ed.ex.filter(x=>x.e.trim()).map(x=>({
       e: x.e.trim(),
       v: /^https?:\/\//i.test((x.v||'').trim())?(x.v||'').trim():'',
@@ -4173,7 +4261,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     }));
     if(!ex.length) return;
     const r={id:ed.rid||Date.now(), tipo:'musculacao', n:ed.n.trim(), diaSemana:dSemana, ex};
-    await saveR(ed.rid?rts(u).map(x=>x.id===ed.rid?r:x):[...rts(u),r]);
+    if(!await saveR(ed.rid?rts(u).map(x=>x.id===ed.rid?r:x):[...rts(u),r])) return;
   }
   ed=null;
  }

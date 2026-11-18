@@ -1,40 +1,40 @@
-# Contexto do projeto Reis Personal
+# Contexto do App Reis Personal
 
-## Sobre o app e o usuário
+## Projeto
 
-- O Reis Personal é um app web usado por alunos e amigos do usuário.
-- O usuário está começando a aprender programação. Converse em português do Brasil, com explicações curtas, simples e sem jargão desnecessário.
-- Preserve a experiência atual dos alunos e amigos; eles não precisam conhecer programação para usar o app.
-- O app está feito em JavaScript, HTML e CSS. A migração autorizada para Supabase usa o projeto `reis-personal` (`umiqeeapylvzuwxpdjtw`).
-- O site público de produção na Vercel é `https://reis-personal.vercel.app`.
+- App web em HTML, CSS e JavaScript para alunos e treinador; deve funcionar em Android, iOS e computador.
+- Produção: https://reis-personal.vercel.app
+- Banco e autenticação de produção: Supabase `reis-personal` (`umiqeeapylvzuwxpdjtw`).
+- Converse em português do Brasil, com instruções curtas e concretas; o usuário está começando a programar.
 
-## Prioridade de trabalho atual
+## Regras de trabalho
 
-- Prioridade corrente: concluir a migração autorizada de banco, autenticação e segurança para Supabase.
-- Depois da migração, priorize melhorias funcionais, correções de bugs e melhorias visuais.
-- Faça mudanças pequenas e relacionadas ao pedido, preservando os fluxos que já funcionam.
+- Não alterar o Firebase antigo.
+- Não incluir senha, token privado, `service_role` ou segredo no código ou repositório. Só usar a chave publicável no frontend. Nunca pedir a senha de app do SMTP.
+- Preservar os treinos e modelos. O backup antigo não foi importado: revisar identidades e duplicatas antes de qualquer importação.
+- Verificar o estado do Git antes de editar ou publicar. Não incluir arquivos locais não relacionados sem necessidade; em especial, revisar `demo-acesso-links.*`, `previa-aluno.*` e `supabase/.gitignore` antes de adicionar.
+- Distinguir alteração local, envio ao GitHub e publicação na Vercel/Supabase. Não afirmar que uma etapa terminou sem confirmação.
+- Antes de publicar mudanças do banco, conferir migrations e estado remoto. O CLI Supabase não está vinculado/autenticado neste computador; o usuário aplicou as correções recentes pelo SQL Editor. Não executar `db push` sem verificar o histórico remoto para evitar reaplicar migrations sem registro.
 
-## Preferências e limites já definidos
+## Estado e decisões atuais
 
-- **Não alterar regras, dados, usuários ou configurações do Firebase.** O usuário autorizou migrar para um projeto Supabase novo; dados de alunos de teste podem ser descartados.
-- A pedido do usuário, preservar os treinos montados e templates prontos. `reis-workout-library-seed.json` contém 17 modelos visíveis, sem perfis, históricos, finanças ou avaliações.
-- Nunca colocar senha, `service_role`, token privado ou segredo de servidor no frontend/repositório. Use somente a publishable key no cliente.
-- Supabase Auth usa e-mail/senha e vínculo por convite. As tabelas em `public` têm RLS e acesso direto à API revogado; leitura e gravação passam por RPCs verificadas.
-- E-mail inicial do treinador: `otavioreis409@gmail.com`. Nunca pedir ou guardar a senha no código.
-- Não incluir credenciais de servidor, tokens ou chaves privadas no código ou no repositório.
+- A migração principal para Supabase está em produção; manter a configuração pública do Supabase apontando para `https://reis-personal.vercel.app`.
+- O primeiro acesso do aluno requer cadastro prévio do treinador com o mesmo e-mail. O SMTP personalizado Gmail foi configurado, mas o recebimento de e-mail de autenticação ainda não foi confirmado. Se falhar, verificar logs/Auth/remetente; não desativar confirmação de e-mail como atalho.
+- Os 17 modelos de treino de `reis-workout-library-seed.json` foram preservados no Supabase.
+- O backup `C:\Users\otavi\Downloads\backup_reis_personal_2026-11-17.json` tem 8 perfis e não foi importado: dois e-mails não correspondem aos alunos atuais e há uma colisão de identificador. Comparar registros antes de importar.
+- O problema em que os alunos não recebiam suas rotinas foi causado pelo `jsonb_set` da função `reis_get_app_data`: ele não cria objetos JSON intermediários. A migration `supabase/migrations/20261118030000_fix_student_payload_json_paths.sql` corrigiu a montagem do payload. O usuário aplicou a migration no SQL Editor e confirmou que os treinos do aluno Otavio Reis apareceram.
+- Migration aplicada manualmente também pode não estar registrada na tabela de histórico do Supabase. Verificar antes de sincronizar migrations pelo CLI.
+- O campo de horas de sono foi movido para o cartão Sono na tela do aluno; água continua em “Ajustar valores de hoje”. Commit publicado: `e51aa5b`.
+- Correções do payload de rotinas foram enviadas ao GitHub nos commits `9858478`, `618e6ba` e `b3fe558`; a última migration é a correção efetiva confirmada pelo usuário.
+- Correção nova publicada no commit `fc92507`: finalizar/cancelar treino agora remove a chave correta de sessão ativa, e uma sessão antiga já salva no histórico é descartada em vez de restaurada. `app.js` já respondeu com essa versão na Vercel.
+- Migration `supabase/migrations/20261118040000_fix_section_saves_and_chat.sql` aplicada manualmente pelo usuário no SQL Editor do Supabase. O usuário confirmou que o app está funcionando; a migration corrige gravações JSON do ranking e do chat criando a seção pai e mantendo as validações de acesso.
+- Revisão estática local em 2026-11-18 encontrou e corrigiu falsos sucessos em salvamento de rotinas/modelos, recuperação local de treino finalizado quando o Supabase falha, escape de aspas em conteúdo renderizado e identificadores de novos alunos repetidos; a chave Gemini deixou de ser persistida em `localStorage`.
+- `vercel.json` local acrescenta `nosniff`, bloqueio de iframe, política de referrer e restrições a câmera/microfone/geolocalização. Ainda não publicado; cabeçalhos da resposta pública observados: HSTS presente, demais cabeçalhos ainda não estavam servidos.
+- Verificação local atual: `node --check` nos três scripts, escape HTML simples, JSON de `vercel.json` e `git diff --check` passaram. Fluxos autenticados no Supabase e publicação ainda não foram verificados nesta revisão.
+- O SMTP e a migração do backup permanecem pendências separadas; não reabrir sem relação com o pedido atual.
 
-## Histórico funcional recente
+## Verificação recente
 
-- O usuário pediu uma revisão de funcionamento no Safari, aceitação de mensalidade zero ao adicionar aluno, ajuste de diagramação do timer e conclusão automática da série quando o timer terminar.
-- Também apontou que o aviso de recorde pessoal (PR) ficava parado sobre a tela em um iPhone.
-- Foram feitas alterações em `app.js` e `estilo.css` para esses comportamentos. Elas foram registradas no commit `ac997e3` e enviadas à branch `master` do GitHub.
-- A migração para Supabase foi enviada ao GitHub e publicada na Vercel no commit `d0eb182`. O projeto Firebase foi mantido sem alterações.
-- A página de produção respondeu HTTP 200 com o cliente Supabase e sem os scripts Firebase. O fluxo de autenticação ainda depende de configurar a URL pública estável no Supabase e criar a conta inicial do treinador.
-- A verificação visual no Safari não foi concluída; não afirmar que houve teste em iPhone/Safari.
-
-## Cuidados ao trabalhar no repositório
-- Confira o estado do Git antes de editar ou publicar. Há arquivos de prévia locais que podem não fazer parte de uma tarefa; não os inclua sem necessidade.
-- Preserve o projeto Firebase antigo sem alterações enquanto a migração não estiver concluída.
-- No Dashboard do Supabase, manter `https://reis-personal.vercel.app` como Site URL e em Redirect URLs (pode manter a URL antiga também). Depois o treinador deve criar sua conta inicial com `otavioreis409@gmail.com`; nunca pedir ou guardar a senha.
-- Não diga que algo foi testado, enviado ou publicado sem confirmação correspondente. Enviar ao GitHub e publicar o site são etapas diferentes.
-- Ao encerrar uma tarefa, explique em português simples o que mudou e se está local, no GitHub ou efetivamente publicado.
+- `node --check` passou em `app.js`, `catalogo-treinos.js`, `importador-exercicios.js` e `demo-acesso-links.js`.
+- A página pública, CSS e scripts externos principais responderam HTTP 200. A tela de entrada abriu sem erros de console; alternar cadastro e validar recuperação sem e-mail funcionaram.
+- A revisão foi limitada à sessão sem login, numa janela de 714 px. Não foram testados fluxos autenticados que gravam dados, Safari/iOS, nem breakpoints móveis e desktop completos. Não afirmar que o app inteiro está livre de bugs.
