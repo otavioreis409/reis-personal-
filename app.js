@@ -1066,7 +1066,7 @@ function semanaCalcHTML(){
   const feitos=new Set(hist(me).map(w=>w.d));
   const hj=hoje();let n=0;
   const dias=nomes.map((l,i)=>{const d=new Date(seg);d.setDate(d.getDate()+i);const iso=hoje(d.getTime());const f=feitos.has(iso);if(f)n++;
-    return '<div class="'+(f?'ok ':'')+(iso===hj?'hj':'')+'"><i></i>'+l+'</div>'});
+    return '<div class="'+(f?'ok ':'')+(iso===hj?'hj':'')+'"><i>'+d.getDate()+'</i>'+l+'</div>'});
   const ad=aderenciaAluno(me,mesAt());
   const meta=Math.max(1,Math.round(ad.metaMes/4));
   return {n, meta, dias, ad};
@@ -1079,10 +1079,12 @@ function semanaDentroHTML(){
 }
 // Cabeçalho da tela: só saudação e aderência do mês
 function resumoSemanaHTML(){
-  const {ad} = semanaCalcHTML();
+  const {ad, n, meta} = semanaCalcHTML();
   const nome = esc(((D.perfis[me]||{}).n||'').split(' ')[0]);
-  return '<div class="greet"><div><p class="greet-ola">Olá, '+nome+'</p><div class="greet-frase">Bora treinar?</div></div>'
-    + '<div class="greet-mes"><b>'+ad.pct+'%</b><span>'+ad.treinosMes+'/'+ad.metaMes+' no mês</span></div></div>';
+  const data = new Date().toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'});
+  return '<section class="student-welcome"><div class="greet"><div><span class="student-kicker">SEU ACOMPANHAMENTO</span><p class="greet-ola">Olá, '+nome+'!</p><div class="greet-frase">'+esc(data)+'</div></div>'
+    + '<div class="greet-mes"><b>'+ad.pct+'%</b><span>'+ad.treinosMes+'/'+ad.metaMes+' no mês</span></div></div>'
+    + semanaDentroHTML() + '<p class="student-week-message">'+(n>=meta?'Meta semanal concluída. Continue assim!':'Faltam '+(meta-n)+' dia(s) de treino para sua meta semanal.')+'</p></section>';
 }
 
 

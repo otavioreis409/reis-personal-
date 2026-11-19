@@ -49,3 +49,64 @@ body:not(.is-coach) #app .card.hoje{border-radius:24px;padding:22px}
  #app .templates-heading{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){#app *{scroll-behavior:auto}}
+/* Estrutura completa das áreas, mantendo os controles nativos do app. */
+body .top{background:#0d1015;border-bottom:1px solid #292d35;box-shadow:none}
+body .top h1{font-family:var(--fh);font-size:1.2rem;letter-spacing:-.04em}
+body:not(.is-coach) #app{max-width:520px;padding-bottom:115px}
+#app .student-welcome{background:linear-gradient(125deg,#22251d,#171a20);border:1px solid #33382c;border-radius:26px;padding:24px;margin-bottom:22px}
+#app .student-welcome .greet{margin:0 0 24px;padding:0;align-items:center}
+#app .student-welcome .greet-ola{font-family:var(--fh);font-size:1.8rem;font-weight:800;line-height:1.2;letter-spacing:-.05em}
+#app .student-welcome .greet-frase{font-family:var(--fh);font-size:.78rem;color:var(--mu);margin-top:7px}
+#app .student-welcome .greet-mes{background:#101318;padding:12px;border-radius:14px}
+#app .student-welcome .semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+#app .student-welcome .semana>div{display:flex;flex-direction:column-reverse;gap:9px;align-items:center;font-size:.75rem}
+#app .student-welcome .semana i{width:100%;max-width:40px;height:auto;aspect-ratio:1;border-radius:50%;background:#242830;border:1px solid #383d46}
+#app .student-welcome .semana .ok i{background:var(--pri);border-color:var(--pri)}
+#app .student-welcome .semana .hj i{outline:2px solid var(--pri);outline-offset:2px}
+#app .student-welcome .semana>div{background:transparent;border:0;box-shadow:none;padding:0;border-radius:0}
+#app .student-welcome .semana i{display:grid;place-items:center;font-style:normal;color:var(--tx);font-size:.8rem;outline:none;box-shadow:none}
+#app .student-welcome .semana .ok i{color:var(--on-pri)}
+#app .student-week-message{font-size:.8rem;color:var(--mu);border-top:1px solid var(--ln);padding-top:15px;margin:18px 0 0}
+body:not(.is-coach) #app .hero{background:#1b1e24;border:1px solid #30343d;box-shadow:none;animation:none;padding:24px}
+body:not(.is-coach) #app .hero::after{display:none}
+body:not(.is-coach) #app .hero-nome{margin:22px 0 12px;font-size:1.65rem}
+body:not(.is-coach) #app .hero-tag{background:#303522;color:#e1e5b6;border-radius:7px;font-size:.7rem}
+body:not(.is-coach) #app .hero-go{box-shadow:none;min-height:55px;font-weight:700}
+body:not(.is-coach) #app .poster-strip{display:grid;grid-auto-flow:row;grid-template-columns:1fr;gap:10px;margin:0;padding:0;overflow:visible}
+body:not(.is-coach) #app .poster{min-height:90px;display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px 12px;align-items:center;padding:18px}
+body:not(.is-coach) #app .poster-ico{grid-row:span 2;background:#2e3224;border-radius:12px;padding:8px;font-size:1.15rem}
+body:not(.is-coach) #app .poster-nome{font-family:var(--fh);font-size:1rem;line-height:1.3}
+body:not(.is-coach) .tabs{left:50%;right:auto;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100% - 24px);max-width:490px;border:1px solid #363942;border-radius:28px;background:#181b20;padding:7px;gap:3px;box-shadow:0 8px 30px #0008}
+body:not(.is-coach) .tabs button{flex:1;min-width:0;border:0;border-radius:22px;padding:9px 2px;font-size:.63rem;min-height:55px;max-width:none}
+body:not(.is-coach) .tabs button.on{background:var(--pri);color:var(--on-pri)}
+#app .hab-wrap{display:grid;grid-template-columns:1fr;gap:14px}
+#app .hab-panel{padding:20px}
+#app .progress-filter{padding:18px;background:var(--card);border:1px solid var(--ln);border-radius:18px;display:flex;flex-wrap:wrap;gap:10px}
+#app .progress-filter select{min-width:0;flex:1 1 150px}
+#app .progress-stats{gap:10px}
+#app .progress-stats>div{background:var(--card);border-radius:18px;padding:15px 10px;min-width:0}
+#app .chat-shell{border-radius:22px;border:1px solid var(--ln);background:var(--card);overflow:hidden}
+#app .rank-section{padding:20px;background:var(--card);border:1px solid var(--ln);border-radius:22px;margin-top:18px}
+body.is-coach #app .dashboard-kpi-grid{gap:14px;margin-bottom:26px}
+body.is-coach #app .kpi-card:nth-child(3){background:linear-gradient(120deg,#35371e,#23281c);border-color:#505733}
+body.is-coach #app .coach-dashboard-grid{grid-template-columns:minmax(0,1.4fr) minmax(240px,1fr);gap:20px}
+body.is-coach #app .templates-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+body.is-coach #app .template-card{margin:0;display:flex;flex-direction:column;justify-content:space-between;padding:20px;gap:18px}
+body.is-coach #app .template-card-actions{display:flex;flex-wrap:wrap;gap:8px}
+body.is-coach #app .templates-search{display:flex;flex-wrap:wrap;gap:10px;background:var(--card);padding:16px;border-radius:18px}
+body.is-coach #app .templates-search input{flex:1 1 240px;min-width:0}
+body.is-coach #app .templates-search select{flex:1 1 150px;min-width:0}
+body.is-coach #app .edr{background:#12151a;border:1px solid #343943;border-radius:18px;padding:20px;margin-top:18px}
+body.is-coach #app .edr>div{flex-wrap:wrap}
+body.is-coach #app .edr input{min-width:0}
+body.is-coach #app .edr>div>input{flex-basis:140px}
+body.is-coach #app .coach-finance-table{width:100%;border-collapse:collapse}
+body.is-coach #app .coach-finance-table th{background:#22262d;color:var(--mu);padding:16px 10px}
+body.is-coach #app .coach-finance-table td{padding:18px 10px;border-bottom:1px solid var(--ln)}
+#w .sr{background:#171b22;border-color:#303641;border-radius:14px;padding:12px;gap:8px}
+#w .card{border-radius:22px;box-shadow:none}
+#w h3{font-family:var(--fh);font-size:1.15rem}
+#w .sr input{min-width:0}
+.modal-box{border-radius:24px!important}
+@media(max-width:780px){body.is-coach #app .coach-dashboard-grid,body.is-coach #app .templates-list{grid-template-columns:1fr}body.is-coach #app .coach-mobile-nav .on{background:var(--pri);color:var(--on-pri)}}
+@media(max-width:380px){#app .student-welcome{padding:18px}#app .student-welcome .greet-ola{font-size:1.5rem}#app .student-welcome .greet-mes{padding:8px}body.is-coach #app .edr{padding:12px}#w .sr{gap:5px;padding:8px;grid-template-columns:30px repeat(3,minmax(0,1fr)) 36px}}
