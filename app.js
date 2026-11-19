@@ -3214,7 +3214,7 @@ async function enviarChatAluno(){
 function htmlEditorRotina(u){
   const isRunEd = ed.tipo === 'corrida';
   const pacesCoach = calcularPacesCooper(u);
-  let h = '<div class="card">'+
+  let h = '<div class="card routine-editor"><div class="routine-editor-heading"><span class="coach-eyebrow">PRESCRIÇÃO INDIVIDUAL</span><h3>Montar rotina</h3><p class="mu">Configure os exercícios e as metas de cada série.</p></div>'+
     '<div style="display:flex; gap:8px; margin-bottom:12px">'+
     '<button class="muscle-chip '+(!isRunEd?'on':'')+'" data-c="setTipoEd" data-tipo="musculacao">🏋️ Musculação</button>'+
     '<button class="muscle-chip '+(isRunEd?'on':'')+'" data-c="setTipoEd" data-tipo="corrida">🏃 Corrida</button>'+
@@ -3593,12 +3593,14 @@ if(open && D.perfis[open]){
   const cooperList = (D.cooper && D.cooper[u]) || [];
   const abas = [['resumo','Resumo'],['treinos','Treinos'],['avaliacoes','Avaliações'],['chat','Chat'],['historico','Histórico']];
 
-  h = `<button class="x" data-c="back">← Todos os alunos</button>
-       <h2 style="margin-top:4px;font-size:1.4rem">${esc(D.perfis[u].n)}</h2>
+  h = `<div class="coach-app-layout"><aside class="coach-sidebar" aria-label="Navegação do treinador"><div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}</aside><div class="coach-content coach-profile">
+       <button class="x" data-c="back">← Todos os alunos</button><div class="profile-heading"><span class="profile-avatar" aria-hidden="true">${esc((D.perfis[u].n||'A').split(' ').filter(Boolean).slice(0,2).map(n=>n[0]).join(''))}</span><div>
+       <span class="coach-eyebrow">ACOMPANHAMENTO INDIVIDUAL</span><h2 style="margin-top:4px;font-size:1.4rem">${esc(D.perfis[u].n)}</h2>
        <div class="mu" style="margin:-2px 0 12px;font-size:.85rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
          <span>📧 ${D.perfis[u].email ? esc(D.perfis[u].email) : 'Sem e-mail de login'}</span>
          <button class="btn s g" style="margin:0;padding:4px 10px;font-size:.75rem" data-c="editarEmail">${D.perfis[u].email ? 'Editar e-mail' : 'Adicionar e-mail'}</button>
-       </div>
+       </div></div></div>
+       <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navCoachHTML}</div>
        <div class="coach-nav-tabs" style="margin-bottom:16px">
          ${abas.map(([k,t]) => `<button class="coach-nav-tab ${profTab===k?'on':''}" onclick="setProfTab('${k}')">${t}</button>`).join('')}
        </div>`;
@@ -3609,7 +3611,7 @@ if(open && D.perfis[open]){
   else if(profTab === 'chat')       h += htmlPerfilChat(u);
   else                              h += htmlPerfilHistorico(u);
  }
- $('vt').innerHTML = open && D.perfis[open] ? h : h + '</div></div>';
+ $('vt').innerHTML = h + '</div></div>';
  if(coachTab === 'treinos' && !edTpl && !open) atualizarTemplatesBusca();
  $('vt').querySelectorAll('[data-coach-tab]').forEach(btn => {
    btn.onclick = () => setCoachTab(btn.dataset.coachTab);

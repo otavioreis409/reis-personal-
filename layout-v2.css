@@ -108,5 +108,21 @@ body.is-coach #app .coach-finance-table td{padding:18px 10px;border-bottom:1px s
 #w h3{font-family:var(--fh);font-size:1.15rem}
 #w .sr input{min-width:0}
 .modal-box{border-radius:24px!important}
+.profile-heading{display:flex;gap:18px;align-items:center;margin:24px 0}
+.profile-heading>div{min-width:0;overflow-wrap:anywhere}
+.profile-avatar{display:grid;place-items:center;width:64px;height:64px;flex-shrink:0;border-radius:50%;background:var(--pri-t);color:var(--pri);font-weight:800;font-size:1.25rem}
+body.is-coach #app .coach-profile>.coach-nav-tabs{padding:8px;background:var(--bg2);border-radius:16px;border:1px solid var(--ln)}
+body.is-coach #app .coach-profile>.coach-nav-tabs button{flex:1;min-width:85px}
+.routine-editor-heading{padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid var(--ln)}
+.routine-editor-heading h3{font-size:1.4rem!important;margin:6px 0}
+#app .routine-editor>.edr:first-of-type{margin-top:20px}
+body.is-coach #app .coach-profile .st{gap:12px;margin:20px 0}
+body.is-coach #app .coach-profile .st>div{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:18px 12px;min-width:0}
+body.is-coach #app .coach-profile>h2{margin-top:26px}
+#app #v1>h2{font-size:1.6rem;margin:8px 0 24px}
+#app #v1>.card,#app #hs>.card{padding:22px;border:1px solid var(--ln);margin-bottom:16px}
+body:not(.is-coach) #app .progress-page-heading h2,body:not(.is-coach) #app .ranking-page-heading h2{font-size:1.6rem}
+#app #anamnese .card{border:1px solid var(--ln);padding:24px}
+@media(max-width:480px){.profile-heading{gap:12px}.profile-avatar{width:48px;height:48px}.profile-heading .coach-eyebrow{font-size:.6rem}body.is-coach #app .coach-profile>.coach-nav-tabs button{min-width:75px;padding:10px 8px}body.is-coach #app .coach-profile .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}body.is-coach #app .coach-profile .st>div{padding:12px 6px}}
 @media(max-width:780px){body.is-coach #app .coach-dashboard-grid,body.is-coach #app .templates-list{grid-template-columns:1fr}body.is-coach #app .coach-mobile-nav .on{background:var(--pri);color:var(--on-pri)}}
 @media(max-width:380px){#app .student-welcome{padding:18px}#app .student-welcome .greet-ola{font-size:1.5rem}#app .student-welcome .greet-mes{padding:8px}body.is-coach #app .edr{padding:12px}#w .sr{gap:5px;padding:8px;grid-template-columns:30px repeat(3,minmax(0,1fr)) 36px}}
