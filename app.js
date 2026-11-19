@@ -8,6 +8,28 @@ supabaseClient.auth.onAuthStateChange(event => {
 });
 
 const $=id=>document.getElementById(id);
+// Spell UI Bars Spinner, adapted without React. Accessible label stays on button.
+function spellSpinnerHTML(){
+ return '<span class="spell-spinner" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<i style="--i:'+i+'"></i>').join('')+'</span>';
+}
+async function copiarLinkComFeedback(b, link){
+ if(b.disabled) return;
+ const original=b.innerHTML;
+ b.disabled=true;b.setAttribute('aria-busy','true');
+ b.innerHTML=spellSpinnerHTML()+'Copiando…';
+ try{
+  if(!navigator.clipboard) throw new Error('Clipboard unavailable');
+  await navigator.clipboard.writeText(link);
+  b.innerHTML='✓ Link copiado';b.classList.add('spell-copied');
+  mostrarAviso('Link copiado para a área de transferência.');
+ }catch(e){
+  b.innerHTML=original;
+  mostrarAviso('Não foi possível copiar. Tente novamente no navegador.');
+ }finally{
+  b.removeAttribute('aria-busy');
+  setTimeout(()=>{b.innerHTML=original;b.classList.remove('spell-copied');b.disabled=false;},1500);
+ }
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(Math.round(n*10)/10).toString().replace('.',','),e1=(l,r)=>r<=1?l:l*(1+r/30);
 const serieFeita=s=>String(s.rf)!=='0';
@@ -575,7 +597,8 @@ function mostrarTelaLogin(){
     erro.style.display='none';
     if(!email || !password){ mostrarErro('Informe seu e-mail e senha.'); return; }
     if(modoCriarConta && (!nome || password.length<8)){ mostrarErro(!nome?'Informe seu nome.':'Use uma senha com pelo menos 8 caracteres.'); return; }
-    btn.disabled=true; btn.textContent=modoCriarConta?'Criando conta...':'Entrando...';
+    if(btn.disabled) return;
+    btn.disabled=true; btn.setAttribute('aria-busy','true'); btn.innerHTML=spellSpinnerHTML()+(modoCriarConta?'Criando conta…':'Entrando…');
     try{
       if(modoCriarConta){
         const result=await supabaseClient.auth.signUp({email,password,options:{data:{name:nome},emailRedirectTo:window.location.origin+window.location.pathname}});
@@ -591,7 +614,7 @@ function mostrarTelaLogin(){
       console.error('Erro de autenticação Supabase',e);
       const msg=String(e.message||'');
       mostrarErro(/over_email_send_rate_limit|email rate limit exceeded/i.test(msg)?'O Supabase atingiu o limite de envio de e-mails. O treinador precisa configurar o SMTP para liberar a confirmação. Esta tentativa não criou a conta.':/invalid login credentials/i.test(msg)?'E-mail ou senha incorretos.':/already registered/i.test(msg)?'Este e-mail já tem uma conta. Entre com sua senha.':msg||'Não foi possível autenticar. Tente novamente.');
-    } finally { btn.disabled=false; btn.textContent=modoCriarConta?'Criar conta':'Entrar'; }
+    } finally { btn.disabled=false; btn.removeAttribute('aria-busy'); btn.textContent=modoCriarConta?'Criar conta':'Entrar'; }
   };
   document.getElementById('btnEntrar').onclick=entrar;
   document.getElementById('btnAlternarCriar').onclick=()=>{
@@ -4216,7 +4239,8 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  }
  else if(c==='copiarLink'){
   const link = b.dataset.link;
-  navigator.clipboard.writeText(link).then(()=>alert('Link copiado para a área de transferência!'));
+  await copiarLinkComFeedback(b, link);
+  return;
  }
  else if(c==='delAluno'){
   abrirModalConfirmarExclusaoAluno(id);

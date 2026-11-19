@@ -1,0 +1,16 @@
+/* Adaptations of Spell UI Pop Button, Copy Button and Bars Spinner.
+ * Copyright (c) 2025 Spell UI. MIT; see SPELL-UI-LICENSE.txt. */
+.hero-go, .coach-add-student, #btnEntrar{
+ border:1px solid #b29500!important;border-bottom-width:4px!important;
+ transform-origin:bottom;box-shadow:0 2px 0 #665400!important;
+ transition:transform 140ms ease,box-shadow 140ms ease,filter 140ms ease;
+}
+.hero-go:active:not(:disabled),.coach-add-student:active:not(:disabled),#btnEntrar:active:not(:disabled){transform:translateY(2px) scaleY(.97);box-shadow:none!important}
+[data-c="copiarLink"]{transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease}
+[data-c="copiarLink"].spell-copied{background:var(--ok-t)!important;color:var(--ok)!important;border-color:var(--ok)!important}
+.spell-spinner{display:inline-block;position:relative;width:20px;height:20px;vertical-align:middle;margin-right:9px;flex-shrink:0}
+.spell-spinner i{position:absolute;left:9px;top:8px;width:5px;height:2px;border-radius:6px;background:currentColor;transform:rotate(calc(var(--i)*30deg)) translateX(6px);animation:spell-spin 1.2s linear infinite;animation-delay:calc(var(--i)*.1s - 1.2s)}
+@keyframes spell-spin{from{opacity:1}to{opacity:.15}}
+button[aria-busy="true"]{cursor:wait}
+button:disabled{cursor:default}
+@media(prefers-reduced-motion:reduce){.hero-go,.coach-add-student,#btnEntrar,[data-c="copiarLink"]{transition:none}.hero-go:active,.coach-add-student:active,#btnEntrar:active{transform:none!important}.spell-spinner i{animation:none;opacity:.65}}
