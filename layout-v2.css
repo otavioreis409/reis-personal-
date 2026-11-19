@@ -1,0 +1,51 @@
+/* Apresentação v2. Mantém IDs, eventos, dados e regras do aplicativo. */
+body.is-coach #app,
+body:not(.is-coach) #app{--card:#191b20;--bg2:#14161b;--ln:#2b2e35;--mu:#b0b5c0}
+#app h1,#app h2,#app h3{font-family:var(--fh);letter-spacing:-.035em}
+#app .card{border-radius:20px;box-shadow:none}
+#app .btn{border-radius:12px}
+#app input,#app select,#app textarea{max-width:100%}
+#app .card,#app .coach-content,#app .coach-priority-panel,#app .coach-rail-panel{min-width:0}
+body.is-coach #app{max-width:1560px;padding:24px 28px}
+body.is-coach #app .coach-app-layout{grid-template-columns:205px minmax(0,1fr);gap:26px}
+body.is-coach #app .coach-sidebar{background:var(--bg2);border:1px solid var(--ln);border-radius:20px;padding:20px 12px}
+body.is-coach #app .coach-sidebar>[data-coach-tab]{border-radius:12px;min-height:48px;padding:12px;gap:10px}
+body.is-coach #app .coach-sidebar>[data-coach-tab].on{background:var(--pri);color:var(--on-pri)}
+body.is-coach #app .coach-content{padding:8px 0 28px}
+body.is-coach #app .coach-page-heading{gap:16px;flex-wrap:wrap;margin-bottom:26px}
+body.is-coach #app .coach-page-heading h1{font-size:clamp(1.6rem,3vw,2.25rem)}
+body.is-coach #app .kpi-card{border-radius:22px;padding:22px;background:var(--card);border:1px solid var(--ln)}
+body.is-coach #app .kpi-card b{font-size:2rem}
+body.is-coach #app .coach-priority-panel,
+body.is-coach #app .coach-rail-panel{background:var(--card);border:1px solid var(--ln);border-radius:22px;padding:20px}
+body.is-coach #app .coach-priority-row{min-height:72px}
+body.is-coach #app .coach-nav-tabs{display:flex;flex-wrap:wrap;gap:8px}
+body.is-coach #app .template-card{border-radius:20px;background:var(--card)}
+body:not(.is-coach) #app{max-width:650px;padding:24px 20px}
+body:not(.is-coach) #app .hero{border-radius:26px;padding:24px;background:var(--card-destaque)}
+body:not(.is-coach) #app .hero-nome{font-family:var(--fh);font-size:clamp(1.45rem,5vw,2rem);line-height:1.2}
+body:not(.is-coach) #app .hero-go{border-radius:999px}
+body:not(.is-coach) #app .hab-panel{border-radius:22px;background:var(--card)}
+body:not(.is-coach) #app .card h3{font-family:var(--fh);font-size:1.1rem;line-height:1.4}
+body:not(.is-coach) #app .card.hoje{border-radius:24px;padding:22px}
+@media(min-width:781px){body.is-coach #app .coach-mobile-nav{display:none}}
+@media(max-width:780px){
+ body.is-coach #app{padding:16px}
+ body.is-coach #app .coach-app-layout{display:block}
+ body.is-coach #app .coach-sidebar{display:none}
+ body.is-coach #app .coach-mobile-nav{display:flex;flex-wrap:wrap;overflow:visible;background:var(--bg);gap:6px;position:static}
+ body.is-coach #app .coach-mobile-nav>[data-coach-tab]{flex:1 1 auto;min-height:44px;border-radius:12px}
+ body.is-coach #app .coach-dashboard-grid{grid-template-columns:1fr}
+ body.is-coach #app .coach-dashboard-rail{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+ body:not(.is-coach) #app{padding:18px 14px}
+ body.is-coach #app{padding:12px}
+ body.is-coach #app .dashboard-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.is-coach #app .kpi-card{padding:15px}
+ body.is-coach #app .coach-priority-panel,body.is-coach #app .coach-rail-panel{padding:15px}
+ body.is-coach #app .coach-priority-row{flex-wrap:wrap}
+ body:not(.is-coach) #app .hero{padding:20px}
+ #app .templates-heading{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){#app *{scroll-behavior:auto}}
