@@ -1,17 +1,14 @@
-# Organização do Reis Personal
+# Organização do repositório
 
-- [Base de contexto](../../CODEX.md): decisões, regras e pendências.
-- [Conversas](CONVERSAS.md): índice do histórico no Codex.
+Esta pasta é o repositório Git do Reis Personal. O arquivo [README principal](../../README.md) apresenta a árvore de arquivos e os pontos de entrada.
 
-A pasta principal do projeto é `C:/Users/otavi/OneDrive/Documentos/ReisPersonal`.
-
-| Pasta | Conteúdo |
+| Caminho | Conteúdo |
 | --- | --- |
-| `Aplicativo` | Acesso ao repositório Git existente |
-| `Materiais/docs` | Índices e histórico de documentação |
-| `Materiais/repositorios-referencia` | Clones completos de referências externas |
-| `Materiais/work/reis-preview` | Prévia visual isolada |
+| Raiz | Arquivos carregados pelo site, configuração da Vercel, licença e base de contexto |
+| `banco-exercicios/` | Dados locais de exercícios lidos pelo aplicativo |
+| `supabase/migrations/` | Arquivos SQL versionados; confira o estado remoto antes de aplicar |
+| `docs/organizacao/` | Índice de conversas e orientações |
+| `docs/previews/` | Páginas e arquivos de demonstração |
+| `docs/planejamento/` | Ideias futuras que ainda não fazem parte do app |
 
-O repositório Git ainda fica fisicamente em `C:/Users/otavi/OneDrive/Documentos/reis personal/reis-personal-` e é acessado pela junction `Aplicativo`. Isso mantém o Git e os projetos ligados funcionando. Os materiais foram reunidos em ReisPersonal. A pasta antiga de apoio pode ainda aparecer no Explorador enquanto o OneDrive atualiza a listagem; confira antes de apagar qualquer coisa manualmente.
-
-As conversas ficam arquivadas no Codex; o arquivo de índice não contém transcrições. Dados dos alunos ficam no Supabase. O OneDrive sincroniza arquivos separadamente; não conferi essa sincronização.
+A pasta externa `ReisPersonal/Materiais` mantém referências de terceiros e uma prévia independente. Ela não pertence a este repositório. Os arquivos não rastreados devem ser revisados antes de adicionar ao Git; não inclua automaticamente `.env`, segredos ou dados reais de alunos.
