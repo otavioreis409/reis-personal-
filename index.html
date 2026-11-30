@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="estilo.css">
-<link rel="stylesheet" href="layout-v2.css?v=20261130d">
+<link rel="stylesheet" href="layout-v2.css?v=20261130e">
 <link rel="stylesheet" href="spell-ui.css?v=20261119a">
 <link rel="stylesheet" href="training-planner.css?v=20261130f">
 <title>Reis Personal</title>
@@ -114,17 +114,18 @@
   <div class="st progress-stats"><div><b id="p1">–</b><span class="mu">Séries registradas</span></div><div><b id="p2">–</b><span class="mu">Maior carga</span></div><div><b id="p3">–</b><span class="mu">Treinos</span></div></div>
   <div class="card progress-chart" id="ch"></div>
 
-  <div id="cooperProgressoContainer" hidden>
-    <h2 style="margin-top:24px">🏃 Evolução do Teste de Cooper & Zonas</h2>
+  <details id="cooperProgressoContainer" class="progress-extra" hidden>
+    <summary><span>🏃 Teste de Cooper</span><small>Histórico, zonas e testes</small></summary>
+    <div class="progress-extra-body"><h2>Teste de Cooper e zonas</h2>
     <button class="btn s g cooper-repeat-test" type="button" data-cooper="novo">Registrar novo teste</button>
     <div class="st"><div><b id="cpMaxDist">–</b><span class="mu">Maior Distância</span></div><div><b id="cpMaxVo2">–</b><span class="mu">Melhor VO2máx</span></div><div><b id="cpTotalTests">–</b><span class="mu">Testes Feitos</span></div></div>
-    <div class="card" id="cpHistoryCard"></div>
-  </div>
+    <div class="card" id="cpHistoryCard"></div></div>
+  </details>
 
-  <div id="anamneseProgressoContainer">
-    <h2 style="margin-top:24px">📋 Histórico & Evolução de Avaliações</h2>
-    <div class="card" id="anamHistoryCard"></div>
-  </div>
+  <details id="anamneseProgressoContainer" class="progress-extra">
+    <summary><span>📋 Histórico de avaliações</span><small>Medidas e evolução corporal</small></summary>
+    <div class="progress-extra-body"><div class="card" id="anamHistoryCard"></div></div>
+  </details>
  </section>
  <section id="v3" role="tabpanel" aria-labelledby="tabChat" hidden>
   <div class="chat-shell">

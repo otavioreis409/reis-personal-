@@ -358,3 +358,14 @@ body.is-coach #app .coach-content-dados .coach-tools-panel>button{min-height:46p
 @media(max-width:500px){.evolution-pair{grid-template-columns:1fr}.evolution-pair>div+div{border-top:1px solid var(--ln);padding-top:12px}.evolution-session{font-size:.8rem}}
 
 .evolution-bar{display:grid;grid-template-columns:85px 1fr;align-items:center;gap:10px;margin:10px 0;font-size:.8rem}.evolution-bar>div{position:relative;padding:8px;isolation:isolate}.evolution-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--pri);opacity:.18;z-index:-1;border-radius:6px}
+
+/* Seções complementares do progresso ficam compactas até serem abertas. */
+body #app #v2 .progress-extra{margin:12px 0;border:1px solid var(--ln);border-radius:14px;background:var(--bg2);overflow:hidden}
+body #app #v2 .progress-extra>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;font-weight:700}
+body #app #v2 .progress-extra>summary::-webkit-details-marker{display:none}
+body #app #v2 .progress-extra>summary::after{content:'＋';color:var(--pri);font-size:1.1rem}
+body #app #v2 .progress-extra[open]>summary::after{content:'−'}
+body #app #v2 .progress-extra>summary small{margin-left:auto;color:var(--mu);font-size:.75rem;font-weight:400}
+body #app #v2 .progress-extra-body{padding:0 16px 16px}
+body #app #v2 .progress-extra-body>h2{margin:8px 0 12px!important;font-size:1rem}
+@media(max-width:500px){body #app #v2 .progress-extra>summary{flex-wrap:wrap}body #app #v2 .progress-extra>summary small{margin-left:0;flex-basis:calc(100% - 28px)}}
