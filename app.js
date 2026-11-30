@@ -188,6 +188,7 @@ let coachView = false, coachTab = 'inicio', tab = 0, W = null, tk = null, rest =
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos';
+let alunosScroll = 0, alunoParaModelo = null;
 let filtroTemplatesBusca = '', filtroTemplatesObjetivo = 'todos', filtroTemplatesNivel = 'todos';
 let filtroTemplatesDias = 'todos', filtroTemplatesEquipamento = 'todos';
 let abaTemplatesAtual = 'catalogo', templateExpandido = '';
@@ -2425,8 +2426,12 @@ function selecionarExercicioModal(i){
 }
 
 function setCoachTab(tabName){
+  if(!open && coachTab === 'alunos') alunosScroll = window.scrollY;
+  open = ed = edTpl = null;
+  alunoParaModelo = null;
   coachTab = tabName;
   viewC();
+  window.scrollTo(0, tabName === 'alunos' ? alunosScroll : 0);
 }
 
 async function toggleCooperAluno(u, status){
@@ -2782,6 +2787,34 @@ async function salvarTemplateCatalogo(id){
   atualizarTemplatesBusca();
 }
 
+
+const recentesModelosSessao = new Map();
+const chaveModelosRecentes = () => 'reis:modelos-recentes:' + currentUser?.id;
+
+function idsModelosRecentes(){
+  const chave = chaveModelosRecentes();
+  if(recentesModelosSessao.has(chave)) return recentesModelosSessao.get(chave);
+  try {
+    const ids = JSON.parse(localStorage.getItem(chave) || '[]');
+    return Array.isArray(ids) ? ids.filter(id => typeof id === 'string').slice(0,5) : [];
+  } catch { return []; }
+}
+
+function registrarModeloRecente(tid){
+  const chave = chaveModelosRecentes();
+  const ids = [tid, ...idsModelosRecentes().filter(id => id !== tid && obterTemplate(id))].slice(0,5);
+  recentesModelosSessao.set(chave, ids);
+  try { localStorage.setItem(chave, JSON.stringify(ids)); } catch {}
+}
+
+function htmlModelosRecentes(){
+  const botoes = idsModelosRecentes().map(id => {
+    const modelo = obterTemplate(id);
+    return modelo ? `<button class="btn s g" data-c="openRecentModel" data-tid="${esc(id)}">${esc(modelo.n)}</button>` : '';
+  }).join('');
+  return botoes ? `<section class="coach-recent-models"><h3>Usados recentemente</h3><div>${botoes}</div></section>` : '';
+}
+
 function abrirModalAplicarTemplate(tid){
   const tpl = obterTemplate(tid);
   if(!tpl){ alert('Não foi possível localizar este modelo.'); return; }
@@ -2789,51 +2822,92 @@ function abrirModalAplicarTemplate(tid){
   if(!ids.length){ alert('Nenhum aluno cadastrado.'); return; }
 
   const modal = $('modalAplicarTemplate');
+  const ficha = {tipo:'musculacao', n:tpl.n, diaSemana:tpl.diaSemana || 'Segunda-feira',
+    objetivo:tpl.objetivo || '', ex:JSON.parse(JSON.stringify(tpl.ex))};
   modal.innerHTML = `
     <div class="modal-box">
-      <h3 style="color:var(--pri); margin-bottom:6px">📥 Aplicar Template: ${esc(tpl.n)}</h3>
-      <p class="mu" style="margin-bottom:12px">Selecione abaixo quais alunos devem receber esta rotina de treino:</p>
-
-      <div style="display:grid; gap:8px; max-height: 250px; overflow-y: auto; margin-bottom: 16px; background:var(--bg2); padding:10px; border-radius:14px">
-        ${ids.map(u => `
-          <label style="display:flex; align-items:center; gap:10px; cursor:pointer; padding:6px; font-weight:600">
-          <input type="checkbox" class="chk-aluno-tpl" value="${esc(u)}" style="width:18px; height:18px; accent-color:var(--pri)">
-            ${esc(D.perfis[u].n)}
-          </label>
-        `).join('')}
+      <h3>Aplicar modelo: ${esc(ficha.n)}</h3>
+      <p class="mu">Selecione os alunos que devem receber a ficha.</p>
+      <div class="coach-model-recipients">
+        ${ids.map(u => `<label><input type="checkbox" class="chk-aluno-tpl" value="${esc(u)}"
+          ${u === alunoParaModelo ? 'checked' : ''}> ${esc(D.perfis[u].n)}</label>`).join('')}
       </div>
-
-      <div style="display:flex; gap:8px">
-        <button class="btn t" id="btnConfirmarAplicarTemplate">Aplicar aos Selecionados</button>
-        <button class="btn g" onclick="document.getElementById('modalAplicarTemplate').hidden=true">Cancelar</button>
+      <strong>Ficha por aluno</strong>
+      <ul data-model-preview aria-live="polite"></ul>
+      <p data-model-status role="status"></p>
+      <div class="coach-model-actions">
+        <button class="btn t" data-model-confirm>Aplicar ficha</button>
+        <button class="btn g" data-model-cancel>Cancelar</button>
       </div>
-    </div>
-  `;
-  $('btnConfirmarAplicarTemplate').addEventListener('click', () => confirmarAplicarTemplate(tid));
+    </div>`;
+
+  const caixas = Array.from(modal.querySelectorAll('.chk-aluno-tpl'));
+  const previsao = modal.querySelector('[data-model-preview]');
+  const status = modal.querySelector('[data-model-status]');
+  const confirmar = modal.querySelector('[data-model-confirm]');
+  const cancelar = modal.querySelector('[data-model-cancel]');
+  const selecionados = () => caixas.filter(caixa => caixa.checked && !caixa.disabled);
+  const atualizar = () => {
+    const marcadas = selecionados();
+    previsao.innerHTML = marcadas.map(({value}) =>
+      `<li>${esc(D.perfis[value]?.n || value)} · ${esc(ficha.n)} · ${esc(ficha.diaSemana)}</li>`
+    ).join('') || '<li>Selecione pelo menos um aluno.</li>';
+    confirmar.disabled = !marcadas.length;
+  };
+
+  caixas.forEach(caixa => caixa.onchange = atualizar);
+  cancelar.onclick = () => { modal.hidden = true; };
+  confirmar.onclick = async () => {
+    const marcadas = selecionados();
+    if(!marcadas.length || confirmar.disabled) return;
+    confirmar.disabled = cancelar.disabled = true;
+    caixas.forEach(caixa => { caixa.disabled = true; });
+    status.textContent = 'Aplicando ficha…';
+
+    const falhas = await confirmarAplicarTemplate(tid, ficha, marcadas.map(caixa => caixa.value));
+    if(!falhas.length){
+      modal.hidden = true;
+      alunoParaModelo = null;
+      mostrarAviso('Modelo aplicado com sucesso.');
+      view();
+      return;
+    }
+
+    const falharam = new Set(falhas);
+    const tentadas = new Set(marcadas.map(caixa => caixa.value));
+    caixas.forEach(caixa => {
+      if(tentadas.has(caixa.value) && !falharam.has(caixa.value)){
+        caixa.checked = false;
+        caixa.dataset.aplicado = 'true';
+        caixa.parentElement.append(' · ficha aplicada');
+      }
+      caixa.disabled = caixa.dataset.aplicado === 'true';
+    });
+    status.textContent = 'Não foi possível salvar para: ' + falhas.map(id => D.perfis[id]?.n || id).join(', ') + '.';
+    cancelar.disabled = false;
+    atualizar();
+    view();
+  };
+  atualizar();
   modal.hidden = false;
+  (caixas.find(caixa => caixa.checked) || caixas[0])?.focus();
 }
 
-async function confirmarAplicarTemplate(tid){
-  const tpl = obterTemplate(tid);
-  if(!tpl){ alert('Não foi possível localizar este modelo.'); return; }
-  const checkboxes = document.querySelectorAll('.chk-aluno-tpl:checked');
-  if(!checkboxes.length){ alert('Selecione pelo menos um aluno.'); return; }
-
-  let aplicados = 0, falhas = 0;
-  for(let chk of checkboxes){
-    const alunoId = chk.value;
-    const anterior = D.rotinas[alunoId] ? JSON.parse(JSON.stringify(D.rotinas[alunoId])) : null;
-    const novaRotina = { id: Date.now() + Math.random(), tipo: 'musculacao', n: tpl.n, diaSemana: tpl.diaSemana || 'Segunda-feira', objetivo: tpl.objetivo || '', ex: JSON.parse(JSON.stringify(tpl.ex)) };
-    if(!D.rotinas[alunoId]) D.rotinas[alunoId] = { rt: [] };
-    D.rotinas[alunoId].rt.push(novaRotina);
-    if(await savePartial('rotinas', alunoId, D.rotinas[alunoId])) aplicados++;
-    else { falhas++; if(anterior) D.rotinas[alunoId] = anterior; else delete D.rotinas[alunoId]; }
+async function confirmarAplicarTemplate(tid, ficha, alunos){
+  const falhas = [];
+  for(const id of alunos){
+    if(!D.perfis[id]) { falhas.push(id); continue; }
+    const novaRotina = {...ficha, id:Date.now()+Math.random(), ex:JSON.parse(JSON.stringify(ficha.ex))};
+    const atualizada = {...D.rotinas[id], rt:[...rts(id), novaRotina]};
+    try {
+      if(await savePartial('rotinas', id, atualizada)) D.rotinas[id] = atualizada;
+      else falhas.push(id);
+    } catch {
+      falhas.push(id);
+    }
   }
-
-  $('modalAplicarTemplate').hidden = true;
-  if(falhas) alert(`Modelo aplicado para ${aplicados} aluno(s). Não foi possível salvar para ${falhas}; confira a conexão e tente novamente.`);
-  else alert(`Modelo aplicado com sucesso para ${aplicados} aluno(s)!`);
-  view();
+  if(falhas.length < alunos.length) registrarModeloRecente(tid);
+  return falhas;
 }
 
 function abrirModalIA(alunoId){
@@ -3119,58 +3193,51 @@ function cardAluno(u, index, feito, mes, hojeStr){
   </div>`;
 }
 
-function rowAluno(u, mes, hojeStr, atencao){
-  const p = D.perfis[u];
-  const ad = aderenciaAluno(u, mes);
-  const ult = hist(u)[0];
-  const aviso = D.avisosCoach && D.avisosCoach[u];
-  const dias = ult && ult.d ? Math.floor((Date.parse(hojeStr) - Date.parse(ult.d)) / 864e5) : null;
-  let status, cor;
-  if(aviso){ status = '💬 ' + esc(String(aviso.texto).slice(0, 60)); cor = 'var(--pri)'; }
-  else if(ult && ult.d === hojeStr){ status = 'Treinou hoje'; cor = 'var(--ok)'; }
-  else if(dias === null){ status = 'Ainda não treinou'; cor = 'var(--wn-tx)'; }
-  else if(dias >= 7){ status = 'Sem treinar há ' + dias + ' dias'; cor = 'var(--wn-tx)'; }
-  else { status = 'Último treino ' + dt(ult.d); cor = 'var(--mu2)'; }
-  const iniciais = String(p.n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
-  const borda = atencao ? (aviso ? 'var(--pri)' : 'var(--wn-tx)') : 'transparent';
-  return `<button class="coach-student-row${atencao?' needs-attention':''}" data-c="open" data-id="${esc(u)}" style="--student-status:${cor};--student-border:${borda}">
-      <span class="coach-student-avatar">${esc(iniciais)}</span>
-      <span class="coach-student-info"><b>${esc(p.n)}</b><small>${status}</small></span>
-      <span class="coach-student-adherence"><b>${ad.pct}%</b><small>${ad.treinosMes}/${ad.metaMes} no mês</small></span>
-      <span class="coach-student-open" aria-hidden="true">›</span>
-    </button>`;
-}
-function htmlListaAlunos(){
-  const mes = mesAt(), hojeStr = hoje(), busca = norm(filtroAlunosBusca);
-  const lista = Object.keys(D.perfis || {}).filter(u => {
-    if(!norm(D.perfis[u].n).includes(busca)) return false;
-    const ult = hist(u)[0];
-    if(filtroAlunosStatus === 'aviso' && !(D.avisosCoach && D.avisosCoach[u])) return false;
-    if(filtroAlunosStatus === 'hoje' && !(ult && ult.d === hojeStr)) return false;
-    return true;
-  });
-  if(!lista.length) return '<div class="card"><p class="mu">Nenhum aluno encontrado com esses critérios.</p></div>';
 
-  // Precisa de atenção: mensagem nova, ou sem treinar há 7 dias ou mais (mesma regra do Início)
-  const precisaAtencao = u => {
-    if(D.avisosCoach && D.avisosCoach[u]) return true;
-    const ult = hist(u)[0];
-    if(!ult || !ult.d) return true;
-    return Math.floor((Date.parse(hojeStr) - Date.parse(ult.d)) / 864e5) >= 7;
-  };
-  const atencao = lista.filter(precisaAtencao).sort((x, y) => {
-    const ax = D.avisosCoach && D.avisosCoach[x] ? 1 : 0, ay = D.avisosCoach && D.avisosCoach[y] ? 1 : 0;
-    if(ax !== ay) return ay - ax;
-    const hx = hist(x)[0], hy = hist(y)[0];
-    const dx = hx && hx.d ? Date.parse(hx.d) : 0, dy = hy && hy.d ? Date.parse(hy.d) : 0;
-    return dx - dy || aderenciaAluno(x, mes).pct - aderenciaAluno(y, mes).pct;
-  });
-  const emDia = lista.filter(u => !precisaAtencao(u));
-  const secao = (titulo, arr, ataque) => arr.length
-    ? `<h3 style="font-size:.8rem;color:var(--mu);margin:16px 0 8px;font-weight:600;letter-spacing:.01em">${titulo} (${arr.length})</h3>`
-      + arr.map(u => rowAluno(u, mes, hojeStr, ataque)).join('')
-    : '';
-  return secao('Precisam de atenção', atencao, true) + secao('Em dia', emDia, false);
+function pendenciasAluno(u, hojeStr){
+  const diasDesde = data => data ? Math.floor((Date.parse(hojeStr) - Date.parse(data)) / 864e5) : null;
+  const aviso = D.avisosCoach?.[u];
+  const dias = diasDesde(hist(u)[0]?.d);
+  const avaliacao = diasDesde(getAnamneseList(u)[0]?.d);
+  const itens = [];
+  if(aviso) itens.push({u, tipo:'mensagem', texto:String(aviso.texto).slice(0,90), detalhe:'Mensagem nova', aba:'chat'});
+  if(!rts(u).length) itens.push({u, tipo:'semFicha', texto:'Sem ficha de treino', detalhe:'Prescrição', aba:'treinos'});
+  else if((dias === null || dias >= 7) && priorityDeferredUntil(u) <= hojeStr){
+    itens.push({u, tipo:'inativo', texto:dias === null ? 'Ainda não treinou' : 'Sem treinar há '+dias+' dias', detalhe:'Frequência', aba:'resumo'});
+  }
+  if(!D.anamneseHabilitada?.[u] && (avaliacao === null || avaliacao >= 60)){
+    itens.push({u, tipo:'avaliacao', texto:avaliacao === null ? 'Sem avaliação registrada' : 'Última avaliação há '+avaliacao+' dias', detalhe:'Avaliação', aba:'avaliacoes'});
+  }
+  return itens;
+}
+
+function montarFichaHTML(u){
+  return `<details class="coach-quick-menu"><summary>Montar ficha</summary><div>
+    <button class="btn s t" data-c="startFicha" data-id="${esc(u)}">Começar do zero</button>
+    <button class="btn s g" data-c="modelForStudent" data-id="${esc(u)}">Usar modelo</button>
+  </div></details>`;
+}
+
+function htmlListaAlunos(){
+  const busca = norm(filtroAlunosBusca), hojeStr = hoje();
+  const lista = Object.keys(D.perfis || {}).filter(u => norm(D.perfis[u].n).includes(busca))
+    .map(u => ({u, pendencia:pendenciasAluno(u, hojeStr)[0]}))
+    .filter(({u, pendencia}) => filtroAlunosStatus === 'atencao' ? Boolean(pendencia) :
+      filtroAlunosStatus === 'semFicha' ? !rts(u).length : true)
+    .sort((a,b) => Number(Boolean(b.pendencia)) - Number(Boolean(a.pendencia)) ||
+      D.perfis[a.u].n.localeCompare(D.perfis[b.u].n,'pt-BR'));
+  return lista.map(({u,pendencia}) => {
+    const nome = D.perfis[u].n, ultima = hist(u)[0]?.d;
+    const iniciais = nome.trim().split(/\s+/).slice(0,2).map(p => p[0]).join('').toUpperCase();
+    return `<article class="coach-student-row coach-student-compact">
+      <button class="coach-student-profile" data-c="open" data-id="${esc(u)}">
+        <span class="coach-student-avatar" aria-hidden="true">${esc(iniciais)}</span>
+        <span class="coach-student-info"><b>${esc(nome)}</b><small>${ultima ? 'Última sessão: '+esc(dt(ultima)) : 'Sem sessão registrada'}</small></span>
+      </button>
+      ${pendencia && pendencia.tipo !== 'semFicha' ? `<button class="btn s g" data-c="open" data-id="${esc(u)}" data-profile-tab="${pendencia.aba}">${esc(pendencia.texto)}</button>` : ''}
+      ${!rts(u).length ? montarFichaHTML(u) : ''}
+    </article>`;
+  }).join('') || '<p class="mu">Nenhum aluno encontrado com esses critérios.</p>';
 }
 function atualizarListaAlunos(){ $('listaAlunos').innerHTML = htmlListaAlunos(); }
 
@@ -3283,10 +3350,12 @@ function htmlEditorRotina(u){
     const series = work(x.s || []).filter(serieFeita);
     return series.length ? `<li><b>${esc(x.e)}</b><br>${series.map(s => `${fmt(Number(s.kg)||0)} kg × ${repsDe(s)}${s.rpef ? ' · RPE '+esc(String(s.rpef)) : ''}`).join('<br>')}</li>` : '';
   }).join('') : '';
-  h += `</div><aside class="routine-reference"><h3>Resumo da ficha</h3>
+  const chaveReferencia = 'referencia_' + esc(u) + '_' + esc(String(ed.rid ?? 'nova'));
+  const referenciaAberta = window.matchMedia('(min-width: 801px)').matches || detAbertos.has(chaveReferencia);
+  h += `</div><details class="routine-reference" data-k="${chaveReferencia}" ${referenciaAberta ? 'open' : ''}><summary>Última execução e resumo</summary><div><h3>Resumo da ficha</h3>
     <p class="mu">${ed.ex.length} ${isRunEd ? 'bloco(s)' : 'exercício(s) · '+ed.ex.reduce((n,x)=>n+work(x.s||[]).length,0)+' série(s) de trabalho'}</p>
     <h3>Última execução</h3>${recente ? `<p class="mu">${esc(dt(recente.d))}</p>${linhas ? '<ul>'+linhas+'</ul>' : ''}` : '<p class="mu">Nenhuma execução desta rotina.</p>'}
-    </aside></div><div class="routine-savebar"><span class="mu" role="status" data-routine-status>Em edição</span><div><button class="btn s" data-c="saveR">Salvar rotina</button><button class="btn s g" data-c="cancelR">Cancelar</button></div></div></div>`;
+    </div></details></div><div class="routine-savebar"><span class="mu" role="status" data-routine-status>Em edição</span><div><button class="btn s" data-c="saveR">Salvar rotina</button><button class="btn s g" data-c="cancelR">Cancelar</button></div></div></div>`;
   return h;
 }
 
@@ -3305,7 +3374,7 @@ function htmlPerfilResumo(u){
   const diasDesdeAnamnese = anam && anam.d ? Math.floor((Date.parse(hojeStr)-Date.parse(anam.d))/864e5) : null;
   const pendencias = [];
   if(aviso) pendencias.push(`<div class="coach-profile-alert message"><span>Mensagem do aluno</span><small>${esc(String(aviso.texto).slice(0,110))}</small><button class="btn s g" onclick="limparAvisoCoach('${esc(u)}')">Marcar lida</button></div>`);
-  if(diasSemTreinar === null || diasSemTreinar >= 7) pendencias.push(`<div class="coach-profile-alert attention"><span>Frequência</span><small>${diasSemTreinar === null ? 'Ainda não há treino concluído.' : 'Último treino há '+diasSemTreinar+' dias.'}</small></div>`);
+  if(pendenciasAluno(u, hojeStr).some(item => item.tipo === 'inativo')) pendencias.push(`<div class="coach-profile-alert attention"><span>Frequência</span><small>${diasSemTreinar === null ? 'Ainda não há treino concluído.' : 'Último treino há '+diasSemTreinar+' dias.'}</small></div>`);
   if(!anamneseAtiva && (diasDesdeAnamnese === null || diasDesdeAnamnese >= 60)) pendencias.push(`<div class="coach-profile-alert review"><span>Reavaliação</span><small>${diasDesdeAnamnese === null ? 'Ainda sem avaliação registrada.' : 'Última avaliação há '+diasDesdeAnamnese+' dias.'}</small><button class="btn s t" data-toggle-anamnese="${esc(u)}" data-toggle-anamnese-value="true">Liberar</button></div>`);
   return `
     <section class="coach-profile-summary">
@@ -3317,6 +3386,14 @@ function htmlPerfilResumo(u){
       <section class="coach-profile-pending"><h3>Pendências</h3>${pendencias.length ? pendencias.join('') : '<p class="coach-profile-clear">Tudo em dia com este aluno.</p>'}</section>
     </section>
     ${htmlCalendarioFrequenciaAluno(u)}
+  `;
+}
+
+function htmlGerenciarAluno(u){
+  const anam = getAnamneseList(u)[0];
+  return `<details class="coach-quick-menu coach-manage" ${detAttr('gerenciar_'+esc(u))}><summary>Gerenciar</summary><div>
+    <p class="mu">${esc(D.perfis[u].email || 'Sem e-mail de login')}</p>
+    <button class="btn s g" data-c="editarEmail">Editar e-mail</button>
     <div class="card coach-profile-current">
       <h3>Dados atuais</h3>
       <div class="mu" style="margin-top:6px">
@@ -3336,7 +3413,7 @@ function htmlPerfilResumo(u){
         <button class="btn s g" data-c="duplicarTreinos" data-id="${esc(u)}">👥 Copiar treino</button>
         <button class="btn s g" data-c="delAluno" data-id="${esc(u)}" style="color:var(--danger)">Excluir aluno</button>
       </div>
-    </div>`;
+    </div></div></details>`;
 }
 
 function htmlCalendarioFrequenciaAluno(u){
@@ -3425,7 +3502,7 @@ function htmlPerfilTreinos(u, R){
     </details>`;
   }).join('');
   return `<h2>Rotinas de Treino</h2>
-    ${lista || '<p class="mu">Nenhuma ficha cadastrada ainda.</p>'}
+    ${lista || '<p class="mu">Nenhuma ficha cadastrada ainda.</p>'+montarFichaHTML(u)}
     <div style="display:flex; gap:8px; margin:10px 0"><button class="btn t" style="flex:1" data-c="newR">+ Musculação</button><button class="btn g" style="flex:1; border-color:var(--acc); color:var(--acc)" data-c="newRRun">+ Corrida</button></div>
     <button class="btn ai" style="width:100%; margin-bottom:10px" data-c="abrirIA" data-id="${esc(u)}">✨ Gerar Ficha com IA (Gemini)</button>
     <button class="btn g" style="width:100%" data-c="salvarComoTemplate">💾 Salvar estas rotinas como Template</button>`;
@@ -3548,75 +3625,47 @@ function viewC(){
  const hojeStr = hoje();
  const ultBkGlobal = localStorage.getItem('reis_ultimo_backup') || '';
  const treinouHoje = ids.filter(u => { const x = hist(u)[0]; return x && x.d === hojeStr; }).length;
- const avisos = ids.filter(u => D.avisosCoach && D.avisosCoach[u]);
- const parados = ids.map(u => { const x = hist(u)[0]; return {u, dias: x && x.d ? Math.floor((Date.parse(hojeStr) - Date.parse(x.d)) / 864e5) : null}; })
-   .filter(o => (o.dias === null || o.dias >= 7) && !avisos.includes(o.u));
- const reav = ids.filter(u => !(D.anamneseHabilitada && D.anamneseHabilitada[u])).map(u => { const a = getAnamneseList(u)[0]; return {u, dias: a && a.d ? Math.floor((Date.parse(hojeStr) - Date.parse(a.d)) / 864e5) : null}; }).filter(o => o.dias === null || o.dias >= 60);
-
- const navCoach = [
-   ['inicio','Início','🏠'], ['alunos','Alunos','👥'], ['treinos','Treinos','🏋️'],
-   ['financeiro','Financeiro','💳'], ['ranking','Ranking','🏆'], ['dados','Dados','⚙️']
- ];
- const navCoachHTML = navCoach.map(([key,label,icon]) =>
-   `<button class="coach-nav-tab ${coachTab===key?'on':''}" data-coach-tab="${key}"><span aria-hidden="true">${icon}</span><span>${label}</span>${key==='alunos'?`<b>${totalAlunos}</b>`:''}</button>`
+ const prioridades = ids.flatMap(u => pendenciasAluno(u, hojeStr));
+ const navCoach = [['inicio','Início'],['alunos','Alunos'],['treinos','Modelos'],['financeiro','Financeiro'],['ranking','Ranking'],['dados','Dados']];
+ const navAtiva = open ? 'alunos' : coachTab;
+ const desenharNav = itens => itens.map(([key,label]) =>
+   `<button class="coach-nav-tab ${navAtiva===key?'on':''}" data-coach-tab="${key}" ${navAtiva===key?'aria-current="page"':''}>${label}</button>`
  ).join('');
+ const navCoachHTML = desenharNav(navCoach.slice(0,4)) + '<div class="coach-nav-divider">Outras opções</div>' + desenharNav(navCoach.slice(4));
+ const navMobileHTML = desenharNav(navCoach.slice(0,3)) + `<details class="coach-quick-menu coach-mobile-more"><summary>Mais${navCoach.slice(3).some(([key])=>key===navAtiva) ? ' · '+navCoach.find(([key])=>key===navAtiva)[1] : ''}</summary><div>${desenharNav(navCoach.slice(3))}</div></details>`;
  let h = `<div class="coach-app-layout">
   <aside class="coach-sidebar" aria-label="Navegação do treinador">
     <div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}
     <div class="coach-sidebar-foot"><span class="coach-sync-dot"></span> Dados salvos</div>
   </aside>
   <div class="coach-content coach-content-${coachTab}">
-    <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navCoachHTML}</div>`;
+    <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>`;
 
  if(coachTab === 'inicio' && !open){
-   const ultBk = ultBkGlobal;
-   const btn = (t, oc, cls) => `<button class="btn s ${cls || 'g'}" style="width:auto;margin:0;padding:6px 12px" ${oc}>${t}</button>`;
-   const abrirBtn = u => btn('Abrir', `data-c="open" data-id="${esc(u)}"`);
-   const linha = (u, motivo, acoes) => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px"><div style="min-width:0"><b>${esc(D.perfis[u].n)}</b><div class="mu">${motivo}</div></div><div style="display:flex;gap:6px;flex-shrink:0">${acoes || abrirBtn(u)}</div></div>`;
-   const rank = ids.map(u => ({u, ...aderenciaAluno(u, mesAtual)})).filter(o => o.treinosMes > 0).sort((a, b) => b.treinosMes - a.treinosMes).slice(0, 5);
-   const prioridades = avisos.map(u => ({u, tipo:'mensagem', texto:String(D.avisosCoach[u].texto).slice(0, 90), detalhe:'Mensagem nova'}))
-     .concat(parados.map(o => ({u:o.u, tipo:'inativo', texto:o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias', detalhe:'Acompanhamento'})))
-     .concat(reav.map(o => ({u:o.u, tipo:'avaliacao', texto:o.dias === null ? 'Ainda sem avaliação registrada' : 'Reavaliação há ' + o.dias + ' dias', detalhe:'Avaliação'})))
-     .filter(item => item.tipo !== 'inativo' || priorityDeferredUntil(item.u) <= hojeStr);
-   const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['inativo','Frequência'],['avaliacao','Avaliações']];
+   const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['semFicha','Sem ficha'],['inativo','Frequência'],['avaliacao','Avaliações']];
    const filtros = tiposPrioridade.map(([tipo,nome]) => `<button class="btn s g" data-c="filterPriority" data-id="${tipo}" aria-pressed="${coachPriorityFilter === tipo}">${nome}</button>`).join('');
    const prioridadeHTML = prioridades.filter(item => coachPriorityFilter === 'todos' || item.tipo === coachPriorityFilter).map(item => `<div class="coach-priority-row">
        <span class="coach-priority-icon ${item.tipo}" aria-hidden="true">${item.tipo==='mensagem'?'<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>':item.tipo==='avaliacao'?'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'}</span>
        <span class="coach-priority-main"><b>${esc(D.perfis[item.u].n)}</b><small>${esc(item.texto)}</small></span>
        <span class="coach-priority-kind">${item.detalhe}</span>
        ${item.tipo==='inativo'?`<button class="btn s g coach-contact" aria-label="Chamar ${esc(D.perfis[item.u].n)} pelo WhatsApp" onclick="abrirWhats('${esc(item.u)}','sumiu')">Chamar</button>`:''}
-       <div class="coach-priority-actions">
+       <div class="coach-priority-actions">${item.tipo === 'semFicha' ? montarFichaHTML(item.u) : ''}
        ${item.tipo==='avaliacao'?`<button class="btn s t coach-contact" data-toggle-anamnese="${esc(item.u)}" data-toggle-anamnese-value="true">Liberar avaliação</button>`:''}
        ${item.tipo === 'inativo' ? `<button class="btn s g" data-c="deferPriority" data-id="${esc(item.u)}">Lembrar amanhã</button>` : ''}
        ${item.tipo === 'mensagem' ? `<button class="btn s g" data-c="readPriority" data-id="${esc(item.u)}">Marcar lida</button>` : ''}
-       <button class="btn s g coach-open" aria-label="Abrir cadastro de ${esc(D.perfis[item.u].n)}" data-c="open" data-id="${esc(item.u)}" data-profile-tab="${item.tipo === 'mensagem' ? 'chat' : item.tipo === 'avaliacao' ? 'avaliacoes' : 'resumo'}">Abrir</button>
+       <button class="btn s g coach-open" aria-label="Abrir cadastro de ${esc(D.perfis[item.u].n)}" data-c="open" data-id="${esc(item.u)}" data-profile-tab="${item.aba}">Abrir</button>
        </div>
      </div>`).join('');
-   const agenda = ids.map(u => {
-     const treino = hist(u)[0];
-     return treino && treino.d === hojeStr ? {u, treino} : null;
-   }).filter(Boolean).slice(0, 3);
-   const pendenciasFinanceiras = ids.filter(u => !pagou(u, mesAtual));
    h += `<div class="coach-page-heading coach-dashboard-heading"><div><span class="coach-eyebrow">PAINEL DO TREINADOR · ${dtFull(hojeStr)}</span><h1>Visão do dia</h1><p>Veja quem precisa de atenção e acompanhe a rotina da equipe.</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Adicionar aluno</button></div>
+      <section class="coach-priority-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Precisa de atenção</h2><p>Mensagens, frequência e avaliações pendentes</p></div><button class="btn s g" onclick="setCoachTab('alunos')">Ver todos</button></div>
+        <div class="coach-priority-filters" role="group" aria-label="Filtrar pendências">${filtros}</div>
+        ${prioridadeHTML || '<div class="coach-empty"><b>Nenhuma pendência neste filtro</b></div>'}
+      </section>
     <div class="dashboard-kpi-grid">
       <div class="kpi-card"><span class="mu">Alunos ativos</span><b>${totalAlunos}</b></div>
       <div class="kpi-card"><span class="mu">Treinaram hoje</span><b style="color:var(--pri)">${treinouHoje}</b></div>
       <div class="kpi-card"><span class="mu">Adesão média</span><b style="color:var(--ok)">${mediaAderencia}%</b></div>
       <div class="kpi-card"><span class="mu">Para acompanhar</span><b>${new Set(prioridades.map(item => item.u)).size}</b></div>
-    </div>
-    <div class="coach-dashboard-grid">
-      <section class="coach-priority-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Precisa de atenção</h2><p>Mensagens, frequência e avaliações pendentes</p></div><button class="btn s g" onclick="setCoachTab('alunos')">Ver todos</button></div>
-        <div class="coach-priority-filters" role="group" aria-label="Filtrar pendências">${filtros}</div>
-        ${prioridadeHTML || '<div class="coach-empty"><b>Nenhuma pendência neste filtro</b></div>'}
-      </section>
-      <aside class="coach-dashboard-rail">
-       <section class="coach-rail-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ATIVIDADE</span><h3>Treinaram hoje</h3></div><span class="coach-count-pill">${treinouHoje}</span></div>
-          ${agenda.length ? agenda.map(o=>`<button class="coach-agenda-row" data-c="open" data-id="${esc(o.u)}"><span class="coach-agenda-check">✓</span><span><b>${esc(D.perfis[o.u].n)}</b><small>${esc(o.treino.n || 'Treino concluído')} · ${dt(o.treino.d)}</small></span><span class="coach-row-arrow">›</span></button>`).join('') : '<div class="coach-rail-empty">Os treinos concluídos hoje aparecerão aqui.</div>'}
-        </section>
-        <section class="coach-rail-panel coach-finance-panel"><div class="coach-panel-heading"><h3>Financeiro do mês</h3><button class="btn s g" onclick="setCoachTab('financeiro')">Abrir</button></div>
-          <b class="coach-finance-total">R$ ${fmt(receitaRecebidaTotal)} <small>/ R$ ${fmt(receitaEsperadaTotal)}</small></b><div class="coach-finance-track"><i style="width:${receitaEsperadaTotal ? Math.min(100, Math.round(receitaRecebidaTotal / receitaEsperadaTotal * 100)) : 0}%"></i></div><small class="coach-finance-caption">${totalAlunos-pendenciasCount} pagos · ${pendenciasCount} pendentes</small>
-        </section>
-      </aside>
     </div>
    `;
  }
@@ -3676,7 +3725,7 @@ function viewC(){
        </div>
      </div>`;
    } else {
-     h += `<div class="templates-search"><label class="sr-only" for="buscaTemplatesInput">Buscar modelos de treino</label><input class="t" id="buscaTemplatesInput" autocomplete="off" placeholder="🔍 Buscar treino, exercício ou grupo muscular" value="${esc(filtroTemplatesBusca)}" oninput="filtroTemplatesBusca=this.value; atualizarTemplatesBusca()"><label class="sr-only" for="filtroTemplatesObjetivo">Filtrar por objetivo</label><select class="t" id="filtroTemplatesObjetivo" onchange="filtroTemplatesObjetivo=this.value; atualizarTemplatesBusca()"><option value="todos">Todos os objetivos</option>${['Geral','Hipertrofia','Força','Condicionamento'].map(x => `<option value="${x}" ${filtroTemplatesObjetivo===x?'selected':''}>${x}</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesNivel">Filtrar por nível</label><select class="t" id="filtroTemplatesNivel" onchange="filtroTemplatesNivel=this.value; atualizarTemplatesBusca()"><option value="todos">Todos os níveis</option>${['Iniciante','Intermediário','Avançado'].map(x => `<option value="${x}" ${filtroTemplatesNivel===x?'selected':''}>${x}</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesDias">Filtrar por dias na semana</label><select class="t" id="filtroTemplatesDias" onchange="filtroTemplatesDias=this.value; atualizarTemplatesBusca()"><option value="todos">Qualquer frequência</option>${[2,3,4,5].map(x => `<option value="${x}" ${filtroTemplatesDias===String(x)?'selected':''}>${x} dias/semana</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesEquipamento">Filtrar por equipamento</label><select class="t" id="filtroTemplatesEquipamento" onchange="filtroTemplatesEquipamento=this.value; atualizarTemplatesBusca()"><option value="todos">Qualquer equipamento</option>${['Academia','Casa · peso corporal/elástico'].map(x => `<option value="${x}" ${filtroTemplatesEquipamento===x?'selected':''}>${x}</option>`).join('')}</select></div>
+     h += `${alunoParaModelo && D.perfis[alunoParaModelo] ? '<p class="coach-model-target">Aluno selecionado: '+esc(D.perfis[alunoParaModelo].n)+'</p>' : ''}${htmlModelosRecentes()}<div class="templates-search"><label class="sr-only" for="buscaTemplatesInput">Buscar modelos de treino</label><input class="t" id="buscaTemplatesInput" autocomplete="off" placeholder="🔍 Buscar treino, exercício ou grupo muscular" value="${esc(filtroTemplatesBusca)}" oninput="filtroTemplatesBusca=this.value; atualizarTemplatesBusca()"><label class="sr-only" for="filtroTemplatesObjetivo">Filtrar por objetivo</label><select class="t" id="filtroTemplatesObjetivo" onchange="filtroTemplatesObjetivo=this.value; atualizarTemplatesBusca()"><option value="todos">Todos os objetivos</option>${['Geral','Hipertrofia','Força','Condicionamento'].map(x => `<option value="${x}" ${filtroTemplatesObjetivo===x?'selected':''}>${x}</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesNivel">Filtrar por nível</label><select class="t" id="filtroTemplatesNivel" onchange="filtroTemplatesNivel=this.value; atualizarTemplatesBusca()"><option value="todos">Todos os níveis</option>${['Iniciante','Intermediário','Avançado'].map(x => `<option value="${x}" ${filtroTemplatesNivel===x?'selected':''}>${x}</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesDias">Filtrar por dias na semana</label><select class="t" id="filtroTemplatesDias" onchange="filtroTemplatesDias=this.value; atualizarTemplatesBusca()"><option value="todos">Qualquer frequência</option>${[2,3,4,5].map(x => `<option value="${x}" ${filtroTemplatesDias===String(x)?'selected':''}>${x} dias/semana</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesEquipamento">Filtrar por equipamento</label><select class="t" id="filtroTemplatesEquipamento" onchange="filtroTemplatesEquipamento=this.value; atualizarTemplatesBusca()"><option value="todos">Qualquer equipamento</option>${['Academia','Casa · peso corporal/elástico'].map(x => `<option value="${x}" ${filtroTemplatesEquipamento===x?'selected':''}>${x}</option>`).join('')}</select></div>
        <div class="templates-tabs"><button class="coach-nav-tab ${abaTemplatesAtual==='catalogo'?'on':''}" data-template-tab="catalogo" onclick="selecionarAbaTemplates('catalogo')">Catálogo pronto <span>${(window.CATALOGO_TREINOS_PRONTOS||[]).length}</span></button><button class="coach-nav-tab ${abaTemplatesAtual==='meus'?'on':''}" data-template-tab="meus" onclick="selecionarAbaTemplates('meus')">Meus modelos <span>${Object.keys(D.templates||{}).length}</span></button></div>
        <div class="templates-note"><b>Como usar:</b> abra os exercícios para conferir a ficha, salve nos seus modelos ou aplique diretamente a um ou mais alunos. As sugestões são pontos de partida; ajuste cargas, volume e exercícios ao histórico e às necessidades de cada pessoa. Se houver dor, condição de saúde ou limitação, personalize com cuidado e procure orientação profissional adequada. <span class="template-sources">Referências gerais: <a href="https://www.acsm.org/docs/default-source/files-for-resource-library/resistance-training-for-health.pdf" target="_blank" rel="noopener">ACSM</a> · <a href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html" target="_blank" rel="noopener">CDC</a>.</span></div>
        <div id="listaTemplatesBusca" class="templates-list"></div>`;
@@ -3684,13 +3733,13 @@ function viewC(){
  }
 
  if(coachTab === 'alunos'){
-   const alunosAtencao = ids.filter(u => {const ult=hist(u)[0];return (D.avisosCoach&&D.avisosCoach[u])||!ult||!ult.d||Math.floor((Date.parse(hojeStr)-Date.parse(ult.d))/864e5)>=7;}).length;
+   const alunosAtencao = new Set(prioridades.map(item => item.u)).size;
    h += `
     <div class="coach-page-heading coach-students-heading"><div><span class="coach-eyebrow">ACOMPANHAMENTO</span><h1>Alunos</h1><p>${totalAlunos} aluno${totalAlunos===1?'':'s'} na sua equipe · ${alunosAtencao} precisam de atenção</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Adicionar aluno</button></div>
     <div class="coach-student-filters">
-      <input class="t" id="buscaAlunosInput" autocomplete="off" placeholder="🔍 Pesquisar aluno por nome..." value="${esc(filtroAlunosBusca)}" oninput="filtroAlunosBusca=this.value; atualizarListaAlunos()">
+      <input class="t" id="buscaAlunosInput" aria-label="Buscar aluno por nome" autocomplete="off" placeholder="🔍 Pesquisar aluno por nome..." value="${esc(filtroAlunosBusca)}" oninput="filtroAlunosBusca=this.value; atualizarListaAlunos()">
       <div class="coach-student-filter-chips">
-        ${[['todos','Todos'],['hoje','🔔 Treinaram hoje'],['aviso','💬 Com mensagem']].map(([k, t]) =>
+        ${[['todos','Todos'],['atencao','Precisam de atenção'],['semFicha','Sem ficha']].map(([k, t]) =>
           `<button class="muscle-chip ${filtroAlunosStatus===k?'on':''}" onclick="filtroAlunosStatus='${k}'; viewC()">${t}</button>`).join('')}
       </div>
     </div>
@@ -3703,25 +3752,20 @@ if(open && D.perfis[open]){
   const u = open, R = rts(u);
   const anamList = getAnamneseList(u);
   const cooperList = (D.cooper && D.cooper[u]) || [];
-  const abas = [['resumo','Resumo'],['treinos','Treinos'],['avaliacoes','Avaliações'],['chat','Chat'],['historico','Histórico']];
 
+  const abas = [['resumo','Acompanhamento'],['treinos','Treinos'],['avaliacoes','Avaliações'],['chat','Chat']];
   h = `<div class="coach-app-layout"><aside class="coach-sidebar" aria-label="Navegação do treinador"><div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}</aside><div class="coach-content coach-profile">
-       <button class="x" data-c="back">← Todos os alunos</button><div class="profile-heading"><span class="profile-avatar" aria-hidden="true">${esc((D.perfis[u].n||'A').split(' ').filter(Boolean).slice(0,2).map(n=>n[0]).join(''))}</span><div>
-       <span class="coach-eyebrow">ACOMPANHAMENTO INDIVIDUAL</span><h2 style="margin-top:4px;font-size:1.4rem">${esc(D.perfis[u].n)}</h2>
-       <div class="mu" style="margin:-2px 0 12px;font-size:.85rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-         <span>📧 ${D.perfis[u].email ? esc(D.perfis[u].email) : 'Sem e-mail de login'}</span>
-         <button class="btn s g" style="margin:0;padding:4px 10px;font-size:.75rem" data-c="editarEmail">${D.perfis[u].email ? 'Editar e-mail' : 'Adicionar e-mail'}</button>
-       </div></div></div>
-       <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navCoachHTML}</div>
+       <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>
+       <button class="x" data-c="back">← Todos os alunos</button>
+       <div class="coach-profile-top"><div><span class="coach-eyebrow">ACOMPANHAMENTO INDIVIDUAL</span><h2>${esc(D.perfis[u].n)}</h2></div>${htmlGerenciarAluno(u)}</div>
        <div class="coach-nav-tabs" style="margin-bottom:16px">
          ${abas.map(([k,t]) => `<button class="coach-nav-tab ${profTab===k?'on':''}" onclick="setProfTab('${k}')">${t}</button>`).join('')}
        </div>`;
 
-  if(profTab === 'resumo')          h += htmlPerfilResumo(u);
+  if(profTab === 'resumo')          h += htmlPerfilResumo(u) + htmlPerfilHistorico(u);
   else if(profTab === 'treinos')    h += htmlPerfilTreinos(u, R);
   else if(profTab === 'avaliacoes') h += htmlPerfilAvaliacoes(u, anamList, cooperList);
   else if(profTab === 'chat')       h += htmlPerfilChat(u);
-  else                              h += htmlPerfilHistorico(u);
  }
  $('vt').innerHTML = h + '</div></div>';
  if(coachTab === 'treinos' && !edTpl && !open) atualizarTemplatesBusca();
@@ -4345,6 +4389,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='delAluno'){
   abrirModalConfirmarExclusaoAluno(id);
  }
+ else if(c==='openRecentModel'){ abrirModalAplicarTemplate(b.dataset.tid); return; }
  else if(c==='filterPriority') coachPriorityFilter = id;
  else if(c==='readPriority'){ await limparAvisoCoach(id); return; }
  else if(c==='deferPriority'){
@@ -4355,8 +4400,26 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   try { localStorage.setItem(key, data); } catch {}
   mostrarAviso('O alerta volta amanhã neste navegador.');
  }
- else if(c==='open'){ open=id; ed=null; profTab=b.dataset.profileTab || 'resumo'; profHistLim=5; perfilMesOffset=0; }
- else if(c==='back'){ open=null; ed=null; profTab='resumo'; profHistLim=5; perfilMesOffset=0; }
+ else if(['open','startFicha','modelForStudent'].includes(c)){
+  if(!D.perfis[id]) return;
+  if(!open && coachTab === 'alunos') alunosScroll = window.scrollY;
+  open = c === 'modelForStudent' ? null : id;
+  ed = edTpl = null;
+  alunoParaModelo = c === 'modelForStudent' ? id : null;
+  coachTab = alunoParaModelo ? 'treinos' : 'alunos';
+  profTab = b.dataset.profileTab || (c === 'startFicha' ? 'treinos' : 'resumo');
+  profHistLim = 5;
+  perfilMesOffset = 0;
+  if(c === 'startFicha') ed = {rid:null, tipo:'musculacao', n:'', diaSemana:'Segunda-feira', ex:[novoEx()]};
+  viewC();
+  window.scrollTo(0,0);
+  return;
+ }
+ else if(c==='back'){
+  setCoachTab('alunos');
+  $('buscaAlunosInput')?.focus({preventScroll:true});
+  return;
+ }
  else if(c==='setTipoEd'){
   const novoTipo = b.dataset.tipo;
   if(ed.tipo !== novoTipo){

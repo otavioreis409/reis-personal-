@@ -1,4 +1,30 @@
 /* Apresentação v2. Mantém IDs, eventos, dados e regras do aplicativo. */
+body.is-coach #app .coach-sidebar .coach-nav-divider{color:var(--mu);font-size:.76rem;border-top:1px solid var(--ln);margin:14px 4px 4px;padding-top:12px}
+body.is-coach #app .coach-content-inicio .dashboard-kpi-grid{margin-top:14px}
+body.is-coach #app .coach-content-inicio .dashboard-kpi-grid .kpi-card{padding:10px 14px}
+body.is-coach #app .coach-content-inicio .dashboard-kpi-grid .kpi-card b{font-size:1.2rem}
+body.is-coach #app .coach-content-alunos #listaAlunos>.coach-student-compact{display:flex;flex-wrap:wrap;cursor:default;border-left-color:var(--ln)}
+#app .coach-student-profile{display:flex;align-items:center;gap:10px;flex:1 1 180px;min-width:0;min-height:44px;text-align:left;background:transparent;border:0;color:inherit;font:inherit;padding:0;cursor:pointer}
+#app .coach-student-compact .btn{white-space:normal;text-align:left;overflow-wrap:anywhere}
+#app .coach-student-info{min-width:0;overflow-wrap:anywhere}
+#app .coach-quick-menu>summary,#app .routine-reference>summary{cursor:pointer;color:var(--tx);padding:9px 10px}
+#app .coach-quick-menu>div{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 8px}
+#app .coach-manage>div{display:block}
+#app .coach-manage .card{margin:8px 0}
+#app .coach-profile-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin:12px 0}
+#app .coach-profile-top>div{min-width:0;overflow-wrap:anywhere}
+#app .coach-recent-models{margin-bottom:16px}
+#app .coach-recent-models>div,#modalAplicarTemplate .coach-model-actions{display:flex;flex-wrap:wrap;gap:8px}
+#app .coach-model-target{margin-bottom:12px;color:var(--mu)}
+#modalAplicarTemplate .coach-model-recipients{display:grid;gap:8px;max-height:210px;overflow:auto;margin:12px 0}
+#modalAplicarTemplate .coach-model-recipients label{display:flex;align-items:center;gap:8px;min-height:36px;overflow-wrap:anywhere}
+#modalAplicarTemplate [data-model-preview]{max-height:140px;overflow:auto;overflow-wrap:anywhere}
+@media(max-width:800px){#app .routine-reference{order:-1}}
+@media(max-width:780px){
+ body.is-coach #app .coach-mobile-nav>.coach-mobile-more{flex:1 1 auto}
+ #app .coach-mobile-more>summary{min-height:44px}
+ #app .coach-mobile-more>div{flex-direction:column}
+}
 #app .coach-priority-filters,#app .coach-priority-actions{display:flex;flex-wrap:wrap;gap:6px}
 #app .coach-priority-filters{margin:12px 0}
 #app .coach-priority-filters [aria-pressed="true"]{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
