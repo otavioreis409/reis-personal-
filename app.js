@@ -875,7 +875,7 @@ function view(){
  $('vt').hidden = !coachView;
  $('tabs').hidden = coachView || invalidLink || showAnamnese;
 
-[0,1,2,3,4].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
+[0,1,2,3,4,5].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
  document.querySelectorAll('#tabs [role="tab"]').forEach(x=>{
    const ativo=+x.dataset.v===tab;
    x.classList.toggle('on',ativo);
@@ -1084,12 +1084,20 @@ function mostrarToastDesfazer(msg, aoDesfazer, aoConfirmar){
 }
 
 function semanaCalcHTML(){
+  const rotinas = rts(me);
+  const prefixos = ["seg","ter","qua","qui","sex","sab","dom"];
   const nomes=['S','T','Q','Q','S','S','D'];
   const seg=new Date();seg.setHours(0,0,0,0);seg.setDate(seg.getDate()-((seg.getDay()+6)%7));
   const feitos=new Set(hist(me).map(w=>w.d));
   const hj=hoje();let n=0;
   const dias=nomes.map((l,i)=>{const d=new Date(seg);d.setDate(d.getDate()+i);const iso=hoje(d.getTime());const f=feitos.has(iso);if(f)n++;
-    return '<div class="'+(f?'ok ':'')+(iso===hj?'hj':'')+'"><i>'+d.getDate()+'</i>'+l+'</div>'});
+    const treinos = rotinas.filter(r => norm(r.diaSemana || '').startsWith(prefixos[i]));
+    const cls = (f?'ok ':'')+(iso===hj?'hj ':'')+(treinos.length?'tem':'');
+    const conteudo = '<i>'+d.getDate()+'</i><span>'+l+'</span>';
+    const descricao = d.toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'}) + (f ? ', treino concluído' : '');
+    return treinos.length
+      ? '<button type="button" class="'+cls+'" data-treino-dia="'+i+'" aria-label="'+esc(descricao+': '+treinos.map(r=>r.n).join(', '))+'" aria-controls="studentWorkout" aria-pressed="false">'+conteudo+'</button>'
+      : '<div class="'+cls+'" aria-label="'+esc(descricao+', sem treino programado')+'">'+conteudo+'</div>'});
   const ad=aderenciaAluno(me,mesAt());
   const meta=Math.max(1,Math.round(ad.metaMes/4));
   return {n, meta, dias, ad};
@@ -1100,14 +1108,14 @@ function semanaDentroHTML(){
   return '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span class="mu" style="font-size:.78rem">Esta semana</span><b style="font-family:var(--fd);font-size:1.05rem">'+n+' <span class="mu" style="font-weight:400">de '+meta+'</span></b></div>'+
     '<div class="semana" style="margin-top:8px">'+dias.join('')+'</div>';
 }
-// Cabeçalho da tela: só saudação e aderência do mês
-function resumoSemanaHTML(){
+// Acompanhamento e seleção de treino em um único cartão
+function resumoSemanaHTML(treinoHTML = ""){
   const {ad, n, meta} = semanaCalcHTML();
   const nome = esc(((D.perfis[me]||{}).n||'').split(' ')[0]);
   const data = new Date().toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'});
   return '<section class="student-welcome"><div class="greet"><div><span class="student-kicker">SEU ACOMPANHAMENTO</span><p class="greet-ola">Olá, '+nome+'!</p><div class="greet-frase">'+esc(data)+'</div></div>'
     + '<div class="greet-mes"><b>'+ad.pct+'%</b><span>'+ad.treinosMes+'/'+ad.metaMes+' no mês</span></div></div>'
-    + semanaDentroHTML() + '<p class="student-week-message">'+(n>=meta?'Meta semanal concluída. Continue assim!':'Faltam '+(meta-n)+' dia(s) de treino para sua meta semanal.')+'</p></section>';
+    + semanaDentroHTML() + '<p class="student-week-message">'+(n>=meta?'Meta semanal concluída. Continue assim!':'Faltam '+(meta-n)+' dia(s) de treino para sua meta semanal.')+'</p>'+treinoHTML+'</section>';
 }
 
 
@@ -1400,47 +1408,20 @@ function viewA(){
  renderProgressoAnamneseAluno();
  renderHabitos();
 
- if($('resumoSemana')) $('resumoSemana').innerHTML = resumoSemanaHTML();
  const _ds=['dom','seg','ter','qua','qui','sex','sab'][new Date().getDay()];
  const _ehHoje=r=>r.diaSemana&&norm(r.diaSemana).startsWith(_ds);
- const _treinoMarcadoHoje = R.find(_ehHoje);
- const _treinoConcluidoHoje = hist(me).some(w => w.d === hojeIso);
  R.sort((a,b)=>(_ehHoje(b)?1:0)-(_ehHoje(a)?1:0));
 
- const _anamAluno = getAnamneseList(me)[0];
- const _sessoesAluno = _anamAluno && parseInt(_anamAluno.dias) ? parseInt(_anamAluno.dias) : null;
- let _dispHTML = '';
- if(R.length > 0 && _sessoesAluno){
-   if(R.length < _sessoesAluno){
-     _dispHTML = `<div class="card" style="border-left:3px solid var(--wn-tx); margin-bottom:14px; padding:12px 16px">
-       <div style="display:flex; align-items:center; gap:10px">
-         <span style="font-size:1.5rem">📋</span>
-         <div>
-           <b style="color:var(--wn-tx)">${R.length} treino${R.length>1?'s':''} disponível${R.length>1?'is':''} · você treina ${_sessoesAluno}×/semana</b>
-           <div class="mu" style="font-size:0.8rem; margin-top:2px">Faltam ${_sessoesAluno - R.length} treino${(_sessoesAluno - R.length)>1?'s':''} na sua ficha. Fale com seu treinador!</div>
-         </div>
-       </div>
-     </div>`;
-   } else {
-     _dispHTML = `<div style="margin-bottom:10px; display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--ok); font-weight:700">
-       <span>✅</span> ${R.length} treino${R.length>1?'s':''} na ficha · ${_sessoesAluno} sessões/semana — tudo ok!
-     </div>`;
-   }
- }
-
- const _temHoje = R.some(_ehHoje);
- const _heroHTML = (r, rotulo) => {
+ const _treinoHTML = (r, rotulo) => {
+  if(!r) return '';
   const isRun = r.tipo === 'corrida';
   const nEx = (r.ex || []).length;
-  const info = isRun ? 'Corrida' : (nEx + (nEx === 1 ? ' exercício' : ' exercícios'));
-  return '<section class="hero" aria-label="' + esc(rotulo) + '">'
-    + '<div class="hero-meta"><span class="hero-tag">' + esc(rotulo) + '</span><span class="hero-dia">' + esc(r.diaSemana || (isRun ? 'Corrida' : 'Livre')) + '</span></div>'
-    + '<h3 class="hero-nome">' + (isRun ? '🏃 ' : '🏋️ ') + esc(r.n) + '</h3>'
-    + '<p class="hero-sub">' + info + '</p>'
-    + planoSemanaHTML()
-    + '<button class="hero-go" data-r="' + r.id + '">Iniciar treino</button>'
-    + '</section>';
-};
+  return '<div class="student-workout" id="studentWorkout" aria-live="polite">'
+    + '<div class="hero-meta"><span class="hero-tag">'+esc(rotulo)+'</span><span class="hero-dia">'+esc(r.diaSemana || 'Livre')+'</span></div>'
+    + '<h3 class="student-workout-name">'+(isRun?'🏃 ':'🏋️ ')+esc(r.n)+'</h3>'
+    + '<p class="hero-sub">'+(isRun?'Corrida':nEx+(nEx===1?' exercício':' exercícios'))+'</p>'
+    + '<button type="button" class="hero-go" data-r="'+esc(r.id)+'">Iniciar treino</button></div>';
+ };
 const _posterHTML = r => {
   const isRun = r.tipo === 'corrida';
   return '<button class="poster" data-r="' + r.id + '" aria-label="Iniciar ' + esc(r.n) + '">'
@@ -1451,16 +1432,21 @@ const _posterHTML = r => {
 };
  const _hoje = R.filter(_ehHoje);
  const _heroR = _hoje[0] || R[0];
-const _ordem = r => { const i = ['seg','ter','qua','qui','sex','sab','dom'].findIndex(p => norm(r.diaSemana||'').startsWith(p)); return i < 0 ? 9 : i; };
-const _resto = R.filter(x => x !== _heroR).sort((a,b) => _ordem(a) - _ordem(b));
-const _lista = !R.length
+$('rt').innerHTML = !R.length
   ? '<div class="card vazio"><b>Nenhum treino por aqui ainda</b><span class="mu">Assim que seu treinador montar sua ficha, ela aparece nesta tela.</span></div>'
-  : _heroHTML(_heroR, _hoje.length ? 'Treino de hoje' : 'Próximo treino')
-    + (_resto.length ? '<h2>Sua ficha</h2><div class="poster-strip">' + _resto.map(_posterHTML).join('') + '</div>' : '');
-const _lembreteTreinoHTML = _treinoMarcadoHoje && !_treinoConcluidoHoje
-  ? `<div class="card" role="status" style="border-left:3px solid var(--pri); margin-bottom:12px; padding:12px 16px">📅 Hoje é dia de treino: <b>${esc(_treinoMarcadoHoje.n || 'Treino')}</b></div>`
   : '';
-$('rt').innerHTML = _lembreteTreinoHTML + _dispHTML + _lista;
+ if($('resumoSemana')) $('resumoSemana').innerHTML = resumoSemanaHTML(_treinoHTML(_heroR, _hoje.length ? 'Treino de hoje' : 'Próximo treino'));
+ const vincularInicio = () => document.querySelectorAll('#resumoSemana [data-r]').forEach(b => b.onclick = () => iniciarComCheckin(R.find(r => String(r.id) === b.dataset.r)));
+ document.querySelectorAll('[data-treino-dia]').forEach(b => b.onclick = () => {
+   const prefixo = ['seg','ter','qua','qui','sex','sab','dom'][Number(b.dataset.treinoDia)];
+   const treinos = R.filter(r => norm(r.diaSemana || '').startsWith(prefixo));
+   const area = $('studentWorkout');
+   if(!area || !treinos.length) return;
+   area.outerHTML = _treinoHTML(treinos[0], 'Treino selecionado');
+   if(treinos.length > 1) $('studentWorkout').insertAdjacentHTML('beforeend', '<div class="poster-strip">'+treinos.slice(1).map(_posterHTML).join('')+'</div>');
+   document.querySelectorAll('[data-treino-dia]').forEach(d => d.setAttribute('aria-pressed', String(d === b)));
+   vincularInicio();
+ });
 
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.id==b.dataset.r);iniciarComCheckin(r)});
 
@@ -3483,7 +3469,7 @@ function viewC(){
      .concat(reav.map(o => ({u:o.u, tipo:'avaliacao', texto:o.dias === null ? 'Ainda sem avaliação registrada' : 'Reavaliação há ' + o.dias + ' dias', detalhe:'Avaliação'})))
      .filter((item, i, all) => all.findIndex(x => x.u === item.u) === i).slice(0, 8);
    const prioridadeHTML = prioridades.map(item => `<div class="coach-priority-row">
-       <span class="coach-priority-icon ${item.tipo}">${item.tipo==='mensagem'?'💬':item.tipo==='avaliacao'?'📋':'◷'}</span>
+       <span class="coach-priority-icon ${item.tipo}" aria-hidden="true">${item.tipo==='mensagem'?'<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>':item.tipo==='avaliacao'?'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'}</span>
        <span class="coach-priority-main"><b>${esc(D.perfis[item.u].n)}</b><small>${esc(item.texto)}</small></span>
        <span class="coach-priority-kind">${item.detalhe}</span>
        ${item.tipo==='inativo'?`<button class="btn s g coach-contact" aria-label="Chamar ${esc(D.perfis[item.u].n)} pelo WhatsApp" onclick="abrirWhats('${esc(item.u)}','sumiu')">Chamar</button>`:''}

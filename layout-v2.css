@@ -49,6 +49,30 @@ body:not(.is-coach) #app .card.hoje{border-radius:24px;padding:22px}
  #app .templates-heading{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){#app *{scroll-behavior:auto}}
+/* Polimento visual das áreas do aluno e do treinador. */
+body.is-coach #app .coach-page-heading{align-items:center;padding:8px 0 20px;border-bottom:1px solid var(--ln)}
+body.is-coach #app .coach-page-heading p{color:var(--mu);max-width:54ch;line-height:1.55}
+body.is-coach #app .coach-eyebrow{letter-spacing:.11em;font-size:.7rem}
+body.is-coach #app .kpi-card{position:relative;overflow:hidden;transition:transform .18s ease,border-color .18s ease}
+body.is-coach #app .kpi-card::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--pri);opacity:.75}
+body.is-coach #app .kpi-card:hover{transform:translateY(-2px);border-color:#55502c}
+body.is-coach #app .coach-priority-panel,body.is-coach #app .coach-rail-panel{box-shadow:0 12px 32px #0002}
+body.is-coach #app .coach-panel-heading{align-items:center;gap:12px}
+body.is-coach #app .coach-priority-row{border-bottom:1px solid #ffffff0c;padding:12px 0}
+body.is-coach #app .coach-priority-row:last-child{border-bottom:0}
+body.is-coach #app .coach-priority-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#242830;color:#f2ca35;flex:none}
+body.is-coach #app .coach-priority-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body.is-coach #app .coach-priority-icon.mensagem{color:#8db8ff;background:#1d2938}
+body.is-coach #app .coach-priority-icon.avaliacao{color:#b8a1ff;background:#29233a}
+body.is-coach #app .coach-priority-icon.inativo{color:#edbc5c;background:#332b1c}
+body.is-coach #app .coach-sidebar>[data-coach-tab]{transition:background .16s ease,color .16s ease}
+body.is-coach #app .coach-sidebar>[data-coach-tab]:hover:not(.on),body.is-coach #app .coach-mobile-nav>[data-coach-tab]:hover:not(.on){background:#ffffff0b}
+body.is-coach #app .coach-mobile-nav{padding:5px;border:1px solid var(--ln);border-radius:16px}
+body.is-coach #app .coach-mobile-nav>[data-coach-tab]{white-space:nowrap}
+body:not(.is-coach) #app .student-welcome{box-shadow:0 14px 36px #0002}
+body:not(.is-coach) #app .student-workout{animation:studentWorkoutIn .2s ease-out}
+@keyframes studentWorkoutIn{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){body.is-coach #app .kpi-card,body:not(.is-coach) #app .student-workout{transition:none;animation:none}}
 /* Estrutura completa das áreas, mantendo os controles nativos do app. */
 body .top{background:#0d1015;border-bottom:1px solid #292d35;box-shadow:none}
 body .top h1{font-family:var(--fh);font-size:1.2rem;letter-spacing:-.04em}
@@ -126,3 +150,13 @@ body:not(.is-coach) #app .progress-page-heading h2,body:not(.is-coach) #app .ran
 @media(max-width:480px){.profile-heading{gap:12px}.profile-avatar{width:48px;height:48px}.profile-heading .coach-eyebrow{font-size:.6rem}body.is-coach #app .coach-profile>.coach-nav-tabs button{min-width:75px;padding:10px 8px}body.is-coach #app .coach-profile .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}body.is-coach #app .coach-profile .st>div{padding:12px 6px}}
 @media(max-width:780px){body.is-coach #app .coach-dashboard-grid,body.is-coach #app .templates-list{grid-template-columns:1fr}body.is-coach #app .coach-mobile-nav .on{background:var(--pri);color:var(--on-pri)}}
 @media(max-width:380px){#app .student-welcome{padding:18px}#app .student-welcome .greet-ola{font-size:1.5rem}#app .student-welcome .greet-mes{padding:8px}body.is-coach #app .edr{padding:12px}#w .sr{gap:5px;padding:8px;grid-template-columns:30px repeat(3,minmax(0,1fr)) 36px}}
+
+/* Agenda e início de treino integrados ao acompanhamento do aluno. */
+#app .student-welcome .semana>button{display:flex;flex-direction:column-reverse;align-items:center;gap:9px;padding:0;min-width:0;min-height:64px;border:0;background:transparent;box-shadow:none;color:var(--mu);font:inherit;font-size:.75rem;cursor:pointer}
+#app .student-welcome .semana .tem i{border-color:var(--pri)}
+#app .student-welcome .semana [aria-pressed="true"] i{background:var(--pri);color:var(--on-pri)}
+#app .student-welcome .semana>button:focus-visible{outline:2px solid var(--pri);outline-offset:3px;border-radius:8px}
+#app .student-workout{margin-top:18px;padding-top:18px;border-top:1px solid var(--ln)}
+#app .student-workout-name{font-family:var(--fh);font-size:1.25rem;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
+#app .student-workout .hero-meta{flex-wrap:wrap}
+#app .student-workout .hero-go{width:100%;margin-top:16px;min-height:48px}
