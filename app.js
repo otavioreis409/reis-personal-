@@ -3389,10 +3389,10 @@ function htmlRankingCoach(){
     </div>`;
   }).join('') || '<p class="mu">Nenhum grupo criado ainda.</p>';
 
-  return `<h2>Ranking do mês (${esc(mes)})</h2>
-    <div class="card"><h3>Liberar ranking para alunos</h3><div style="margin-top:6px">${liberar}</div></div>
-    <h2>Classificação geral</h2><div class="card">${rk}</div>
-    <h2>Grupos</h2>${grps}`;
+  return `<div class="coach-page-heading"><div><span class="coach-eyebrow">ENGAJAMENTO · ${esc(mes)}</span><h1>Ranking</h1><p>Gerencie a participação e acompanhe os grupos dos alunos.</p></div></div>
+    <div class="coach-ranking-grid"><section class="coach-ranking-panel"><h2>Liberar participação</h2><p class="mu">Escolha quem pode aparecer no ranking.</p><div class="coach-ranking-permissions">${liberar}</div></section>
+    <section class="coach-ranking-panel"><h2>Classificação geral</h2><p class="mu">Pontuação do mês por aluno.</p><div class="coach-ranking-list">${rk}</div></section>
+    <section class="coach-ranking-panel coach-ranking-groups"><h2>Grupos</h2><p class="mu">Disputas criadas pelos alunos.</p><div class="coach-ranking-group-list">${grps}</div></section></div>`;
 }
 
 async function toggleRankingAluno(u, status){
@@ -3454,7 +3454,7 @@ function viewC(){
     <div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}
     <div class="coach-sidebar-foot"><span class="coach-sync-dot"></span> Dados salvos</div>
   </aside>
-  <div class="coach-content">
+  <div class="coach-content coach-content-${coachTab}">
     <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navCoachHTML}</div>`;
 
  if(coachTab === 'inicio' && !open){
@@ -3481,7 +3481,7 @@ function viewC(){
      return treino && treino.d === hojeStr ? {u, treino} : null;
    }).filter(Boolean).slice(0, 3);
    const pendenciasFinanceiras = ids.filter(u => !pagou(u, mesAtual));
-   h += `<div class="coach-page-heading"><div><span class="coach-eyebrow">${dtFull(hojeStr)}</span><h1>Visão geral</h1><p>Acompanhe o que precisa da sua atenção hoje.</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Novo aluno</button></div>
+   h += `<div class="coach-page-heading coach-dashboard-heading"><div><span class="coach-eyebrow">PAINEL DO TREINADOR · ${dtFull(hojeStr)}</span><h1>Visão do dia</h1><p>Veja quem precisa de atenção e acompanhe a rotina da equipe.</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Adicionar aluno</button></div>
     <div class="dashboard-kpi-grid">
       <div class="kpi-card"><span class="mu">Alunos ativos</span><b>${totalAlunos}</b></div>
       <div class="kpi-card"><span class="mu">Treinaram hoje</span><b style="color:var(--pri)">${treinouHoje}</b></div>
@@ -3489,11 +3489,11 @@ function viewC(){
       <div class="kpi-card"><span class="mu">Pendências</span><b style="color:${avisos.length + pendenciasCount + reav.length ? 'var(--wn-tx)' : 'var(--ok)'}">${avisos.length + pendenciasCount + reav.length}</b></div>
     </div>
     <div class="coach-dashboard-grid">
-      <section class="coach-priority-panel"><div class="coach-panel-heading"><div><h2>Prioridades de hoje</h2><p>Alunos que podem precisar da sua atenção</p></div><button class="btn s g" onclick="setCoachTab('alunos')">Ver alunos</button></div>
+      <section class="coach-priority-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Precisa de atenção</h2><p>Mensagens, frequência e avaliações pendentes</p></div><button class="btn s g" onclick="setCoachTab('alunos')">Ver todos</button></div>
         ${prioridadeHTML || '<div class="coach-empty"><b>Tudo em dia</b><span>Nenhuma mensagem, treino atrasado ou reavaliação pendente.</span></div>'}
       </section>
       <aside class="coach-dashboard-rail">
-        <section class="coach-rail-panel"><div class="coach-panel-heading"><h3>Treinaram hoje</h3><span>${treinouHoje}</span></div>
+       <section class="coach-rail-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ATIVIDADE</span><h3>Treinaram hoje</h3></div><span class="coach-count-pill">${treinouHoje}</span></div>
           ${agenda.length ? agenda.map(o=>`<button class="coach-agenda-row" data-c="open" data-id="${esc(o.u)}"><span class="coach-agenda-check">✓</span><span><b>${esc(D.perfis[o.u].n)}</b><small>${esc(o.treino.n || 'Treino concluído')} · ${dt(o.treino.d)}</small></span><span class="coach-row-arrow">›</span></button>`).join('') : '<div class="coach-rail-empty">Os treinos concluídos hoje aparecerão aqui.</div>'}
         </section>
         <section class="coach-rail-panel coach-finance-panel"><div class="coach-panel-heading"><h3>Financeiro do mês</h3><button class="btn s g" onclick="setCoachTab('financeiro')">Abrir</button></div>
@@ -3516,12 +3516,8 @@ function viewC(){
 
  if(coachTab === 'financeiro'){
    h+=`
-    <div class="card" style="border-left: 3px solid var(--pri); margin-bottom: 20px;">
-     <h3 style="color:var(--pri)">💰 Controlo Financeiro (${mesAtual})</h3>
-     <p class="mu" style="margin-top:6px; font-size:0.86rem; line-height:1.5">
-      Recebido: <b style="color:var(--ok)">R$ ${fmt(receitaRecebidaTotal)}</b> de <b style="color:var(--tx)">R$ ${fmt(receitaEsperadaTotal)}</b> previstos · <b style="color:var(--danger)">${pendenciasCount}</b> pendente(s).
-     </p>
-    </div>
+    <div class="coach-page-heading"><div><span class="coach-eyebrow">GESTÃO</span><h1>Financeiro</h1><p>Pagamentos e valores da equipe em ${esc(mesAtual)}.</p></div></div>
+    <div class="coach-finance-summary"><article><span>Recebido</span><b>R$ ${fmt(receitaRecebidaTotal)}</b><small>neste mês</small></article><article><span>Previsto</span><b>R$ ${fmt(receitaEsperadaTotal)}</b><small>valor mensal cadastrado</small></article><article class="${pendenciasCount?'has-pending':''}"><span>Pendentes</span><b>${pendenciasCount}</b><small>alunos para acompanhar</small></article></div>
    `;
 
    if(ids.length){
@@ -3581,17 +3577,17 @@ function viewC(){
  }
 
  if(coachTab === 'alunos'){
+   const alunosAtencao = ids.filter(u => {const ult=hist(u)[0];return (D.avisosCoach&&D.avisosCoach[u])||!ult||!ult.d||Math.floor((Date.parse(hojeStr)-Date.parse(ult.d))/864e5)>=7;}).length;
    h += `
-    <div style="margin-bottom: 12px; display: grid; gap: 8px;">
+    <div class="coach-page-heading coach-students-heading"><div><span class="coach-eyebrow">ACOMPANHAMENTO</span><h1>Alunos</h1><p>${totalAlunos} aluno${totalAlunos===1?'':'s'} na sua equipe · ${alunosAtencao} precisam de atenção</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Adicionar aluno</button></div>
+    <div class="coach-student-filters">
       <input class="t" id="buscaAlunosInput" autocomplete="off" placeholder="🔍 Pesquisar aluno por nome..." value="${esc(filtroAlunosBusca)}" oninput="filtroAlunosBusca=this.value; atualizarListaAlunos()">
-      <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;">
+      <div class="coach-student-filter-chips">
         ${[['todos','Todos'],['hoje','🔔 Treinaram hoje'],['aviso','💬 Com mensagem']].map(([k, t]) =>
           `<button class="muscle-chip ${filtroAlunosStatus===k?'on':''}" onclick="filtroAlunosStatus='${k}'; viewC()">${t}</button>`).join('')}
       </div>
     </div>
-
-    <button class="btn t" style="margin-bottom:16px" data-c="novoAluno">+ Adicionar Novo Aluno</button>
-    <div id="listaAlunos">${htmlListaAlunos()}</div>
+    <div class="coach-student-list" id="listaAlunos">${htmlListaAlunos()}</div>
    `;
  }
 
