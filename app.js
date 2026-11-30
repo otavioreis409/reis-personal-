@@ -192,7 +192,7 @@ let filtroTemplatesBusca = '', filtroTemplatesObjetivo = 'todos', filtroTemplate
 let filtroTemplatesDias = 'todos', filtroTemplatesEquipamento = 'todos';
 let abaTemplatesAtual = 'catalogo', templateExpandido = '';
 // Perfil do aluno (sub-abas) e controle de seções recolhidas
-let profTab = 'resumo', profHistLim = 5;
+let profTab = 'resumo', profHistLim = 5, perfilMesOffset = 0;
 const detAbertos = new Set();
 document.addEventListener('toggle', e => {
   const d = e.target;
@@ -3297,6 +3297,7 @@ function htmlPerfilResumo(u){
       </div>
       <section class="coach-profile-pending"><h3>Pendências</h3>${pendencias.length ? pendencias.join('') : '<p class="coach-profile-clear">Tudo em dia com este aluno.</p>'}</section>
     </section>
+    ${htmlCalendarioFrequenciaAluno(u)}
     <div class="card coach-profile-current">
       <h3>Dados atuais</h3>
       <div class="mu" style="margin-top:6px">
@@ -3319,6 +3320,72 @@ function htmlPerfilResumo(u){
     </div>`;
 }
 
+function htmlCalendarioFrequenciaAluno(u){
+  const base = new Date();
+  base.setDate(1);
+  base.setHours(0,0,0,0);
+  base.setMonth(base.getMonth() + perfilMesOffset);
+  const ano = base.getFullYear(), mes = base.getMonth();
+  const primeiro = new Date(ano, mes, 1), diasNoMes = new Date(ano, mes + 1, 0).getDate();
+  const rotinas = rts(u).filter(r => r.diaSemana && !norm(r.diaSemana).startsWith('livre'));
+  const treinos = hist(u);
+  const diasSemana = ['segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado','domingo'];
+  const inicios = (primeiro.getDay() + 6) % 7;
+  const nomeMes = new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(primeiro);
+  let planejados = 0, concluidos = 0;
+  const celulas = Array.from({length:inicios}, () => '<span class="coach-calendar-empty" aria-hidden="true"></span>');
+  for(let dia=1;dia<=diasNoMes;dia++){
+    const data = new Date(ano,mes,dia), iso = hoje(data.getTime());
+    const diaSemana = diasSemana[(data.getDay()+6)%7];
+    const planejado = rotinas.some(r => norm(r.diaSemana).startsWith(norm(diaSemana)));
+    const concluiu = treinos.some(w => w.d === iso);
+    if(planejado) planejados++;
+    if(concluiu) concluidos++;
+    const classes = ['coach-calendar-day',planejado?'planned':'',concluiu?'completed':''].filter(Boolean).join(' ');
+    const status = [planejado?'treino planejado':'',concluiu?'treino concluído':''].filter(Boolean).join(' e ') || 'sem treino registrado';
+    celulas.push(`<span class="${classes}" aria-label="${dia} de ${nomeMes}: ${status}"><b>${dia}</b>${planejado||concluiu?`<span class="coach-calendar-dots" aria-hidden="true">${planejado?'<i class="plan-dot"></i>':''}${concluiu?'<i class="done-dot"></i>':''}</span>`:''}</span>`);
+  }
+  return `<section class="coach-attendance-calendar" aria-label="Calendário mensal de frequência">
+    <header><div><h3>Frequência mensal</h3><small>${planejados} dias planejados · ${concluidos} dias com treino</small></div>
+      <div class="coach-calendar-controls"><button type="button" aria-label="Mês anterior" data-calendar-shift="-1">‹</button><b>${esc(nomeMes)}</b><button type="button" aria-label="Próximo mês" data-calendar-shift="1">›</button></div>
+    </header>
+    <div class="coach-calendar-grid" role="grid" aria-label="${esc(nomeMes)}">
+      ${['S','T','Q','Q','S','S','D'].map((d,i)=>`<span class="coach-calendar-weekday" role="columnheader" aria-label="${['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'][i]}">${d}</span>`).join('')}
+      ${celulas.join('')}
+    </div>
+    <div class="coach-calendar-legend"><span><i class="plan-dot"></i>Planejado</span><span><i class="done-dot"></i>Concluído</span></div>
+  </section>`;
+}
+
+function htmlComparacaoTreinos(u,r){
+  if(r.tipo === 'corrida') return '';
+  const sessoes = hist(u).filter(w => {
+    if(w.tipo === 'corrida') return false;
+    if(w.rotinaId !== undefined && w.rotinaId !== null) return String(w.rotinaId) === String(r.id);
+    return norm(w.n) === norm(r.n);
+  }).sort((a,b) => String(b.d||'').localeCompare(String(a.d||'')) || Number(b.id||0)-Number(a.id||0));
+  if(sessoes.length < 2) return `<section class="coach-workout-comparison empty"><h3>Comparação de sessões</h3><p>Este treino precisa de duas execuções registradas para comparar cargas e repetições.</p></section>`;
+  const [atual, anterior] = sessoes;
+  const mapaEx = treino => new Map((treino.ex||[]).map(x => [norm(x.e),x]));
+  const exAtual = mapaEx(atual), exAnterior = mapaEx(anterior);
+  const nomes = [...new Set([...(atual.ex||[]).map(x=>norm(x.e)),...(anterior.ex||[]).map(x=>norm(x.e))])];
+  const exPorNome = new Map([...(atual.ex||[]),...(anterior.ex||[])].map(x=>[norm(x.e),x.e]));
+  const mostrarSeries = ex => {
+    const series = ex && Array.isArray(ex.s) ? work(ex.s).filter(s => serieFeita(s) && repsDe(s)>0) : [];
+    return series.length ? series.map(s=>`${fmt(s.kg||0)} kg × ${esc(String(repsDe(s)))}`).join(' · ') : '—';
+  };
+  const linhas = nomes.map(nome => `<article class="coach-workout-compare-row">
+    <b>${esc(exPorNome.get(nome)||nome)}</b>
+    <div><small>Anterior · ${dt(anterior.d)}</small><span>${mostrarSeries(exAnterior.get(nome))}</span></div>
+    <div><small>Mais recente · ${dt(atual.d)}</small><span>${mostrarSeries(exAtual.get(nome))}</span></div>
+  </article>`).join('');
+  const volumeTreino = treino => (treino.ex||[]).reduce((total,x) => total + (Array.isArray(x.s) ? work(x.s).reduce((soma,s) => soma + (Number(s.kg)||0)*repsDe(s),0) : 0),0);
+  const volumeAntigo = volumeTreino(anterior), volumeAtual = volumeTreino(atual);
+  const variacao = volumeAntigo > 0 ? Math.round((volumeAtual/volumeAntigo-1)*100) : null;
+  const volumeResumo = variacao === null ? 'Comparação de volume indisponível' : `Volume ${variacao>0?'+':''}${variacao}% em relação à sessão anterior`;
+  return `<section class="coach-workout-comparison"><header><div><h3>Comparação de sessões</h3><small>${esc(volumeResumo)}</small></div><span>${dt(anterior.d)} → ${dt(atual.d)}</span></header><div class="coach-workout-compare-list">${linhas}</div></section>`;
+}
+
 function htmlPerfilTreinos(u, R){
   if(ed) return '<h2>Rotinas de Treino</h2>' + htmlEditorRotina(u);
   const lista = R.map(r => {
@@ -3330,6 +3397,7 @@ function htmlPerfilTreinos(u, R){
         <span class="mu">▼</span>
       </summary>
       ${progHTML(u, r)}
+      ${htmlComparacaoTreinos(u,r)}
       <div style="margin-top:10px">
         <button class="btn s g" data-c="editR" data-id="${esc(r.id)}">Editar</button>
         <button class="btn s g" data-c="dupR" data-id="${esc(r.id)}">Duplicar</button>
@@ -3633,6 +3701,10 @@ if(open && D.perfis[open]){
  if(coachTab === 'treinos' && !edTpl && !open) atualizarTemplatesBusca();
  $('vt').querySelectorAll('[data-coach-tab]').forEach(btn => {
    btn.onclick = () => setCoachTab(btn.dataset.coachTab);
+ });
+ $('vt').querySelectorAll('[data-calendar-shift]').forEach(btn => btn.onclick = () => {
+   perfilMesOffset += Number(btn.dataset.calendarShift) || 0;
+   viewC();
  });
   $('vt').querySelectorAll('[data-toggle-anamnese]').forEach(b => {
     if(b.type === 'checkbox') b.onchange = () => toggleAnamneseAluno(b.dataset.toggleAnamnese,b.checked);
@@ -4243,8 +4315,8 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='delAluno'){
   abrirModalConfirmarExclusaoAluno(id);
  }
- else if(c==='open'){ open=id; ed=null; profTab='resumo'; profHistLim=5; }
- else if(c==='back'){ open=null; ed=null; profTab='resumo'; profHistLim=5; }
+ else if(c==='open'){ open=id; ed=null; profTab='resumo'; profHistLim=5; perfilMesOffset=0; }
+ else if(c==='back'){ open=null; ed=null; profTab='resumo'; profHistLim=5; perfilMesOffset=0; }
  else if(c==='setTipoEd'){
   const novoTipo = b.dataset.tipo;
   if(ed.tipo !== novoTipo){

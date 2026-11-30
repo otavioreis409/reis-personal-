@@ -213,6 +213,35 @@ body.is-coach #app .coach-profile-alert.message>span{color:var(--pri)}
 body.is-coach #app .coach-profile-alert.attention>span,body.is-coach #app .coach-profile-alert.review>span{color:var(--wn-tx)}
 body.is-coach #app .coach-profile-clear{margin:0;color:var(--mu);font-size:.78rem}
 body.is-coach #app .coach-profile-current{margin-top:0}
+body.is-coach #app .coach-attendance-calendar,body.is-coach #app .coach-workout-comparison{margin:0 0 14px;padding:15px;border:1px solid var(--ln);border-radius:16px;background:var(--card)}
+body.is-coach #app .coach-attendance-calendar>header,body.is-coach #app .coach-workout-comparison>header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+body.is-coach #app .coach-attendance-calendar h3,body.is-coach #app .coach-workout-comparison h3{margin:0 0 4px;font-size:.9rem}
+body.is-coach #app .coach-attendance-calendar header small,body.is-coach #app .coach-workout-comparison header small{color:var(--mu);font-size:.7rem}
+body.is-coach #app .coach-calendar-controls{display:flex;align-items:center;gap:7px}
+body.is-coach #app .coach-calendar-controls>b{min-width:112px;text-align:center;font-size:.73rem;text-transform:capitalize}
+body.is-coach #app .coach-calendar-controls>button{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--ln);border-radius:9px;background:var(--bg2);color:var(--tx);font-size:1.1rem;cursor:pointer}
+body.is-coach #app .coach-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+body.is-coach #app .coach-calendar-weekday{display:grid;place-items:center;min-height:22px;color:var(--mu);font-size:.63rem;font-weight:700}
+body.is-coach #app .coach-calendar-empty{min-height:40px}
+body.is-coach #app .coach-calendar-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:40px;border:1px solid transparent;border-radius:10px;background:var(--bg2);color:var(--mu2);font-size:.72rem}
+body.is-coach #app .coach-calendar-day.planned{border-color:color-mix(in srgb,var(--pri) 55%,transparent);color:var(--tx)}
+body.is-coach #app .coach-calendar-day.completed{background:color-mix(in srgb,var(--ok) 16%,var(--bg2));color:var(--tx)}
+body.is-coach #app .coach-calendar-day.completed.planned{border-color:var(--ok)}
+body.is-coach #app .coach-calendar-dots{display:flex;gap:3px;min-height:5px}
+body.is-coach #app .coach-calendar-dots i,body.is-coach #app .coach-calendar-legend i{display:inline-block;width:5px;height:5px;border-radius:50%}
+body.is-coach #app .coach-calendar-dots .plan-dot,body.is-coach #app .coach-calendar-legend .plan-dot{background:var(--pri)}
+body.is-coach #app .coach-calendar-dots .done-dot,body.is-coach #app .coach-calendar-legend .done-dot{background:var(--ok)}
+body.is-coach #app .coach-calendar-legend{display:flex;gap:14px;margin-top:10px;color:var(--mu);font-size:.67rem}
+body.is-coach #app .coach-calendar-legend span{display:flex;align-items:center;gap:5px}
+body.is-coach #app .coach-workout-comparison{margin-top:12px;background:var(--bg2)}
+body.is-coach #app .coach-workout-comparison>header>span{color:var(--mu);font-size:.68rem;white-space:nowrap}
+body.is-coach #app .coach-workout-comparison.empty p{margin:0;color:var(--mu);font-size:.75rem;line-height:1.45}
+body.is-coach #app .coach-workout-compare-list{display:grid;gap:7px}
+body.is-coach #app .coach-workout-compare-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 8px;padding:9px 0;border-top:1px solid var(--ln)}
+body.is-coach #app .coach-workout-compare-row>b{grid-column:1/-1;font-size:.76rem}
+body.is-coach #app .coach-workout-compare-row>div{display:grid;gap:3px;min-width:0}
+body.is-coach #app .coach-workout-compare-row small{color:var(--mu);font-size:.63rem}
+body.is-coach #app .coach-workout-compare-row>div>span{font-size:.68rem;line-height:1.45;overflow-wrap:anywhere}
 body #app .cooper-repeat-test{width:auto;margin:8px 0 10px}
 body.is-coach #app .coach-content-financeiro .coach-finance-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
 body.is-coach #app .coach-finance-summary article{display:grid;gap:7px;min-width:0;padding:18px;border:1px solid var(--ln);border-radius:18px;background:var(--card)}
@@ -254,6 +283,14 @@ body.is-coach #app .coach-content-dados .coach-tools-panel>button{min-height:46p
  body.is-coach #app .coach-ranking-groups{grid-column:auto}
 }
 @media(max-width:480px){
+ body.is-coach #app .coach-attendance-calendar,body.is-coach #app .coach-workout-comparison{padding:12px}
+ body.is-coach #app .coach-calendar-grid{gap:3px}
+ body.is-coach #app .coach-calendar-day{min-height:36px;border-radius:8px;font-size:.66rem}
+ body.is-coach #app .coach-calendar-empty{min-height:36px}
+ body.is-coach #app .coach-calendar-controls{gap:4px}
+ body.is-coach #app .coach-calendar-controls>b{min-width:96px;font-size:.68rem}
+ body.is-coach #app .coach-workout-comparison>header{align-items:flex-start}
+ body.is-coach #app .coach-workout-comparison>header>span{font-size:.62rem}
  body.is-coach #app .coach-content-alunos .coach-add-student{width:100%}
  body.is-coach #app .coach-content-financeiro .coach-finance-summary{grid-template-columns:1fr 1fr}
  body.is-coach #app .coach-finance-summary article:last-child{grid-column:1/-1}
