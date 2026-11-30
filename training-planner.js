@@ -116,6 +116,21 @@ function planExerciseHTML(x,i,r) {
     ${old?`<details class="plan-note"><summary>Última execução · ${esc(previous.d)}</summary><p>${(old.s||[]).filter(serieFeita).map(s=>`${esc(String(s.kg||0))} kg × ${esc(String(s.rf??s.r))} · RPE ${esc(String(s.rpef||'—'))}`).join('<br>')}</p><p>${esc(old.nota||'Sem observações')}</p></details>`:''}
   </div></details>`;
 }
+function planLastExecutionHTML(x) {
+  if(!planState.student||!x.e)return '';
+  const previous=hist(planState.student).find(w=>w.ex?.some(e=>norm(e.e)===norm(x.e)&&(e.s||[]).some(planHasRecordedSet)));
+  const old=previous?.ex.find(e=>norm(e.e)===norm(x.e)&&(e.s||[]).some(planHasRecordedSet));
+  if(!old)return '<p class="mu plan-history-empty">Ainda não há execução registrada deste exercício para este aluno.</p>';
+  return `<details class="plan-note"><summary>Comparar com última execução · ${esc(previous.d||'')}</summary><p class="mu">Prescrição atual à esquerda; registro do aluno à direita. Carga é a registrada no treino.</p><table class="review-series"><thead><tr><th>Série</th><th>Prescrição atual</th><th>Última execução</th></tr></thead><tbody>${Array.from({length:Math.max(x.s?.length||0,old.s.length)},(_,i)=>{const current=x.s?.[i],done=old.s[i];return `<tr><td>${i+1}</td><td>${current?esc(String(current.kg??0))+' kg × '+esc(String(current.r||'—'))+(current.rpe?' · RPE '+esc(String(current.rpe)):''):'—'}</td><td>${done&&planHasRecordedSet(done)?esc(String(done.kg??0))+' kg × '+esc(String(done.rf!==undefined&&done.rf!==''?done.rf:'não informado'))+' · RPE '+esc(String(done.rpef||'não informado')):'Não registrada'}</td></tr>`;}).join('')}</tbody></table>${old.nota?'<p>'+esc(old.nota)+'</p>':''}</details>`;
+}
+function planPickerResults(){
+  const picker=planState.picker;
+  const matches=BANCO_EXER.map((x,i)=>({x,i})).filter(({x})=>norm(x.n+' '+(x.m||'')).includes(norm(picker.query||'')));
+  return `<p class="mu">${picker.ids.length} selecionado(s) · ordem de seleção: ${picker.ids.map(i=>esc(BANCO_EXER[i]?.n||'')).join(' → ')||'nenhum'}</p>${matches.map(({x,i})=>`<label class="plan-check plan-picker-item"><input type="checkbox" data-plan-scope="pick-ex" data-plan-field="selected" data-i="${i}" ${picker.ids.includes(i)?'checked':''}><span>${esc(x.n)}<small>${esc(x.m||'')}</small></span></label>`).join('')||'<p>Nenhum exercício encontrado.</p>'}`;
+}
+function planPickerHTML(){
+  return `<section class="planner plan-simple"><h2>Adicionar exercícios</h2><p class="mu">Marque na ordem em que devem entrar no treino. Você pode pesquisar sem perder a seleção.</p>${planField('Buscar por nome ou músculo','pick-search','query',planState.picker.query)}<div class="plan-picker-results" id="planPickerResults">${planPickerResults()}</div><div class="plan-savebar">${planButton('cancel-picker','Cancelar')}${planButton('confirm-picker','Adicionar selecionados')}</div></section>`;
+}
 function planSimpleExerciseHTML(x,i,r){
   const attrs=`data-x="${i}"`,series=x.s||[];
   return `<article class="simple-ex ${x.liga?'linked':''}">
@@ -125,14 +140,17 @@ function planSimpleExerciseHTML(x,i,r){
     </div>
     <div class="simple-ex-toolbar"><span class="mu">${x.liga?'Ligado ao exercício anterior · ':''}${r.tipo==='corrida'?'Bloco de corrida':series.length+' séries'}</span><div>${planButton('move-up','↑',attrs+' aria-label="Mover exercício '+(i+1)+' para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover exercício '+(i+1)+' para baixo"')}${planButton('remove-ex','Remover',attrs)}</div></div>
     ${r.tipo==='corrida'?`<div class="planner-grid">${planField('Distância ou tempo','exercise','dist',x.dist||'','text',attrs)}${planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs)}</div>`:`
+    <details class="plan-note"><summary>Preencher séries rapidamente</summary><p class="mu">Define repetições para todas as séries. Cargas, esforço e tipos existentes são mantidos; novas séries começam sem carga.</p><div class="planner-grid">${planField('Quantidade de séries','quick','count',planState.quick?.[i]?.count??series.length,'number',attrs+' min="1" max="30"')}${planField('Repetições ou tempo','quick','reps',planState.quick?.[i]?.reps??series[0]?.r??'10','text',attrs)}${planField('Descanso em segundos','quick','rest',planState.quick?.[i]?.rest??x.descanso??90,'number',attrs+' min="0"')}</div>${planButton('quick-series','Aplicar às séries',attrs)}</details>
     <div class="simple-series-head" aria-hidden="true"><span>Série</span><span>Carga · kg</span><span>Reps / tempo</span><span>RPE</span><span></span></div>
     ${series.map((st,si)=>{const a=attrs+` data-s="${si}"`;return `<div class="simple-series-row"><span class="simple-series-number">${si+1}${st.t==='A'?' · A':st.t==='D'?' · D':''}</span>${planField('Carga da série '+(si+1),'series','kg',st.kg,'number',a+' min="0" step="0.5"')}${planField('Repetições ou tempo da série '+(si+1),'series','r',st.r,'text',a)}${planField('RPE da série '+(si+1),'series','rpe',st.rpe,'number',a+' min="1" max="10" step="0.5"')}${planButton('remove-series','×',a+' aria-label="Remover série '+(si+1)+'"')}</div>`;}).join('')}
     <div class="simple-series-actions"><div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${series.length>1?planButton('repeat-series','Copiar 1ª para as demais',attrs):''}</div>${planField('Descanso · segundos','exercise','descanso',x.descanso??90,'number',attrs+' min="0" step="1"')}</div>`}
+    <div data-history-x="${i}">${r.tipo==='corrida'?'':planLastExecutionHTML(x)}</div>
     <label class="simple-note">Observação para o aluno<input class="t" data-plan-scope="exercise" data-plan-field="instrucao" ${attrs} value="${esc(x.instrucao||'')}" placeholder="Opcional"></label>
   </article>`;
 }
 function planEditorHTML(){
   const s=planState;
+  if(s.picker)return planPickerHTML();
   if(s.review)return planReviewHTML();
   if(s.advanced)return `<div class="planner">${planButton('simple-editor','← Voltar à montagem simples')}</div>`+planAdvancedEditorHTML();
   const m=planCurrentModel(),r=planCurrentRoutine(),single=m.rotinas.length===1;
@@ -147,7 +165,7 @@ function planEditorHTML(){
     <div class="simple-section-heading"><h3>Exercícios</h3>${planButton('advanced-editor','Configurações adicionais')}</div>
     <p class="simple-help">Preencha as séries abaixo. Carga e esforço podem ser ajustados para cada aluno.</p>
     ${planExercises().map((x,i)=>planSimpleExerciseHTML(x,i,r)).join('')||'<div class="simple-empty">Adicione um exercício para começar a montar o treino.</div>'}
-    ${planButton('add-ex',r.tipo==='corrida'?'＋ Adicionar bloco':'＋ Adicionar exercício')}
+    <div class="planner-actions">${planButton('add-ex',r.tipo==='corrida'?'＋ Adicionar bloco':'＋ Adicionar exercício')}${r.tipo!=='corrida'?planButton('open-picker','Adicionar da biblioteca'):''}</div>
     <datalist id="planExerciseList">${BANCO_EXER.map(x=>`<option value="${esc(x.n)}">${esc(x.m||'')}</option>`).join('')}</datalist>
     <footer class="simple-save"><span class="mu" role="status" data-plan-status>Rascunho · ainda não liberado</span><div class="planner-actions">${planButton('save-draft','Salvar rascunho')}${planButton('review',s.kind==='model'?'Revisar modelo':'Revisar treino')}</div></footer>
   </fieldset></section>`;
@@ -339,6 +357,9 @@ function planHandleInput(event) {
   const field=el.dataset.planField,value=el.type==='checkbox'?el.checked:el.value;
   if(scope==='filter'){planFilters[field]=value;const out=$('planLibraryResults');if(out)out.innerHTML=planLibraryCards();return;}
   if(!planState)return;
+  if(scope==='pick-search'){planState.picker.query=value;$('planPickerResults').innerHTML=planPickerResults();return;}
+  if(scope==='pick-ex'){if(event.type!=='change')return;const ids=planState.picker.ids,i=Number(el.dataset.i);if(value&&!ids.includes(i))ids.push(i);if(!value)planState.picker.ids=ids.filter(n=>n!==i);$('planPickerResults').innerHTML=planPickerResults();return;}
+  if(scope==='quick'){planState.quick||={};planState.quick[el.dataset.x]||={};planState.quick[el.dataset.x][field]=value;return;}
   if(scope==='recipient'){const set=new Set(planState.students);value?set.add(el.dataset.id):set.delete(el.dataset.id);planState.students=[...set];return;}
   const r=planCurrentRoutine(),x=r.semanas[planState.wi].ex[Number(el.dataset.x)];
   if(scope==='simple-model'){const m=planCurrentModel();m.n=value;if(m.rotinas.length===1)m.rotinas[0].n=value;}
@@ -360,6 +381,7 @@ function planHandleInput(event) {
   else if(scope==='selection'){const set=new Set(planState.selected);value?set.add(Number(el.dataset.x)):set.delete(Number(el.dataset.x));planState.selected=[...set];}
   else if(scope==='batch')planState[field==='rest'?'batchRest':'batchRpe']=value;
   planState.review=false;planSaveDraft();
+  if(event.type==='change'&&(scope==='series'||(scope==='exercise'&&field==='e'))){const box=document.querySelector('[data-history-x="'+el.dataset.x+'"]');if(box){const wasOpen=!!box.querySelector('details[open]');box.innerHTML=planLastExecutionHTML(x);if(wasOpen&&box.querySelector('details'))box.querySelector('details').open=true;}}
   if(event.type==='change'&&(scope==='selection'||(scope==='exercise'&&field==='liga')||(scope==='routine'&&field==='tipo')))planRender();
 }
 window.addEventListener('beforeunload',()=>{if(planState)planSaveDraft();});
@@ -369,6 +391,9 @@ document.addEventListener('click',async event=>{
   try{await planAction(b.dataset.plan,b.dataset);}catch(error){mostrarAviso(error.message||'Não foi possível concluir.');}
 });
 async function planAction(action,d={}) {
+  if(action==='open-picker'){planState.picker={query:'',ids:[]};planRender();return;}
+  if(action==='cancel-picker'){delete planState.picker;planRender();return;}
+  if(action==='confirm-picker'){const selected=planState.picker.ids.map(i=>BANCO_EXER[i]).filter(Boolean);if(!selected.length){mostrarAviso('Selecione pelo menos um exercício.');return;}selected.forEach(item=>{const x=novoEx();Object.assign(x,{e:item.n,m:item.m||'',v:item.v||''});planExercises().push(x);});delete planState.picker;planSaveDraft();planRender();return;}
   if(action==='library-tab'){planFilters.source=d.id;planFilters.favorite=false;planRender();return;}
   if(action==='new-model'){planOpenModel();return;}
   if(action==='edit-model'||action==='copy-model'){planOpenModel(d.id,action==='copy-model');return;}
@@ -438,6 +463,7 @@ async function planAction(action,d={}) {
       const block=montarBlocos(ex).find(b=>b.xis.includes(i));const dest=m.rotinas[target];if(dest.tipo!==r.tipo){mostrarAviso('Escolha uma sessão da mesma modalidade.');return;}
       const wi=Math.min(s.wi,dest.semanas.length-1);dest.semanas[wi].ex.push(...planClone(block.xis.map(j=>ex[j])));
     }
+    else if(action==='quick-series'){const q=s.quick?.[i]||{},count=Number(q.count??x.s.length),reps=String(q.reps??x.s[0]?.r??'10').trim(),rest=Number(q.rest??x.descanso??90);if(!Number.isInteger(count)||count<1||count>30||!reps||!Number.isFinite(rest)||rest<0){mostrarAviso('Informe de 1 a 30 séries, repetições e descanso válido.');return;}if(count<x.s.length&&!confirm('Reduzir para '+count+' séries? As séries excedentes serão removidas do rascunho.'))return;x.s=Array.from({length:count},(_,j)=>({...planClone(x.s[j]||novaSerie()),r:reps}));x.descanso=rest;delete s.quick;}
     else if(action==='add-series')x.s.push(novaSerie());
     else if(action==='remove-series')x.s.splice(Number(d.s),1);
     else if(action==='repeat-series'&&x.s.length){const {kg,r:reps,rpe,rir}=x.s[0];x.s.slice(1).forEach(st=>Object.assign(st,{kg,r:reps,rpe,rir}));}
@@ -450,5 +476,5 @@ async function planAction(action,d={}) {
     }
     else if(action==='restore-version'){const version=r.versoes[Number(d.i)];if(!version)return;const restored=planRoutine(version.ficha);restored.id=r.id;restored.versoes=r.versoes;m.rotinas[s.ri]=restored;s.wi=0;s.selected=[];}
   }
-  planSaveDraft();planRender();
+  delete planState.quick;planSaveDraft();planRender();
 }

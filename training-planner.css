@@ -137,3 +137,5 @@
 .plan-review .plan-savebar{position:static;margin-top:24px;border:0;border-top:1px solid var(--ln);border-radius:0;padding:16px 0}
 .plan-review .plan-savebar>span{font-size:.8rem;color:var(--mu)}
 @media(max-width:600px){.review-ex{padding:12px}.review-series{font-size:.8rem}.review-series th,.review-series td{padding:9px 3px}.plan-review .plan-savebar{display:block}.plan-review .plan-savebar .planner-actions{display:grid;grid-template-columns:1fr 1fr}}
+
+.plan-picker-results{max-height:60vh;overflow:auto;margin:16px 0}.plan-picker-item{padding:12px;border-bottom:1px solid var(--ln);gap:12px!important}.plan-picker-item small{display:block;color:var(--mu);margin-top:4px}.plan-history-empty{font-size:.75rem}.plan-simple [data-plan="add-ex"]{width:auto}

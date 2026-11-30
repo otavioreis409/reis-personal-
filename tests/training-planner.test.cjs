@@ -101,3 +101,28 @@ test('preview escapes untrusted names and keeps RIR and instructions',()=>{
 test('no Gemini execution surface remains in shipped app',()=>{
   for(const file of ['app.js','index.html','training-planner.js'])assert.doesNotMatch(fs.readFileSync(path.join(root,file),'utf8'),/gerarTreinoComGemini|modalIA|abrirIA|generativelanguage|GEMINI_MODELO/);
 });
+
+test('bulk selection keeps chosen order and creates independent series',async()=>{
+  const e=environment();e.run("BANCO_EXER.push({n:'Remada',m:'Costas'});planOpenModel();planState.picker={query:'',ids:[1,0]}");
+  await e.run("planAction('confirm-picker')");
+  assert.deepEqual(e.json('planExercises().map(x=>x.e)'),['Remada','Supino']);
+  e.run('planExercises()[0].s[0].kg=50');
+  assert.equal(e.run('planExercises()[1].s[0].kg'),0);
+  assert.equal(e.run('writes.length'),0);
+});
+test('quick series preserves loads and effort, adds unloaded series and rejects invalid counts',async()=>{
+  const e=environment();e.run("D.templates.t=fixture();planOpenModel('t');planState.quick={0:{count:3,reps:'12',rest:60}}");
+  await e.run("planAction('quick-series',{x:'0'})");
+  assert.equal(e.run('planExercises()[0].s[0].kg'),20);
+  assert.equal(e.run('planExercises()[0].s[0].rpe'),'8');
+  assert.equal(e.run('planExercises()[0].s[2].kg'),0);
+  assert.deepEqual(e.json('planExercises()[0].s.map(s=>s.r)'),['12','12','12']);
+  assert.equal(e.run('planExercises()[0].descanso'),60);
+  e.run('planState.quick={0:{count:0}}');await e.run("planAction('quick-series',{x:'0'})");
+  assert.equal(e.run('planExercises()[0].s.length'),3);
+});
+test('comparison skips unperformed sessions and never presents target reps as actual',()=>{
+  const e=environment();e.run("planOpenRoutine('a',fixture());D.treinos.a={h:[{d:'recent',ex:[{e:'Supino',s:[{r:'10'}]}]},{d:'older',ex:[{e:'Supino',s:[{kg:25,r:'10',rf:'8',rpef:'9'},{kg:20,r:'10',done:true}],nota:'<script>bad</script>'}]}]}");
+  const html=e.run('planLastExecutionHTML(planExercises()[0])');
+  assert.match(html,/older/);assert.doesNotMatch(html,/recent/);assert.match(html,/25 kg × 8/);assert.match(html,/não informado/);assert.doesNotMatch(html,/<script>/);
+});
