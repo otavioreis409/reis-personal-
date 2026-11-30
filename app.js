@@ -3174,6 +3174,14 @@ function htmlListaAlunos(){
 }
 function atualizarListaAlunos(){ $('listaAlunos').innerHTML = htmlListaAlunos(); }
 
+let coachPriorityFilter = 'todos';
+const coachPriorityDeferred = new Map();
+const priorityKey = u => 'reis:acompanhamento:' + currentUser?.id + ':' + u;
+function priorityDeferredUntil(u){
+  try { return localStorage.getItem(priorityKey(u)) || coachPriorityDeferred.get(priorityKey(u)) || ''; }
+  catch { return coachPriorityDeferred.get(priorityKey(u)) || ''; }
+}
+
 function exEditorHTML(x, i, tpl){
   const exList = tpl ? (edTpl && edTpl.ex) : (ed && ed.ex);
   let blocoAtualTam = 1;
@@ -3205,6 +3213,7 @@ function exEditorHTML(x, i, tpl){
       <button class="x" data-c="rmS" data-ex="${i}" data-si="${si}" style="color:var(--danger); padding:4px 8px">✕</button>
     </div>`).join('')}
     <button class="btn g" style="margin-top:6px; padding:6px 12px; min-height:34px; font-size:0.78rem" data-c="addS" data-ex="${i}">+ Adicionar Série</button>
+    ${tpl || !x.s?.length ? '' : `<button class="btn s g" data-c="repeatSeries" data-ex="${i}" ${x.s.length < 2 ? 'disabled' : ''}>Repetir primeira série</button>`}
     <button class="x" data-c="rmE" data-i="${i}" style="margin-top:12px; color:var(--danger); display:block">Remover exercício</button>
   </div>`;
 }
@@ -3247,6 +3256,7 @@ function htmlEditorRotina(u){
     DIAS_SEMANA.map(d=>'<option value="'+d+'" '+(ed.diaSemana===d?'selected':'')+'>'+d+'</option>').join('')+
     '</select>';
 
+  h += '<div class="routine-workspace"><div class="routine-exercises">';
   if(isRunEd){
     if(pacesCoach){
       h += `<div style="background:var(--bg2); padding:10px; border-radius:12px; margin-bottom:10px; font-size:0.82rem">
@@ -3267,7 +3277,16 @@ function htmlEditorRotina(u){
     h += (migrarLiga(ed.ex), ed.ex).map((x,i)=>exEditorHTML(x,i,false)).join('')+
     '<button class="btn g" style="margin-top:10px" data-c="addE">+ Exercício</button>';
   }
-  h += '<div style="margin-top:12px"><button class="btn s" data-c="saveR">Salvar rotina</button><button class="btn s g" data-c="cancelR">Cancelar</button></div></div>';
+  const recente = hist(u).find(w => ed.rid != null && (w.tipo === 'corrida') === isRunEd &&
+    (w.rotinaId != null ? ed.rid != null && String(w.rotinaId) === String(ed.rid) : ed.n && norm(w.n) === norm(ed.n)));
+  const linhas = recente && !isRunEd ? (recente.ex || []).map(x => {
+    const series = work(x.s || []).filter(serieFeita);
+    return series.length ? `<li><b>${esc(x.e)}</b><br>${series.map(s => `${fmt(Number(s.kg)||0)} kg × ${repsDe(s)}${s.rpef ? ' · RPE '+esc(String(s.rpef)) : ''}`).join('<br>')}</li>` : '';
+  }).join('') : '';
+  h += `</div><aside class="routine-reference"><h3>Resumo da ficha</h3>
+    <p class="mu">${ed.ex.length} ${isRunEd ? 'bloco(s)' : 'exercício(s) · '+ed.ex.reduce((n,x)=>n+work(x.s||[]).length,0)+' série(s) de trabalho'}</p>
+    <h3>Última execução</h3>${recente ? `<p class="mu">${esc(dt(recente.d))}</p>${linhas ? '<ul>'+linhas+'</ul>' : ''}` : '<p class="mu">Nenhuma execução desta rotina.</p>'}
+    </aside></div><div class="routine-savebar"><span class="mu" role="status" data-routine-status>Em edição</span><div><button class="btn s" data-c="saveR">Salvar rotina</button><button class="btn s g" data-c="cancelR">Cancelar</button></div></div></div>`;
   return h;
 }
 
@@ -3558,14 +3577,20 @@ function viewC(){
    const prioridades = avisos.map(u => ({u, tipo:'mensagem', texto:String(D.avisosCoach[u].texto).slice(0, 90), detalhe:'Mensagem nova'}))
      .concat(parados.map(o => ({u:o.u, tipo:'inativo', texto:o.dias === null ? 'Ainda não treinou' : 'Sem treinar há ' + o.dias + ' dias', detalhe:'Acompanhamento'})))
      .concat(reav.map(o => ({u:o.u, tipo:'avaliacao', texto:o.dias === null ? 'Ainda sem avaliação registrada' : 'Reavaliação há ' + o.dias + ' dias', detalhe:'Avaliação'})))
-     .filter((item, i, all) => all.findIndex(x => x.u === item.u) === i).slice(0, 8);
-   const prioridadeHTML = prioridades.map(item => `<div class="coach-priority-row">
+     .filter(item => item.tipo !== 'inativo' || priorityDeferredUntil(item.u) <= hojeStr);
+   const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['inativo','Frequência'],['avaliacao','Avaliações']];
+   const filtros = tiposPrioridade.map(([tipo,nome]) => `<button class="btn s g" data-c="filterPriority" data-id="${tipo}" aria-pressed="${coachPriorityFilter === tipo}">${nome}</button>`).join('');
+   const prioridadeHTML = prioridades.filter(item => coachPriorityFilter === 'todos' || item.tipo === coachPriorityFilter).map(item => `<div class="coach-priority-row">
        <span class="coach-priority-icon ${item.tipo}" aria-hidden="true">${item.tipo==='mensagem'?'<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>':item.tipo==='avaliacao'?'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'}</span>
        <span class="coach-priority-main"><b>${esc(D.perfis[item.u].n)}</b><small>${esc(item.texto)}</small></span>
        <span class="coach-priority-kind">${item.detalhe}</span>
        ${item.tipo==='inativo'?`<button class="btn s g coach-contact" aria-label="Chamar ${esc(D.perfis[item.u].n)} pelo WhatsApp" onclick="abrirWhats('${esc(item.u)}','sumiu')">Chamar</button>`:''}
-       ${item.tipo==='avaliacao' && D.anamneseHabilitada && D.anamneseHabilitada[item.u]?`<button class="btn s t coach-contact" aria-label="Liberar avaliação para ${esc(D.perfis[item.u].n)}" onclick="toggleAnamneseAluno('${esc(item.u)}', true)">Liberar</button>`:''}
-       <button class="btn s g coach-open" aria-label="Abrir cadastro de ${esc(D.perfis[item.u].n)}" data-c="open" data-id="${esc(item.u)}">Abrir</button>
+       <div class="coach-priority-actions">
+       ${item.tipo==='avaliacao'?`<button class="btn s t coach-contact" data-toggle-anamnese="${esc(item.u)}" data-toggle-anamnese-value="true">Liberar avaliação</button>`:''}
+       ${item.tipo === 'inativo' ? `<button class="btn s g" data-c="deferPriority" data-id="${esc(item.u)}">Lembrar amanhã</button>` : ''}
+       ${item.tipo === 'mensagem' ? `<button class="btn s g" data-c="readPriority" data-id="${esc(item.u)}">Marcar lida</button>` : ''}
+       <button class="btn s g coach-open" aria-label="Abrir cadastro de ${esc(D.perfis[item.u].n)}" data-c="open" data-id="${esc(item.u)}" data-profile-tab="${item.tipo === 'mensagem' ? 'chat' : item.tipo === 'avaliacao' ? 'avaliacoes' : 'resumo'}">Abrir</button>
+       </div>
      </div>`).join('');
    const agenda = ids.map(u => {
      const treino = hist(u)[0];
@@ -3577,11 +3602,12 @@ function viewC(){
       <div class="kpi-card"><span class="mu">Alunos ativos</span><b>${totalAlunos}</b></div>
       <div class="kpi-card"><span class="mu">Treinaram hoje</span><b style="color:var(--pri)">${treinouHoje}</b></div>
       <div class="kpi-card"><span class="mu">Adesão média</span><b style="color:var(--ok)">${mediaAderencia}%</b></div>
-      <div class="kpi-card"><span class="mu">Pendências</span><b style="color:${avisos.length + pendenciasCount + reav.length ? 'var(--wn-tx)' : 'var(--ok)'}">${avisos.length + pendenciasCount + reav.length}</b></div>
+      <div class="kpi-card"><span class="mu">Para acompanhar</span><b>${new Set(prioridades.map(item => item.u)).size}</b></div>
     </div>
     <div class="coach-dashboard-grid">
       <section class="coach-priority-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Precisa de atenção</h2><p>Mensagens, frequência e avaliações pendentes</p></div><button class="btn s g" onclick="setCoachTab('alunos')">Ver todos</button></div>
-        ${prioridadeHTML || '<div class="coach-empty"><b>Tudo em dia</b><span>Nenhuma mensagem, treino atrasado ou reavaliação pendente.</span></div>'}
+        <div class="coach-priority-filters" role="group" aria-label="Filtrar pendências">${filtros}</div>
+        ${prioridadeHTML || '<div class="coach-empty"><b>Nenhuma pendência neste filtro</b></div>'}
       </section>
       <aside class="coach-dashboard-rail">
        <section class="coach-rail-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ATIVIDADE</span><h3>Treinaram hoje</h3></div><span class="coach-count-pill">${treinouHoje}</span></div>
@@ -3773,6 +3799,10 @@ async function salvarTemplateEditado(){
  if(d.ed) T[d.ed] = t.value;
  else if(d.sf !== undefined) T.ex[d.ex].s[d.s][d.sf] = t.value;
  else if(d.f !== undefined && d.ex !== undefined) T.ex[d.ex][d.f] = t.value;
+ if(T === ed && (d.ed || d.sf !== undefined || d.f !== undefined)){
+   const status = $('vt').querySelector('[data-routine-status]');
+   if(status) status.textContent = 'Alterações não salvas';
+ }
 }));
 
 // Listener global para exclusão unitária de histórico
@@ -4315,7 +4345,17 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='delAluno'){
   abrirModalConfirmarExclusaoAluno(id);
  }
- else if(c==='open'){ open=id; ed=null; profTab='resumo'; profHistLim=5; perfilMesOffset=0; }
+ else if(c==='filterPriority') coachPriorityFilter = id;
+ else if(c==='readPriority'){ await limparAvisoCoach(id); return; }
+ else if(c==='deferPriority'){
+  const amanha = new Date();
+  amanha.setDate(amanha.getDate() + 1);
+  const key = priorityKey(id), data = hoje(amanha.getTime());
+  coachPriorityDeferred.set(key, data);
+  try { localStorage.setItem(key, data); } catch {}
+  mostrarAviso('O alerta volta amanhã neste navegador.');
+ }
+ else if(c==='open'){ open=id; ed=null; profTab=b.dataset.profileTab || 'resumo'; profHistLim=5; perfilMesOffset=0; }
  else if(c==='back'){ open=null; ed=null; profTab='resumo'; profHistLim=5; perfilMesOffset=0; }
  else if(c==='setTipoEd'){
   const novoTipo = b.dataset.tipo;
@@ -4328,7 +4368,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='newRRun'){ ed={rid:null, tipo:'corrida', n:'', diaSemana:'Segunda-feira', ex:[novoExRun('Aquecimento', '10 min', 'Z1')]}; profTab='treinos'; }
  else if(c==='editR'){
   const r=rts(u).find(x=>String(x.id)===id);
-  ed={rid:r.id, tipo:r.tipo||'musculacao', n:r.n, diaSemana:r.diaSemana||'Segunda-feira', ex:r.ex.map(x=>({
+  ed={rid:r.id, tipo:r.tipo||'musculacao', n:r.n, diaSemana:r.diaSemana||'Segunda-feira', ex:r.ex.map(x=>r.tipo === 'corrida' ? {...x} : ({
     e: x.e,
     v: x.v || '',
     ...(x.liga !== undefined ? {liga: !!x.liga} : {grupo: x.grupo || ''}),
@@ -4357,6 +4397,12 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='addE') (open ? ed : edTpl).ex.push(novoEx());
  else if(c==='ligar'){ const E = (open ? ed : edTpl).ex[b.dataset.ex]; E.liga = !E.liga; }
  else if(c==='addS') (open ? ed : edTpl).ex[b.dataset.ex].s.push(novaSerie());
+ else if(c==='repeatSeries'){
+  const series = ed?.ex[b.dataset.ex]?.s;
+  if(!series || series.length < 2) return;
+  const {kg, r, rpe} = series[0];
+  series.slice(1).forEach(serie => Object.assign(serie, {kg, r, rpe}));
+ }
  else if(c==='rmS') (open ? ed : edTpl).ex[b.dataset.ex].s.splice(b.dataset.si, 1);
  else if(c==='addERun') ed.ex.push(novoExRun());
  else if(c==='rmE') (open ? ed : edTpl).ex.splice(i,1);
@@ -4373,7 +4419,14 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   open=u; view();
  }
  else if(c==='saveR'){
-  if(!ed.n.trim()) return;
+  const status = $('vt').querySelector('[data-routine-status]');
+  if(!ed.n.trim() || !ed.ex.some(x => x.e.trim())){
+    if(status) status.textContent = 'Informe o nome da rotina e adicione pelo menos um exercício ou bloco.';
+    return;
+  }
+  b.disabled = true;
+  if(status) status.textContent = 'Salvando…';
+  try {
   const dSemana = ed.diaSemana || 'Segunda-feira';
   if(ed.tipo === 'corrida'){
     const ex = ed.ex.filter(x=>x.e.trim()).map(x=>({
@@ -4405,6 +4458,11 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     if(!await saveR(ed.rid?rts(u).map(x=>x.id===ed.rid?r:x):[...rts(u),r])) return;
   }
   ed=null;
+  mostrarAviso('Rotina salva.');
+  } finally {
+    b.disabled = false;
+    if(status && ed) status.textContent = 'Alterações não salvas';
+  }
  }
  else if(c==='cm'){
   const w=b.dataset.w;

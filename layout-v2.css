@@ -1,4 +1,18 @@
 /* Apresentação v2. Mantém IDs, eventos, dados e regras do aplicativo. */
+#app .coach-priority-filters,#app .coach-priority-actions{display:flex;flex-wrap:wrap;gap:6px}
+#app .coach-priority-filters{margin:12px 0}
+#app .coach-priority-filters [aria-pressed="true"]{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+body.is-coach #app .coach-content-inicio .coach-priority-row:has(.coach-priority-actions){grid-template-columns:38px minmax(0,1fr) auto}
+#app .coach-priority-actions{grid-column:2/-1}
+#app .routine-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,28%);gap:18px;align-items:start}
+#app .routine-exercises{min-width:0}
+#app .routine-reference{background:var(--bg2);border:1px solid var(--ln);border-radius:14px;padding:16px;overflow-wrap:anywhere}
+#app .routine-reference h3{margin:0 0 6px}
+#app .routine-reference h3:not(:first-child){margin-top:16px}
+#app .routine-reference ul{padding-inline-start:20px;margin-bottom:0}
+#app .routine-reference li+li{margin-top:10px}
+#app .routine-savebar{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--card);border-top:1px solid var(--ln);padding:10px 0;margin-top:12px}
+@media(max-width:800px){#app .routine-workspace{grid-template-columns:minmax(0,1fr)}}
 body.is-coach #app,
 body:not(.is-coach) #app{--card:#191b20;--bg2:#14161b;--ln:#2b2e35;--mu:#b0b5c0}
 #app h1,#app h2,#app h3{font-family:var(--fh);letter-spacing:-.035em}
