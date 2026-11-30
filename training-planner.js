@@ -115,7 +115,43 @@ function planExerciseHTML(x,i,r) {
     ${old?`<details class="plan-note"><summary>Última execução · ${esc(previous.d)}</summary><p>${(old.s||[]).filter(serieFeita).map(s=>`${esc(String(s.kg||0))} kg × ${esc(String(s.rf??s.r))} · RPE ${esc(String(s.rpef||'—'))}`).join('<br>')}</p><p>${esc(old.nota||'Sem observações')}</p></details>`:''}
   </div></details>`;
 }
-function planEditorHTML() {
+function planSimpleExerciseHTML(x,i,r){
+  const attrs=`data-x="${i}"`,series=x.s||[];
+  return `<article class="simple-ex ${x.liga?'linked':''}">
+    <div class="simple-ex-heading"><span class="simple-number">${i+1}</span>
+      <label class="simple-ex-name"><span class="sr-only">Exercício ${i+1}</span><input class="t" data-plan-scope="exercise" data-plan-field="e" ${attrs} value="${esc(x.e||'')}" placeholder="Nome do exercício" list="planExerciseList"></label>
+      ${planButton('search-ex','Buscar',attrs+' aria-label="Buscar exercício '+(i+1)+' na biblioteca"')}
+    </div>
+    <div class="simple-ex-toolbar"><span class="mu">${x.liga?'Ligado ao exercício anterior · ':''}${r.tipo==='corrida'?'Bloco de corrida':series.length+' séries'}</span><div>${planButton('move-up','↑',attrs+' aria-label="Mover exercício '+(i+1)+' para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover exercício '+(i+1)+' para baixo"')}${planButton('remove-ex','Remover',attrs)}</div></div>
+    ${r.tipo==='corrida'?`<div class="planner-grid">${planField('Distância ou tempo','exercise','dist',x.dist||'','text',attrs)}${planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs)}</div>`:`
+    <div class="simple-series-head" aria-hidden="true"><span>Série</span><span>Carga · kg</span><span>Reps / tempo</span><span>RPE</span><span></span></div>
+    ${series.map((st,si)=>{const a=attrs+` data-s="${si}"`;return `<div class="simple-series-row"><span class="simple-series-number">${si+1}${st.t==='A'?' · A':st.t==='D'?' · D':''}</span>${planField('Carga da série '+(si+1),'series','kg',st.kg,'number',a+' min="0" step="0.5"')}${planField('Repetições ou tempo da série '+(si+1),'series','r',st.r,'text',a)}${planField('RPE da série '+(si+1),'series','rpe',st.rpe,'number',a+' min="1" max="10" step="0.5"')}${planButton('remove-series','×',a+' aria-label="Remover série '+(si+1)+'"')}</div>`;}).join('')}
+    <div class="simple-series-actions"><div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${series.length>1?planButton('repeat-series','Copiar 1ª para as demais',attrs):''}</div>${planField('Descanso · segundos','exercise','descanso',x.descanso??90,'number',attrs+' min="0" step="1"')}</div>`}
+    <label class="simple-note">Observação para o aluno<input class="t" data-plan-scope="exercise" data-plan-field="instrucao" ${attrs} value="${esc(x.instrucao||'')}" placeholder="Opcional"></label>
+  </article>`;
+}
+function planEditorHTML(){
+  const s=planState;
+  if(s.review)return planReviewHTML();
+  if(s.advanced)return `<div class="planner">${planButton('simple-editor','← Voltar à montagem simples')}</div>`+planAdvancedEditorHTML();
+  const m=planCurrentModel(),r=planCurrentRoutine(),single=m.rotinas.length===1;
+  s.ri ||=0;s.wi ||=0;s.selected ||= [];
+  return `<section class="planner plan-simple"><fieldset ${planBusy?'disabled':''}>
+    <header class="simple-heading"><div><span class="coach-eyebrow">${s.kind==='model'?'MODELO DE TREINO':'TREINO DO ALUNO'}</span><h2>${s.kind==='model'?'Montar modelo':'Montar treino'}</h2>${s.student?'<p class="mu">'+esc(D.perfis[s.student]?.n||s.student)+'</p>':''}</div>${planButton('close','Voltar')}</header>
+    ${s.kind==='apply'?`<div class="planner-tabs">${s.students.filter(u=>!s.done?.includes(u)).map(u=>planButton('student',esc(D.perfis[u]?.n||u),`data-id="${esc(u)}" aria-pressed="${u===s.student}"`)).join('')}</div>`:''}
+    ${!single?`<div class="planner-tabs">${m.rotinas.map((rt,i)=>planButton('session',esc(rt.n||'Treino '+(i+1)),`data-i="${i}" aria-pressed="${i===s.ri}"`)).join('')}</div>`:''}
+    <div class="simple-basics">${s.kind==='model'&&single?planField('Nome do modelo','simple-model','n',m.n):planField('Nome do treino','routine','n',r.n)}${planSelect('Dia da semana','routine','diaSemana',r.diaSemana,DIAS_SEMANA)}</div>
+    ${s.kind==='apply'?planSelect('Aplicar como','routine','substitui',r.substitui||'',[['','Adicionar novo treino'],...rts(s.student).map(rt=>[rt.id,'Substituir: '+rt.n])]):''}
+    ${r.semanas.length>1?`<div class="simple-week">${planSelect('Semana em edição','simple-week','index',s.wi,r.semanas.map((_,i)=>[i,'Semana '+(i+1)]))}</div>`:''}
+    <div class="simple-section-heading"><h3>Exercícios</h3>${planButton('advanced-editor','Configurações adicionais')}</div>
+    <p class="simple-help">Preencha as séries abaixo. Carga e esforço podem ser ajustados para cada aluno.</p>
+    ${planExercises().map((x,i)=>planSimpleExerciseHTML(x,i,r)).join('')||'<div class="simple-empty">Adicione um exercício para começar a montar o treino.</div>'}
+    ${planButton('add-ex',r.tipo==='corrida'?'＋ Adicionar bloco':'＋ Adicionar exercício')}
+    <datalist id="planExerciseList">${BANCO_EXER.map(x=>`<option value="${esc(x.n)}">${esc(x.m||'')}</option>`).join('')}</datalist>
+    <footer class="simple-save"><span class="mu" role="status" data-plan-status>Rascunho · ainda não liberado</span><div class="planner-actions">${planButton('save-draft','Salvar rascunho')}${planButton('review',s.kind==='model'?'Revisar modelo':'Revisar treino')}</div></footer>
+  </fieldset></section>`;
+}
+function planAdvancedEditorHTML() {
   const s=planState,m=planCurrentModel(),r=planCurrentRoutine();
   s.ri ||= 0;s.wi ||=0;s.selected ||= [];
   if(s.review) return planReviewHTML();
@@ -300,7 +336,9 @@ function planHandleInput(event) {
   if(!planState)return;
   if(scope==='recipient'){const set=new Set(planState.students);value?set.add(el.dataset.id):set.delete(el.dataset.id);planState.students=[...set];return;}
   const r=planCurrentRoutine(),x=r.semanas[planState.wi].ex[Number(el.dataset.x)];
-  if(scope==='model')planCurrentModel()[field]=value;
+  if(scope==='simple-model'){const m=planCurrentModel();m.n=value;if(m.rotinas.length===1)m.rotinas[0].n=value;}
+  else if(scope==='simple-week'){planState.wi=Number(value);planState.selected=[];planSaveDraft();if(event.type==='change')planRender();return;}
+  else if(scope==='model')planCurrentModel()[field]=value;
   else if(scope==='routine') {
     if(field==='tipo'&&r.tipo!==value) {
       if(event.type==='input')return;
@@ -365,6 +403,8 @@ async function planAction(action,d={}) {
     s.kind='apply';s.copies={};s.students.forEach(u=>{s.copies[u]=planClone(s.model);s.copies[u].rotinas.forEach((r,i)=>{delete r.id;delete r.versoes;delete r.deliveryId;if(s.update){const matches=rts(u).filter(old=>old.modeloOrigem===s.id&&old.modeloSessao===i);if(matches.length===1)r.substitui=matches[0].id;}});});s.student=s.students[0];s.ri=s.wi=0;s.selected=[];s.done=[];
   } else if(action==='close'){planSaveDraft();planState=null;ed=null;edTpl=null;planRender();return;}
   else if(action==='save-draft'){planSaveDraft();return;}
+  else if(action==='advanced-editor'){s.advanced=true;}
+  else if(action==='simple-editor'){s.advanced=false;}
   else if(action==='commit'){await planCommit();return;}
   else if(action==='review'){s.review=true;}
   else if(action==='back-edit'){s.review=false;if(s.kind==='apply'&&s.done.includes(s.student)){s.student=s.students.find(u=>!s.done.includes(u));s.ri=s.wi=0;}}

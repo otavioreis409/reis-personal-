@@ -1,4 +1,47 @@
 .planner { --plan-line: var(--ln, #343434); }
+.plan-simple{max-width:960px;margin:0 auto;padding:0 0 32px}
+.plan-simple .simple-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin:0 0 24px}
+.plan-simple h2{font-size:1.6rem;margin:6px 0}.plan-simple h3{font-size:1.05rem;margin:0}
+.plan-simple .simple-basics{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:16px;margin-bottom:24px}
+.plan-simple .simple-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 6px}
+.plan-simple .simple-help{font-size:.8rem;color:var(--mu);margin:0 0 18px}
+.plan-simple .simple-ex{padding:20px;border:1px solid var(--ln);border-radius:14px;background:var(--bg2);margin-bottom:18px}
+.plan-simple .simple-ex.linked{border-left:3px solid var(--pri)}
+.plan-simple .simple-ex-heading{display:flex;align-items:center;gap:10px}.plan-simple .simple-ex-name{flex:1;min-width:0}
+.plan-simple .simple-number{color:var(--pri);font-weight:800;min-width:22px;text-align:center}
+.plan-simple .simple-ex-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 16px;font-size:.75rem}
+.plan-simple .simple-ex-toolbar>div{display:flex;gap:6px}.plan-simple .simple-ex-toolbar .btn{min-height:34px;padding:5px 10px;font-size:.75rem}
+.plan-simple .simple-series-head,.plan-simple .simple-series-row{display:grid;grid-template-columns:44px minmax(80px,1fr) minmax(110px,1.4fr) minmax(60px,.7fr) 36px;gap:10px;align-items:center}
+.plan-simple .simple-series-head{color:var(--mu);font-size:.72rem;padding:0 0 8px}
+.plan-simple .simple-series-row{margin:0 0 8px}
+.plan-simple .simple-series-row label{font-size:0;gap:0}
+.plan-simple .simple-series-row input{font-size:.9rem;min-height:42px;padding:8px 10px;border-radius:8px}
+.plan-simple .simple-series-number{color:var(--mu);font-size:.8rem;text-align:center}
+.plan-simple .simple-series-row .btn{width:36px;min-height:40px;padding:4px;background:transparent;border-color:transparent;color:var(--mu);font-size:1.1rem}
+.plan-simple .simple-series-actions{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0 18px}
+.plan-simple .simple-series-actions>label{max-width:160px;font-size:.75rem}
+.plan-simple .simple-series-actions .btn{font-size:.78rem}
+.plan-simple .simple-note{font-size:.75rem;color:var(--mu)}
+.plan-simple .simple-note input{margin-top:2px;font-size:.85rem}
+.plan-simple [data-plan="add-ex"]{width:100%;border-style:dashed;min-height:50px;background:transparent}
+.plan-simple .simple-save{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-top:20px;margin-top:20px;border-top:1px solid var(--ln)}
+.plan-simple .simple-save>span{font-size:.75rem}
+.plan-simple [data-plan="review"]{background:var(--pri);border-color:var(--pri);color:#111}
+.plan-simple [data-plan="advanced-editor"]{background:none;border-color:transparent;color:var(--mu);font-size:.75rem;padding:6px 0}
+.plan-simple .simple-empty{padding:30px 12px;text-align:center;color:var(--mu)}
+.plan-simple .simple-week{max-width:220px;margin:12px 0}
+@media(max-width:600px){
+ .plan-simple .simple-basics{grid-template-columns:1fr;gap:12px;margin-bottom:16px}
+ .plan-simple .simple-ex{padding:12px;margin-bottom:14px}
+ .plan-simple .simple-series-head,.plan-simple .simple-series-row{grid-template-columns:26px minmax(0,1fr) minmax(0,1.25fr) minmax(0,.75fr) 28px;gap:6px}
+ .plan-simple .simple-series-row input{padding:7px 5px;font-size:.85rem}
+ .plan-simple .simple-series-row .btn{width:28px;padding:0}
+ .plan-simple .simple-series-head{font-size:.65rem}
+ .plan-simple .simple-series-actions{align-items:flex-start;gap:6px}
+ .plan-simple .simple-series-actions>label{max-width:100%;width:100%}
+ .plan-simple .simple-save{display:block}.plan-simple .simple-save .planner-actions{display:grid;grid-template-columns:1fr 1fr}
+ .plan-simple .simple-ex-heading{gap:6px}.plan-simple .simple-ex-heading .btn{padding:8px;font-size:.8rem}
+}
 .planner fieldset { border:0; padding:0; margin:0; min-width:0; }
 .planner-header,.planner-actions,.planner-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0; }
 .planner-header { justify-content:space-between; }
