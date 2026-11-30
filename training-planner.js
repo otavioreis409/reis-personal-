@@ -1,0 +1,401 @@
+/* Editor de prescrições. Os rascunhos são locais e nunca entram em rotinas liberadas. */
+let planState = null, planBusy = false;
+const planFilters = { text:'', source:'all', folder:'', objective:'', level:'', days:'', equipment:'', favorite:false };
+const planClone = value => JSON.parse(JSON.stringify(value));
+const planId = () => crypto.randomUUID();
+const planNum = value => Number(String(value ?? '').replace(',', '.'));
+const planHasRecordedSet = s => s.done === true || (s.rf !== undefined && s.rf !== '' && String(s.rf) !== '0');
+const planButton = (action, text, attrs='') => `<button type="button" class="btn s g" data-plan="${action}" ${attrs}>${text}</button>`;
+function planField(label, scope, field, value='', type='text', extra='') {
+  return `<label>${esc(label)}<input class="t" type="${type}" data-plan-scope="${scope}" data-plan-field="${field}" value="${esc(String(value ?? ''))}" ${extra}></label>`;
+}
+function planSelect(label, scope, field, value, options, extra='') {
+  return `<label>${esc(label)}<select class="t" data-plan-scope="${scope}" data-plan-field="${field}" ${extra}>${options.map(o => { const [v,n] = Array.isArray(o) ? o : [o,o]; return `<option value="${esc(String(v))}" ${String(v)===String(value)?'selected':''}>${esc(String(n))}</option>`; }).join('')}</select></label>`;
+}
+function planRoutine(r={}) {
+  const copy = planClone(r);
+  copy.n ||= ''; copy.tipo ||= 'musculacao'; copy.diaSemana ||= 'Segunda-feira';
+  copy.ex ||= []; copy.semanas = copy.semanas?.length ? copy.semanas : [{ex:planClone(copy.ex)}];
+  copy.semanas.forEach(w => { w.ex ||= []; migrarLiga(w.ex); w.ex.forEach(x=>{if(copy.tipo!=='corrida'){x.descanso ??= 90;x.s ||= [];} }); });
+  return copy;
+}
+function planModel(t={}) {
+  return {...planClone(t), n:t.n || '', rotinas:(t.rotinas?.length ? t.rotinas : [t]).map(planRoutine)};
+}
+function planCurrentModel() { return planState.kind==='apply' ? planState.copies[planState.student] : planState.model; }
+function planCurrentRoutine() { return planCurrentModel().rotinas[planState.ri || 0]; }
+function planExercises() { return planCurrentRoutine().semanas[planState.wi || 0].ex; }
+function planDraftKey() { return 'reis:planner:v1:' + currentUser?.id; }
+function planReadDrafts() { try { return JSON.parse(localStorage.getItem(planDraftKey()) || '{}'); } catch { return {}; } }
+function planDraftId(s=planState) { return s.kind==='routine' ? 'routine:'+s.student+':'+(s.model.rotinas[0].id || s.model.rotinas[0].rid || 'new') : s.kind+':'+(s.id || 'new'); }
+function planSaveDraft() {
+  if(!planState || !currentUser || !coachView) return false;
+  try {
+    const drafts=planReadDrafts();
+    const {editor,...draft}=planState;
+    drafts[planDraftId()]={...planClone(draft),review:false,savedAt:new Date().toISOString()};
+    localStorage.setItem(planDraftKey(),JSON.stringify(drafts));
+    const status=document.querySelector('[data-plan-status]'); if(status) status.textContent='Rascunho salvo neste navegador';
+    return true;
+  } catch { const status=document.querySelector('[data-plan-status]'); if(status) status.textContent='Não foi possível salvar o rascunho neste navegador. Mantenha esta tela aberta.'; return false; }
+}
+function planRemoveDraft() { try { const drafts=planReadDrafts(); delete drafts[planDraftId()]; localStorage.setItem(planDraftKey(),JSON.stringify(drafts)); } catch {} }
+function planDraftList(student) {
+  const entries=Object.entries(planReadDrafts()).filter(([,s])=>!student || s.student===student);
+  return entries.length ? `<details class="plan-note"><summary>Rascunhos neste navegador (${entries.length})</summary>${entries.map(([id,s])=>`<div class="planner-actions"><span>${esc(s.model?.n || s.copies?.[s.student]?.n || 'Montagem')} · ${esc(s.savedAt?.slice(0,16).replace('T',' ') || '')}</span>${planButton('restore','Retomar',`data-id="${esc(id)}"`)}${planButton('discard','Descartar',`data-id="${esc(id)}"`)}</div>`).join('')}</details>` : '';
+}
+function planOpenRoutine(u, editor) {
+  if(planState?.kind!=='routine' || planState.editor!==editor || planState.student!==u) {
+    if(planState) planSaveDraft();
+    const r=planRoutine(editor); r.id=editor.rid || editor.id; delete r.rid;
+    planState={kind:'routine',student:u,model:{n:r.n,rotinas:[r]},ri:0,wi:0,selected:[],review:false,editor};
+  }
+  return planEditorHTML();
+}
+function planOpenModel(id, duplicate=false) {
+  if(planState) planSaveDraft();
+  const raw=id ? obterTemplate(id) : {n:'Novo modelo',ex:[]};
+  if(!raw) return;
+  planState={kind:'model',id:duplicate?null:id,model:planModel(raw),ri:0,wi:0,selected:[],review:false};
+  if(duplicate){planState.model.n+=' (cópia)'; delete planState.model.origemCatalogo;}
+  open=null; ed=null; edTpl=null; coachTab='treinos'; viewC();
+}
+function planLibraryHTML() {
+  if(planState && ['model','apply','choose'].includes(planState.kind)) return planState.kind==='choose' ? planChooseHTML() : planEditorHTML();
+  return `<section class="planner"><div class="planner-header"><div><span class="coach-eyebrow">BIBLIOTECA DE TREINOS</span><h2>Modelos e programas</h2><p class="mu">Organize suas sessões, adapte para cada aluno e revise antes de liberar.</p></div>${planButton('new-model','＋ Criar modelo ou programa')}</div>${planDraftList()}${htmlModelosRecentes()}
+    <div class="planner-grid">${planField('Buscar nome, exercício ou pasta','filter','text',planFilters.text)}${planSelect('Origem','filter','source',planFilters.source,[['all','Todos'],['mine','Meus modelos'],['catalog','Catálogo']])}${planField('Pasta','filter','folder',planFilters.folder)}${planSelect('Objetivo','filter','objective',planFilters.objective,['','Geral','Hipertrofia','Força','Condicionamento'])}${planSelect('Nível','filter','level',planFilters.level,['','Iniciante','Intermediário','Avançado'])}${planSelect('Dias por semana','filter','days',planFilters.days,['',1,2,3,4,5,6,7])}${planSelect('Equipamento','filter','equipment',planFilters.equipment,['','Academia','Casa · peso corporal/elástico'])}<label class="plan-check"><input type="checkbox" data-plan-scope="filter" data-plan-field="favorite" ${planFilters.favorite?'checked':''}>Somente favoritos</label></div>
+    <div id="planLibraryResults">${planLibraryCards()}</div></section>`;
+}
+function planLibraryCards() {
+  const mine=Object.entries(D.templates||{}).map(([id,t])=>({id,t,mine:true}));
+  const catalog=(window.CATALOGO_TREINOS_PRONTOS||[]).map(t=>({id:idTemplateCatalogo(t.id),t:templateDoCatalogo(t),mine:false}));
+  const f=planFilters;
+  const entries=[...mine,...catalog].filter(({t,mine})=>{
+    const ex=(t.rotinas||[t]).flatMap(r=>(r.semanas||[{ex:r.ex}]).flatMap(w=>w.ex||[]));
+    const text=[t.n,t.resumo,t.pasta,t.objetivo,t.nivel,t.equipamentos,...ex.map(x=>x.e)].join(' ');
+    return (!f.text||norm(text).includes(norm(f.text)))&&(!f.folder||norm(t.pasta||'').includes(norm(f.folder)))&&(!f.favorite||t.favorito)&&(!f.objective||t.objetivo===f.objective)&&(!f.level||t.nivel===f.level)&&(!f.days||String(t.dias)===f.days)&&(!f.equipment||t.equipamentos===f.equipment)&&(f.source==='all'||(f.source==='mine'&&mine)||(f.source==='catalog'&&!mine));
+  }).sort((a,b)=>Number(!!b.t.favorito)-Number(!!a.t.favorito));
+  return `<p class="mu">${entries.length} modelo(s)</p><div class="plan-list">${entries.map(({id,t,mine})=>`<article class="plan-card"><h3>${t.favorito?'★ ':''}${esc(t.n)}</h3><p class="mu">${esc(t.resumo||'Modelo de treino')}<br>${esc([t.pasta,t.objetivo,t.nivel,t.equipamentos,t.dias?t.dias+' dias/semana':''].filter(Boolean).join(' · '))}</p><p>${t.rotinas?.length||1} sessão(ões)</p><details><summary>Prévia completa</summary>${planPreview(planModel(t))}</details><div class="planner-actions">${planButton('apply-model','Adaptar para aluno(s)',`data-id="${esc(id)}"`)}${planButton(mine?'edit-model':'copy-model',mine?'Editar':'Salvar uma cópia',`data-id="${esc(id)}"`)}${mine?planButton('copy-model','Duplicar',`data-id="${esc(id)}"`)+planButton('favorite',t.favorito?'☆ Desfavoritar':'★ Favoritar',`data-id="${esc(id)}"`)+planButton('delete-model','Excluir',`data-id="${esc(id)}"`):''}</div></article>`).join('')||'<p>Nenhum modelo corresponde aos filtros.</p>'}</div>`;
+}
+function planStats(ex) {
+  const groups={}; let warmup=0,workSets=0,seconds=0;
+  for(const x of ex) {
+    if(!x.s) continue;
+    const group=x.m || BANCO_EXER.find(b=>norm(b.n)===norm(x.e))?.m || 'Sem classificação';
+    for(const s of x.s) { if(s.t==='A') warmup++; else {workSets++;groups[group]=(groups[group]||0)+1;} seconds+=40+Math.max(0,planNum(x.descanso)||0); }
+    seconds+=60;
+  }
+  return {groups,warmup,workSets,minutes:Math.ceil(seconds/60)};
+}
+function planStatsHTML(routines, week=0) {
+  const stats=planStats(routines.flatMap(r=>(r.semanas?.[week]||r.semanas?.[0]||r).ex||[]));
+  return `<p><b>${stats.workSets}</b> séries de trabalho · ${stats.warmup} de aquecimento</p>${Object.entries(stats.groups).map(([g,n])=>`<div>${esc(g)}: <b>${n}</b></div>`).join('')}<p class="mu">Tempo estimado: ${stats.minutes} min. Usa 40 s por série, o descanso prescrito e 1 min por troca. Corrida não incluída. Contagem pelo grupo principal, sem somar músculos secundários.</p>`;
+}
+function planPreview(model) {
+  return model.rotinas.map(r=>`<section class="plan-preview"><h4>${esc(r.n||'Sessão sem nome')} · ${esc(r.diaSemana)}</h4><p>${r.inicio?'Início: '+esc(r.inicio):''} ${r.fim?' · Fim: '+esc(r.fim):''} ${r.revisao?' · Revisão: '+esc(r.revisao):''}</p>${(r.semanas||[{ex:r.ex||[]}]).map((w,wi)=>`<details ${wi===0?'open':''}><summary>Semana ${wi+1}</summary><ol>${w.ex.map(x=>`<li><b>${x.liga?'↳ ':''}${esc(x.e)}</b>${r.tipo==='corrida'?` · ${esc(x.dist)} · ${esc(x.zona)}`:`<br>${(x.s||[]).map(s=>`${s.t==='A'?'Aquecimento':s.t==='D'?'Redução':'Trabalho'}: ${esc(String(s.kg??0))} kg × ${esc(s.r||'?')} ${s.rpe?'· RPE '+esc(s.rpe):''} ${s.rir!==''&&s.rir!=null?'· RIR '+esc(String(s.rir)):''}`).join('<br>')}<br>Descanso: ${esc(String(x.descanso??90))} s`}${x.instrucao?'<p>'+esc(x.instrucao)+'</p>':''}${x.alternativas?.length?'<p>Alternativas autorizadas: '+x.alternativas.map(a=>esc(a.e)).join(', ')+'</p>':''}</li>`).join('')}</ol>${r.tipo==='corrida'?'':planStatsHTML([{ex:w.ex}])}</details>`).join('')}</section>`).join('');
+}
+function planContextHTML(u) {
+  if(!u) return '<p class="mu">Modelo reutilizável. As cargas e alternativas podem ser adaptadas por aluno antes de liberar.</p>';
+  const a=getAnamneseList(u)[0]||{}, p=D.perfis[u]||{};
+  return `<h3>${esc(p.n||'Aluno')}</h3><dl><dt>Objetivo</dt><dd>${esc(a.obj||'Não informado')}</dd><dt>Disponibilidade</dt><dd>${esc(a.dias||'—')} dias · ${esc(a.tempo||'—')} min/sessão</dd><dt>Limitações relatadas</dt><dd>${esc(a.dor||'Não informado')}</dd><dt>Equipamentos</dt><dd>${esc(planCurrentRoutine().equipamentos||p.equipamentos||'Não informado')}</dd></dl>`;
+}
+function planExerciseHTML(x,i,r) {
+  const attrs=`data-x="${i}"`;
+  const exInput=(label,key,value,type='text',extra='')=>planField(label,'exercise',key,value,type,attrs+' '+extra);
+  const previous=planState.student?hist(planState.student).find(w=>w.ex?.some(e=>norm(e.e)===norm(x.e))):null;
+  const old=previous?.ex.find(e=>norm(e.e)===norm(x.e));
+  return `<article class="plan-ex ${x.liga?'linked':''}"><div class="planner-header"><label class="plan-check"><input type="checkbox" data-plan-scope="selection" data-x="${i}" ${planState.selected?.includes(i)?'checked':''}>Exercício ${i+1}</label><div class="planner-actions">${planButton('move-up','↑',attrs+' aria-label="Mover exercício para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover exercício para baixo"')}${planButton('duplicate-ex','Duplicar',attrs)}${planButton('copy-block','Copiar bloco para sessão',attrs)}${planButton('remove-ex','Remover',attrs)}</div></div>
+    <div class="planner-grid">${planButton('search-ex','Buscar / cadastrar na biblioteca',attrs)}${exInput('Exercício (busque ou digite)','e',x.e,'text','list="planExerciseList"')}${r.tipo==='corrida'?exInput('Distância ou tempo','dist',x.dist)+planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs):exInput('Grupo principal','m',x.m||BANCO_EXER.find(b=>norm(b.n)===norm(x.e))?.m||'')+exInput('Vídeo','v',x.v||'','url')+exInput('Descanso após este exercício (s)','descanso',x.descanso??90,'number','min="0" step="1"')}</div>
+    ${r.tipo==='corrida'?'':`${i?`<label class="plan-check"><input type="checkbox" data-plan-scope="exercise" data-plan-field="liga" ${attrs} ${x.liga?'checked':''}>Ligar ao anterior (bi-set / tri-set)</label>`:''}${x.liga?'<p class="mu">Use 0 s nos primeiros exercícios e o descanso entre rodadas no último exercício do bloco.</p>':''}
+      ${(x.s||[]).map((s,si)=>{const a=attrs+` data-s="${si}"`;return `<div class="plan-series">${planSelect('Série '+(si+1),'series','t',s.t||'',['',['A','Aquecimento'],['T','Trabalho'],['D','Redução']],a)}${planField('Carga (kg)','series','kg',s.kg,'number',a+' min="0" step="0.5"')}${planField('Repetições / tempo','series','r',s.r,'text',a)}${planField('RPE alvo','series','rpe',s.rpe,'number',a+' min="1" max="10" step="0.5"')}${planField('RIR alvo','series','rir',s.rir,'number',a+' min="0" max="10" step="0.5"')}${planButton('remove-series','×',a+' aria-label="Remover série"')}</div>`;}).join('')}
+      <div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${planButton('repeat-series','Repetir primeira série',attrs)}</div>
+      <details class="plan-note"><summary>Progressão de carga</summary><div class="planner-grid">${planSelect('Regra','progression','enabled',x.progressao?.enabled?'yes':'no',[['no','Sem sugestão'],['yes','Sugerir para revisão']],attrs)}${planField('Incremento (kg)','progression','incremento',x.progressao?.incremento??1,'number',attrs+' min="0.5" step="0.5"')}${planField('RPE máximo registrado','progression','rpeMax',x.progressao?.rpeMax??8,'number',attrs+' min="1" max="10" step="0.5"')}</div><p class="mu">Exige todas as séries de trabalho concluídas, o topo da faixa de repetições e RPE registrado dentro do limite. A aprovação é por exercício.</p></details>
+      <details class="plan-note"><summary>Alternativas autorizadas (${x.alternativas?.length||0})</summary><p class="mu">Cada alternativa tem nome e carga próprios. O aluno pode escolher antes de iniciar as séries.</p>${(x.alternativas||[]).map((a,ai)=>`<div class="planner-grid">${planField('Exercício alternativo','alternative','e',a.e,'text',attrs+` data-a="${ai}" list="planExerciseList"`)}${planField('Carga sugerida (kg)','alternative','kg',a.kg??0,'number',attrs+` data-a="${ai}" min="0" step="0.5"`)}${planButton('remove-alternative','Remover alternativa',attrs+` data-a="${ai}"`)}</div>`).join('')}${planButton('add-alternative','＋ Alternativa',attrs)}</details>`}
+    <label>Orientação técnica<textarea class="t" data-plan-scope="exercise" data-plan-field="instrucao" ${attrs}>${esc(x.instrucao||'')}</textarea></label>
+    ${old?`<details class="plan-note"><summary>Última execução · ${esc(previous.d)}</summary><p>${(old.s||[]).filter(serieFeita).map(s=>`${esc(String(s.kg||0))} kg × ${esc(String(s.rf??s.r))} · RPE ${esc(String(s.rpef||'—'))}`).join('<br>')}</p><p>${esc(old.nota||'Sem observações')}</p></details>`:''}
+  </article>`;
+}
+function planEditorHTML() {
+  const s=planState,m=planCurrentModel(),r=planCurrentRoutine();
+  s.ri ||= 0;s.wi ||=0;s.selected ||= [];
+  if(s.review) return planReviewHTML();
+  const routineMode=s.kind==='routine';
+  return `<section class="planner"><fieldset ${planBusy?'disabled':''}><div class="planner-header"><div><span class="coach-eyebrow">${s.kind==='apply'?'ADAPTAÇÃO INDIVIDUAL':routineMode?'PRESCRIÇÃO INDIVIDUAL':'MODELO REUTILIZÁVEL'}</span><h2>${esc(m.n||r.n||'Montar treino')}</h2></div>${planButton('close','Voltar e guardar rascunho')}</div>
+    ${s.kind==='apply'?`<div class="plan-note">Adapte cada aluno antes de liberar. O modelo original permanece preservado.</div><div class="planner-tabs">${s.students.filter(u=>!s.done?.includes(u)).map(u=>planButton('student',esc(D.perfis[u]?.n||u),`data-id="${esc(u)}" aria-pressed="${u===s.student}"`)).join('')}</div>`:''}
+    ${routineMode?'':`<div class="planner-grid">${planField('Nome do modelo / programa','model','n',m.n)}${planField('Descrição','model','resumo',m.resumo)}${planField('Pasta','model','pasta',m.pasta)}${planSelect('Objetivo','model','objetivo',m.objetivo||'',['','Geral','Hipertrofia','Força','Condicionamento'])}${planSelect('Nível','model','nivel',m.nivel||'',['','Iniciante','Intermediário','Avançado'])}${planSelect('Frequência semanal','model','dias',m.dias||'',['',1,2,3,4,5,6,7])}${planSelect('Equipamentos','model','equipamentos',m.equipamentos||'',['','Academia','Casa · peso corporal/elástico'])}</div>`}
+    <div class="planner-tabs">${m.rotinas.map((rt,i)=>planButton('session',esc(rt.n||'Sessão '+(i+1)),`data-i="${i}" aria-pressed="${i===s.ri}"`)).join('')}${!routineMode?planButton('add-session','＋ Sessão')+planButton('duplicate-session','Duplicar sessão')+planButton('remove-session','Remover sessão'):''}</div>
+    <div class="planner-grid">${planField('Nome da sessão','routine','n',r.n)}${planSelect('Modalidade','routine','tipo',r.tipo,[['musculacao','Musculação'],['corrida','Corrida']])}${planSelect('Dia da semana','routine','diaSemana',r.diaSemana,DIAS_SEMANA)}${planField('Início do bloco','routine','inicio',r.inicio||'','date')}${planField('Fim do bloco','routine','fim',r.fim||'','date')}${planField('Revisar em','routine','revisao',r.revisao||'','date')}${planField('Equipamentos disponíveis','routine','equipamentos',r.equipamentos||'')}</div>
+    ${s.kind==='apply'?planSelect('Destino desta sessão','routine','substitui',r.substitui||'',[['','Adicionar nova ficha'],...rts(s.student).map(rt=>[rt.id,'Substituir: '+rt.n])]):''}
+    <p class="mu">As semanas avançam a partir da data de início. Sem data de fim, a última semana continua disponível.</p><div class="planner-tabs">${r.semanas.map((_,i)=>planButton('week','Semana '+(i+1),`data-i="${i}" aria-pressed="${i===s.wi}"`)).join('')}${planButton('add-week','＋ Copiar semana atual')}${r.semanas.length>1?planButton('remove-week','Remover esta semana'):''}</div>
+    <div class="plan-layout"><div><div class="plan-note"><b>${s.selected.length} exercício(s) selecionado(s)</b><div class="planner-actions">${planField('Descanso (s)','batch','rest',s.batchRest??90,'number','min="0"')}${planField('RPE','batch','rpe',s.batchRpe??8,'number','min="1" max="10" step="0.5"')}${planButton('batch-rest','Aplicar descanso')}${planButton('batch-rpe','Aplicar RPE')}</div></div>
+    ${planExercises().map((x,i)=>planExerciseHTML(x,i,r)).join('')||'<p>Nenhum exercício. Adicione o primeiro abaixo.</p>'}${planButton('add-ex','＋ Adicionar '+(r.tipo==='corrida'?'bloco':'exercício'))}
+    </div><aside class="plan-aside">${planContextHTML(s.student)}<h3>Semana ${s.wi+1} · sessão</h3>${planStatsHTML([{ex:planExercises()}])}<h3>Programa na semana</h3>${planStatsHTML(m.rotinas,s.wi)}${r.versoes?.length?`<details><summary>Versões anteriores (${r.versoes.length})</summary>${r.versoes.map((v,i)=>`<p>${esc(v.em||'Versão anterior')} ${planButton('restore-version','Usar como rascunho',`data-i="${i}"`)}</p>`).join('')}</details>`:''}</aside></div>
+    <datalist id="planExerciseList">${BANCO_EXER.map(x=>`<option value="${esc(x.n)}">${esc(x.m||'')}</option>`).join('')}</datalist>
+    <div class="plan-savebar"><span class="mu" role="status" data-plan-status>Rascunho em edição · ainda não liberado</span><div class="planner-actions">${planButton('save-draft','Salvar rascunho')}${planButton('review','Conferir e visualizar')}</div></div></fieldset></section>`;
+}
+function planValidate(model, requireDates=false) {
+  const errors=[],warnings=[];
+  if(!model.rotinas?.length) errors.push('Adicione pelo menos uma sessão.');
+  for(const [ri,r] of model.rotinas.entries()) {
+    const prefix='Sessão '+(ri+1);
+    if(!r.n?.trim()) errors.push(prefix+': informe o nome.');
+    if(r.inicio&&r.fim&&r.fim<r.inicio) errors.push(prefix+': fim anterior ao início.');
+    if(requireDates&&r.semanas.length>1&&!r.inicio) errors.push(prefix+': informe a data de início para distribuir as semanas.');
+    if(r.semanas.length>52) errors.push(prefix+': limite de 52 semanas.');
+    for(const [wi,w] of r.semanas.entries()) {
+      const label=prefix+', semana '+(wi+1);
+      if(!w.ex.length) errors.push(label+': adicione exercícios.');
+      const names=new Set(); let block=0;
+      for(const x of w.ex) {
+        if(!x.e?.trim()) errors.push(label+': exercício sem nome.');
+        if(names.has(norm(x.e||''))) warnings.push(label+': '+x.e+' aparece mais de uma vez.');
+        names.add(norm(x.e||''));block=x.liga?block+1:1;
+        if(block>3) errors.push(label+': um bloco pode ter até três exercícios.');
+        if(r.tipo==='corrida') {if(!x.dist?.trim()) errors.push(label+': informe distância ou tempo.');continue;}
+        if(!x.s?.length) errors.push(label+': '+x.e+' está sem séries.');
+        if(!Number.isFinite(planNum(x.descanso))||planNum(x.descanso)<0) errors.push(label+': descanso inválido.');
+        if(x.v && !/^https?:\/\//i.test(x.v)) errors.push(label+': use um link de vídeo http(s).');
+        for(const st of x.s||[]) {
+          if(!String(st.r||'').trim()) errors.push(label+': preencha a meta de repetições ou tempo.');
+          if(!Number.isFinite(planNum(st.kg))||planNum(st.kg)<0) errors.push(label+': carga inválida.');
+          for(const [key,min,max] of [['rpe',1,10],['rir',0,10]]) if(st[key]!==''&&st[key]!=null&&(!Number.isFinite(planNum(st[key]))||planNum(st[key])<min||planNum(st[key])>max)) errors.push(label+': '+key.toUpperCase()+' inválido.');
+        }
+        for(const a of x.alternativas||[]) if(!a.e?.trim()||!Number.isFinite(planNum(a.kg))||planNum(a.kg)<0) errors.push(label+': complete nome e carga da alternativa.');
+        if(x.progressao?.enabled&&(!(planNum(x.progressao.incremento)>0)||!(planNum(x.progressao.rpeMax)>=1&&planNum(x.progressao.rpeMax)<=10))) errors.push(label+': parâmetros de progressão inválidos.');
+      }
+    }
+  }
+  return {errors:[...new Set(errors)],warnings:[...new Set(warnings)]};
+}
+function planReviewHTML() {
+  const s=planState,models=s.kind==='apply'?s.students.filter(u=>!s.done?.includes(u)).map(u=>[u,s.copies[u]]):[[s.student,planCurrentModel()]];
+  const results=models.map(([u,m])=>({u,m,...planValidate(m,s.kind!=='model')}));
+  const hasErrors=results.some(r=>r.errors.length)|| (s.kind==='model'&&!planCurrentModel().n.trim());
+  return `<section class="planner"><h2>Conferir antes de ${s.kind==='model'?'salvar modelo':'liberar'}</h2><p class="mu">Prévia do conteúdo que será recebido. Cargas, séries, alternativas e semanas devem ser revisadas.</p>${results.map(({u,m,errors,warnings})=>`<div class="plan-card"><h3>${esc(u?D.perfis[u]?.n||u:m.n)}</h3>${errors.map(t=>'<p class="plan-warning">'+esc(t)+'</p>').join('')}${warnings.map(t=>'<p>Conferir: '+esc(t)+'</p>').join('')}${s.kind==='apply'?m.rotinas.map(r=>{const old=rts(u).find(rt=>String(rt.id)===String(r.substitui));return `<details class="plan-note"><summary>${old?'Substituir '+esc(old.n)+' → '+esc(r.n):'Adicionar '+esc(r.n)}</summary>${old?'<b>Ficha atual (será guardada como versão)</b>'+planPreview(planModel(old)):'Nova ficha, sem remover as existentes.'}</details>`;}).join(''):''}${planPreview(m)}</div>`).join('')}<div class="plan-savebar">${planButton('back-edit','Voltar à edição')}${planButton('commit',s.kind==='model'?'Salvar modelo':'Liberar para aluno(s)',hasErrors||planBusy?'disabled':'')}<span role="status" data-plan-status>${hasErrors?'Corrija os campos indicados antes de salvar.':planBusy?'Salvando…':''}</span></div></section>`;
+}
+function planChooseHTML() {
+  return `<section class="planner"><h2>Adaptar ${esc(planState.model.n)}</h2><p>Selecione os alunos. Cada um terá uma cópia independente para revisão.</p>${Object.entries(D.perfis||{}).map(([u,p])=>`<label class="plan-check plan-note"><input type="checkbox" data-plan-scope="recipient" data-id="${esc(u)}" ${planState.students.includes(u)?'checked':''}>${esc(p.n)}</label>`).join('')}<div class="planner-actions">${planButton('prepare-apply','Preparar adaptações')}${planButton('close','Cancelar')}</div></section>`;
+}
+function planCleanRoutine(r) {
+  const out=planClone(r); delete out.substitui; delete out.rid;
+  out.n=out.n.trim(); out.semanas.forEach(w=>w.ex.forEach(x=>{x.e=x.e.trim(); if(x.s) {x.descanso=planNum(x.descanso);x.s.forEach(st=>{st.kg=planNum(st.kg);});}}));
+  out.ex=planClone(out.semanas[0].ex);return out;
+}
+function planWithVersion(next,old) {
+  if(!old) return {...next,version:1,updatedAt:new Date().toISOString()};
+  const snapshot=planClone(old);delete snapshot.versoes;
+  return {...next,id:old.id,version:(old.version||1)+1,updatedAt:new Date().toISOString(),versoes:[...(old.versoes||[]),{em:new Date().toISOString(),ficha:snapshot}]};
+}
+function planModelUpdateHTML(u,r) {
+  const t=D.templates[r.modeloOrigem];
+  if(!t || (t.version||1)<=(r.modeloVersao||1))return '';
+  return `<div class="planner plan-note">Há uma versão mais recente de ${esc(t.n)}. Suas adaptações atuais permanecem até você revisar e liberar.${planButton('update-model','Revisar atualização do modelo',`data-id="${esc(r.modeloOrigem)}" data-user="${esc(u)}"`)}</div>`;
+}
+async function planCommit() {
+  const s=planState;
+  if(!s.review||planBusy) return;
+  const targets=s.kind==='apply'?s.students.filter(u=>!s.done?.includes(u)):[s.student];
+  const models=s.kind==='apply'?targets.map(u=>s.copies[u]):[s.model];
+  if(models.some(m=>planValidate(m,s.kind!=='model').errors.length)) return;
+  planBusy=true;viewC();
+  try {
+    if(s.kind==='model') {
+      if(!s.model.n.trim()) throw new Error('Informe o nome do modelo.');
+      const id=s.id || planId(), model={...planClone(s.model),rotinas:s.model.rotinas.map(planCleanRoutine)};
+      model.ex=planClone(model.rotinas[0].ex); model.version=(D.templates[id]?.version||0)+1;
+      if(!await savePartial('templates',id,model)) throw new Error('O modelo não foi salvo. Seu rascunho foi mantido.');
+      D.templates[id]=model;
+    } else {
+      const failures=[];s.done ||= [];
+      for(const u of targets) {
+        if(!D.perfis[u]) {failures.push(u);continue;}
+        const m=s.kind==='apply'?s.copies[u]:s.model, current=rts(u), used=new Set();
+        let next=planClone(current);
+        const prepared=[];let invalid=false;
+        for(const r of m.rotinas) {
+          const target=s.kind==='routine'?r.id:r.substitui;
+          if(target&&(used.has(String(target))||!current.some(rt=>String(rt.id)===String(target)))) {invalid=true;break;}
+          if(target) used.add(String(target));
+          const old=target?current.find(rt=>String(rt.id)===String(target)):null;
+          const clean=planCleanRoutine(r);delete clean.versoes;
+          clean.id=old?.id || r.deliveryId || (r.deliveryId=planId());delete clean.deliveryId;
+          if(s.kind==='apply'){clean.modeloOrigem=s.id;clean.modeloVersao=m.version||1;clean.modeloSessao=m.rotinas.indexOf(r);}
+          prepared.push(planWithVersion(clean,old));
+        }
+        if(invalid) {failures.push(u);continue;}
+        prepared.forEach(r=>{const ix=next.findIndex(rt=>String(rt.id)===String(r.id));if(ix<0)next.push(r);else next[ix]=r;});
+        const payload={...(D.rotinas[u]||{}),rt:next};
+        if(await savePartial('rotinas',u,payload)) {D.rotinas[u]=payload;s.done.push(u);} else failures.push(u);
+      }
+      if(failures.length) throw new Error('Não foi possível liberar para: '+failures.map(u=>D.perfis[u]?.n||u).join(', ')+'. Confira os destinos e tente novamente; os alunos já salvos não serão repetidos.');
+      if(s.kind==='apply') registrarModeloRecente(s.id);
+    }
+    planRemoveDraft();planState=null;ed=null;edTpl=null;alunoParaModelo=null;
+    mostrarAviso(s.kind==='model'?'Modelo salvo.':'Fichas liberadas.');
+  } catch(error) {planSaveDraft();mostrarAviso(error.message || 'Falha ao salvar. Rascunho mantido.');}
+  finally {planBusy=false;viewC();}
+}
+function planAvailableRoutine(r,date) {
+  if(r.inicio&&date<r.inicio || r.fim&&date>r.fim) return false;
+  return true;
+}
+function planResolveRoutine(r,date) {
+  if(!r.semanas?.length) return r;
+  const days=r.inicio?Math.floor((Date.parse(date+'T12:00:00Z')-Date.parse(r.inicio+'T12:00:00Z'))/86400000):0;
+  const wi=Math.max(0,Math.min(r.semanas.length-1,Math.floor(days/7)));
+  return {...r,semanaAtual:wi+1,ex:r.semanas[wi].ex};
+}
+function planProgression(u,x) {
+  const cfg=x.progressao;
+  if(!cfg?.enabled) return {reason:'Progressão desativada para este exercício.'};
+  const last=hist(u).find(w=>w.ex?.some(e=>norm(e.e)===norm(x.e)));
+  const done=last?.ex.find(e=>norm(e.e)===norm(x.e))?.s?.filter(s=>s.t!=='A')||[];
+  const target=(x.s||[]).filter(s=>s.t!=='A');
+  if(!target.length||done.length!==target.length||!done.every(planHasRecordedSet)) return {reason:'Faltam séries de trabalho concluídas na última sessão.'};
+  const ready=target.every((s,i)=>{
+    const match=String(s.r||'').trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    return match && planNum(done[i].rf)>=Number(match[2]||match[1]) && done[i].rpef!=='' && done[i].rpef!=null && planNum(done[i].rpef)>=1 && planNum(done[i].rpef)<=planNum(cfg.rpeMax) && planNum(done[i].kg)>0;
+  });
+  if(!ready) return {reason:'A última sessão ainda não atingiu todas as metas de repetições e RPE.'};
+  const inc=planNum(cfg.incremento);
+  if(!(inc>0)) return {reason:'Configure um incremento válido.'};
+  const values=done.map(st=>Math.round((planNum(st.kg)+inc)*100)/100);
+  if(target.every((st,i)=>planNum(st.kg)>=values[i])) return {reason:'A sugestão desta sessão já foi aplicada.'};
+  return {values,reason:'Todas as séries concluídas no topo da faixa, com RPE dentro do limite; incremento de '+inc+' kg.'};
+}
+function planProgressionHTML(u,r) {
+  if(r.tipo==='corrida') return '';
+  const actual=planResolveRoutine(r,hoje());
+  const rows=actual.ex.map((x,i)=>{if(!x.progressao?.enabled)return '';const p=planProgression(u,x);return `<div class="plan-note"><b>${esc(x.e)}</b><p>${esc(p.reason)}</p>${p.values?`<p>Novas cargas: ${p.values.join(' / ')} kg</p>${planButton('progress','Aprovar este exercício',`data-user="${esc(u)}" data-id="${esc(String(r.id))}" data-x="${i}"`)}`:''}</div>`;}).join('');
+  return rows?'<section class="planner"><h4>Progressão para revisão</h4>'+rows+'</section>':'';
+}
+function planStudentExtras(x,xi) {
+  return `${x.instrucao?'<p class="plan-note">'+esc(x.instrucao)+'</p>':''}${x.originalExercicio?'<p class="mu">Substituição de '+esc(x.originalExercicio)+'</p>':''}${x.alternativas?.length?`<div class="plan-substitute"><label>Alternativa autorizada<select data-plan-student="${xi}" ${(x.s||[]).some(planHasRecordedSet)?'disabled':''}><option value="">Exercício original</option>${x.alternativas.map((a,i)=>`<option value="${i}" ${x.alternativaIndex===i?'selected':''}>${esc(a.e)}</option>`).join('')}</select></label><small>Escolha antes de concluir as séries. A troca reinicia os campos desta execução.</small></div>`:''}`;
+}
+function planRender(){viewC();}
+document.addEventListener('input',planHandleInput);
+document.addEventListener('change',planHandleInput);
+function planHandleInput(event) {
+  const el=event.target;
+  if(el.dataset.planStudent!==undefined) {
+    if(event.type!=='change'||!W)return;
+    const i=Number(el.dataset.planStudent),x=W.ex[i];if(!x||x.s.some(planHasRecordedSet))return;
+    x.prescricaoOriginal ||= {e:x.e,v:x.v, s:planClone(x.s)};
+    const original=x.prescricaoOriginal, a=el.value===''?null:x.alternativas[Number(el.value)];
+    x.e=a?.e||original.e;x.v=a?linkDaBiblioteca(a.e):original.v;x.s=planClone(original.s);
+    x.s.forEach(st=>{st.kg=a?planNum(a.kg):st.kg;st.rf='';st.rpef='';st.done=false;});
+    if(a){x.originalExercicio=original.e;x.alternativaIndex=Number(el.value);}else{delete x.originalExercicio;delete x.alternativaIndex;}
+    saveActiveWorkout();renderW();return;
+  }
+  const scope=el.dataset.planScope;if(!scope||!coachView||planBusy)return;
+  const field=el.dataset.planField,value=el.type==='checkbox'?el.checked:el.value;
+  if(scope==='filter'){planFilters[field]=value;const out=$('planLibraryResults');if(out)out.innerHTML=planLibraryCards();return;}
+  if(!planState)return;
+  if(scope==='recipient'){const set=new Set(planState.students);value?set.add(el.dataset.id):set.delete(el.dataset.id);planState.students=[...set];return;}
+  const r=planCurrentRoutine(),x=r.semanas[planState.wi].ex[Number(el.dataset.x)];
+  if(scope==='model')planCurrentModel()[field]=value;
+  else if(scope==='routine') {
+    if(field==='tipo'&&r.tipo!==value) {
+      if(event.type==='input')return;
+      if(r.semanas.some(w=>w.ex.length)&&!confirm('Trocar a modalidade limpa os exercícios desta sessão no rascunho. Continuar?')){el.value=r.tipo;return;}
+      r.semanas=[{ex:[]}];planState.wi=0;planState.selected=[];
+    }
+    r[field]=value;
+  } else if(scope==='exercise') {
+    x[field]=value;
+    if(field==='e'&&event.type==='change'){const found=BANCO_EXER.find(b=>norm(b.n)===norm(value));if(found){x.m=found.m;x.v=found.v||'';}}
+  } else if(scope==='series') x.s[Number(el.dataset.s)][field]=value;
+  else if(scope==='alternative') x.alternativas[Number(el.dataset.a)][field]=value;
+  else if(scope==='progression'){x.progressao||={incremento:1,rpeMax:8};x.progressao[field]=field==='enabled'?value==='yes':value;}
+  else if(scope==='selection'){const set=new Set(planState.selected);value?set.add(Number(el.dataset.x)):set.delete(Number(el.dataset.x));planState.selected=[...set];}
+  else if(scope==='batch')planState[field==='rest'?'batchRest':'batchRpe']=value;
+  planState.review=false;planSaveDraft();
+  if(event.type==='change'&&(scope==='selection'||(scope==='exercise'&&field==='liga')||(scope==='routine'&&field==='tipo')))planRender();
+}
+window.addEventListener('beforeunload',()=>{if(planState)planSaveDraft();});
+document.addEventListener('click',async event=>{
+  const b=event.target.closest('[data-plan]');if(!b||!coachView||planBusy)return;
+  event.preventDefault();
+  try{await planAction(b.dataset.plan,b.dataset);}catch(error){mostrarAviso(error.message||'Não foi possível concluir.');}
+});
+async function planAction(action,d={}) {
+  if(action==='new-model'){planOpenModel();return;}
+  if(action==='edit-model'||action==='copy-model'){planOpenModel(d.id,action==='copy-model');return;}
+  if(action==='favorite'||action==='delete-model') {
+    const t=D.templates[d.id];if(!t)return;
+    if(action==='delete-model') {if(!confirm('Excluir este modelo? As fichas dos alunos serão preservadas.'))return;if(await savePartialDelete('templates',d.id))delete D.templates[d.id];}
+    else {const next={...t,favorito:!t.favorito};if(await savePartial('templates',d.id,next))D.templates[d.id]=next;}
+    planRender();return;
+  }
+  if(action==='save-program') {
+    const routines=rts(d.user);if(!routines.length){mostrarAviso('Cadastre uma ficha antes de criar um programa.');return;}
+    planOpenModel();planState.model={n:'Programa de '+(D.perfis[d.user]?.n||'treino'),rotinas:routines.map(r=>{const copy=planRoutine(r);delete copy.id;delete copy.versoes;delete copy.inicio;delete copy.fim;delete copy.revisao;return copy;})};planRender();return;
+  }
+  if(action==='apply-model'||action==='update-model') {
+    if(planState)planSaveDraft();
+    const t=obterTemplate(d.id);if(!t)return;
+    planState={kind:'choose',id:d.id,model:planModel(t),update:action==='update-model',students:d.user?[d.user]:alunoParaModelo?[alunoParaModelo]:[]};open=null;coachTab='treinos';planRender();return;
+  }
+  if(action==='restore') {
+    const saved=planReadDrafts()[d.id];if(!saved)return;
+    if(planState)planSaveDraft();planState=saved;
+    if(saved.kind==='routine'){open=saved.student;ed=saved.model.rotinas[0];saved.editor=ed;coachTab='alunos';profTab='treinos';}
+    else {open=null;ed=null;coachTab='treinos';}
+    planRender();return;
+  }
+  if(action==='discard') {if(!confirm('Descartar este rascunho local?'))return;const drafts=planReadDrafts();delete drafts[d.id];localStorage.setItem(planDraftKey(),JSON.stringify(drafts));planRender();return;}
+  if(action==='progress') {
+    const old=rts(d.user).find(r=>String(r.id)===d.id);if(!old)return;
+    const next=planRoutine(old),actual=planResolveRoutine(next,hoje()),wi=(actual.semanaAtual||1)-1,x=next.semanas[wi].ex[Number(d.x)],p=planProgression(d.user,x);
+    if(!p.values){mostrarAviso(p.reason);return;}
+    let i=0;x.s.forEach(st=>{if(st.t!=='A')st.kg=p.values[i++];});next.ex=planClone(next.semanas[0].ex);
+    const payload={...D.rotinas[d.user],rt:rts(d.user).map(r=>String(r.id)===d.id?planWithVersion(next,old):r)};
+    planBusy=true;try{if(await savePartial('rotinas',d.user,payload))D.rotinas[d.user]=payload;}finally{planBusy=false;}planRender();return;
+  }
+  const s=planState;if(!s)return;
+  if(action==='prepare-apply') {
+    if(!s.students.length){mostrarAviso('Selecione pelo menos um aluno.');return;}
+    s.kind='apply';s.copies={};s.students.forEach(u=>{s.copies[u]=planClone(s.model);s.copies[u].rotinas.forEach((r,i)=>{delete r.id;delete r.versoes;delete r.deliveryId;if(s.update){const matches=rts(u).filter(old=>old.modeloOrigem===s.id&&old.modeloSessao===i);if(matches.length===1)r.substitui=matches[0].id;}});});s.student=s.students[0];s.ri=s.wi=0;s.selected=[];s.done=[];
+  } else if(action==='close'){planSaveDraft();planState=null;ed=null;edTpl=null;planRender();return;}
+  else if(action==='save-draft'){planSaveDraft();return;}
+  else if(action==='commit'){await planCommit();return;}
+  else if(action==='review'){s.review=true;}
+  else if(action==='back-edit'){s.review=false;if(s.kind==='apply'&&s.done.includes(s.student)){s.student=s.students.find(u=>!s.done.includes(u));s.ri=s.wi=0;}}
+  else {
+    const m=planCurrentModel(),r=planCurrentRoutine(),ex=planExercises(),i=Number(d.x),x=ex[i];
+    if(action==='search-ex'){abrirBuscaExercicios(i,false);return;}
+    else if(action==='student'){s.student=d.id;s.ri=s.wi=0;s.selected=[];}
+    else if(action==='session'){s.ri=Number(d.i);s.wi=0;s.selected=[];}
+    else if(action==='week'){s.wi=Number(d.i);s.selected=[];}
+    else if(action==='add-session'){m.rotinas.push(planRoutine({n:'Sessão '+(m.rotinas.length+1),ex:[]}));s.ri=m.rotinas.length-1;s.wi=0;s.selected=[];}
+    else if(action==='duplicate-session'){const copy=planClone(r);delete copy.id;delete copy.substitui;delete copy.deliveryId;delete copy.versoes;copy.n+=' (cópia)';m.rotinas.push(copy);s.ri=m.rotinas.length-1;s.wi=0;s.selected=[];}
+    else if(action==='remove-session'){if(m.rotinas.length<2){mostrarAviso('Mantenha pelo menos uma sessão.');return;}if(!confirm('Remover esta sessão do rascunho?'))return;m.rotinas.splice(s.ri,1);s.ri=s.wi=0;s.selected=[];}
+    else if(action==='add-week'){if(r.semanas.length>=52)return;r.semanas.push(planClone(r.semanas[s.wi]));s.wi=r.semanas.length-1;s.selected=[];}
+    else if(action==='remove-week'){if(r.semanas.length<2||!confirm('Remover esta semana do rascunho?'))return;r.semanas.splice(s.wi,1);s.wi=0;s.selected=[];}
+    else if(action==='add-ex')ex.push(r.tipo==='corrida'?novoExRun():novoEx());
+    else if(action==='duplicate-ex'){const copy=planClone(x);copy.liga=false;ex.splice(i+1,0,copy);s.selected=[];}
+    else if(action==='remove-ex'){ex.splice(i,1);if(ex[i])ex[i].liga=false;s.selected=[];}
+    else if(action==='move-up'||action==='move-down') {
+      const blocks=montarBlocos(ex).map(b=>b.xis.map(j=>ex[j]));const bi=blocks.findIndex(b=>b.includes(x)),target=bi+(action==='move-up'?-1:1);
+      if(target<0||target>=blocks.length)return;[blocks[bi],blocks[target]]=[blocks[target],blocks[bi]];r.semanas[s.wi].ex=blocks.flat();s.selected=[];
+    }
+    else if(action==='copy-block') {
+      const options=m.rotinas.map((rt,j)=>`${j+1}: ${rt.n}`).join('\n');const target=Number(prompt('Copiar bloco para qual sessão?\n'+options))-1;
+      if(!Number.isInteger(target)||!m.rotinas[target])return;
+      const block=montarBlocos(ex).find(b=>b.xis.includes(i));const dest=m.rotinas[target];if(dest.tipo!==r.tipo){mostrarAviso('Escolha uma sessão da mesma modalidade.');return;}
+      const wi=Math.min(s.wi,dest.semanas.length-1);dest.semanas[wi].ex.push(...planClone(block.xis.map(j=>ex[j])));
+    }
+    else if(action==='add-series')x.s.push(novaSerie());
+    else if(action==='remove-series')x.s.splice(Number(d.s),1);
+    else if(action==='repeat-series'&&x.s.length){const {kg,r:reps,rpe,rir}=x.s[0];x.s.slice(1).forEach(st=>Object.assign(st,{kg,r:reps,rpe,rir}));}
+    else if(action==='add-alternative'){x.alternativas||=[];x.alternativas.push({e:'',kg:0});}
+    else if(action==='remove-alternative')x.alternativas.splice(Number(d.a),1);
+    else if(action==='batch-rest'||action==='batch-rpe') {
+      const v=planNum(action==='batch-rest'?s.batchRest??90:s.batchRpe??8);
+      if(!Number.isFinite(v)||(action==='batch-rest'?v<0:v<1||v>10)){mostrarAviso('Informe um valor válido.');return;}
+      s.selected.forEach(j=>{if(!ex[j])return;if(action==='batch-rest')ex[j].descanso=v;else ex[j].s?.forEach(st=>st.rpe=String(v));});
+    }
+    else if(action==='restore-version'){const version=r.versoes[Number(d.i)];if(!version)return;const restored=planRoutine(version.ficha);restored.id=r.id;restored.versoes=r.versoes;m.rotinas[s.ri]=restored;s.wi=0;s.selected=[];}
+  }
+  planSaveDraft();planRender();
+}

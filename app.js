@@ -768,7 +768,7 @@ function limparTreinoAtivo(u=me){
   localStorage.removeItem('reis_treino_ativo_' + u);
 }
 
-const hist=u=>(D.treinos[u]&&D.treinos[u].h)||[],rts=u=>(D.rotinas[u]&&D.rotinas[u].rt)||[],cms=u=>(D.coment[u]&&D.coment[u].c)||{};
+const hist=u=>(D.treinos[u]&&D.treinos[u].h)||[],rts=u=>{const all=(D.rotinas[u]&&D.rotinas[u].rt)||[];return coachView?all:all.filter(r=>planAvailableRoutine(r,hoje())).map(r=>planResolveRoutine(r,hoje()));},cms=u=>(D.coment[u]&&D.coment[u].c)||{};
 
 function abrirModalLoginCoach(){ mostrarTelaLogin(); }
 
@@ -1832,6 +1832,8 @@ function start(r, readinessData){
   W = {
     id: Date.now() + Math.floor(Math.random() * 10000),
     rotinaId: r.id,
+    semana: r.semanaAtual || 1,
+    prescricaoVersao: r.version || 1,
     n: r.n,
     tipo: r.tipo || 'musculacao',
     d: hoje(),
@@ -2098,6 +2100,7 @@ function serieRowHTML(xi, si, descansoSeg, antS){
   const metaTxt = [
     rTxt ? 'Meta: ' + esc(rTxt) + (soNumero ? ' reps' : '') : '',
     (s.rpe!==undefined&&s.rpe!=='') ? 'RPE ' + esc(s.rpe) : '',
+    (s.rir!==undefined&&s.rir!=='') ? 'RIR ' + esc(String(s.rir)) : '',
     (antS[si] && antS[si].kg && String(antS[si].rf) !== '0') ? 'Última vez: ' + fmt(antS[si].kg) + ' kg × ' + esc(antS[si].rf !== undefined ? antS[si].rf : (antS[si].r || '?')) : ''
   ].filter(Boolean).join(' · ');
 
@@ -2144,6 +2147,7 @@ function exercicioHTML(xi){
           ${x.v ? '<a class="vd" href="'+esc(x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}
         </div>
         <div class="mu" style="margin-top:2px">⏱️ ${descansoSeg > 0 ? 'Descanso sugerido: <b>' + descansoSeg + 's</b> após cada série' : '<b>Sem descanso</b> entre as séries'} (💡 Carga e repetições sugeridas baseadas no último treino)</div>
+        ${planStudentExtras(x,xi)}
         <div class="sets">`;
   (x.s || []).forEach((s, si) => { h += serieRowHTML(xi, si, descansoSeg, antS); });
   return h + `</div>${notasHTML(xi)}</div>`;
@@ -2166,6 +2170,7 @@ function blocoHTML(b){
     xs.forEach((o, k) => {
       if(!(o.x.s && o.x.s[r])) return;
       const d = descs[k];
+      if(r === 0) h += planStudentExtras(o.x,o.i);
       h += `<div class="sr-nome"><span class="ltr">${letraEx(k)}</span>${esc(o.x.e)}${d > 0 ? ' <span class="mu" style="font-weight:600">· descanso ' + d + 's</span>' : ''}</div>` + serieRowHTML(o.i, r, d, antSeriesDe(o.x.e));
     });
     h += `</div>`;
@@ -2418,14 +2423,18 @@ async function cadastrarExercicioDireto(nomeSugerido = ''){
 }
 
 function selecionarExercicioModal(i){
-  const alvo = (exBuscaTpl ? edTpl : ed).ex[exBuscaIdx];
+  const alvo = planState && ['routine','model','apply'].includes(planState.kind) ? planExercises()[exBuscaIdx] : (exBuscaTpl ? edTpl : ed).ex[exBuscaIdx];
+  if(!alvo) return;
+  alvo.m = BANCO_EXER[i].m;
   alvo.e = BANCO_EXER[i].n;
   alvo.v = BANCO_EXER[i].v || '';
   $('modalBuscaEx').hidden = true;
+  if(planState) planSaveDraft();
   view();
 }
 
 function setCoachTab(tabName){
+  if(planState){planSaveDraft();planState=null;}
   if(!open && coachTab === 'alunos') alunosScroll = window.scrollY;
   open = ed = edTpl = null;
   alunoParaModelo = null;
@@ -2519,13 +2528,7 @@ function sugCarga(u, ex){
   const inc = Math.max(1, Math.round(maxKg * 0.025 / 0.5) * 0.5);
   return {de:maxKg, para:maxKg + inc, inc, base:ws.map(s => s.kg || 0)};
 }
-function progHTML(u, r){
-  if(r.tipo === 'corrida') return '';
-  const l = (r.ex || []).map(x => ({x, s:sugCarga(u, x)})).filter(o => o.s);
-  if(!l.length) return '';
-  return '<div class="mu" style="margin-top:10px;line-height:1.6">📈 <b style="color:var(--tx)">Pronto para progredir:</b> ' + l.map(o => esc(o.x.e) + ' ' + fmt(o.s.de) + ' → ' + fmt(o.s.para) + ' kg').join(' · ') +
-    '<br><button class="btn s t" style="width:auto;margin-top:6px;padding:6px 14px" onclick="aplicarProgressao(\'' + u + '\',\'' + r.id + '\')">Aplicar na ficha</button></div>';
-}
+function progHTML(u, r){ return planProgressionHTML(u,r); }
 async function aplicarProgressao(u, rid){
   const anterior = D.rotinas[u] ? JSON.parse(JSON.stringify(D.rotinas[u])) : null;
   const rt = rts(u).map(r => String(r.id) !== String(rid) ? r : {...r, ex:(r.ex || []).map(x => {
@@ -2815,83 +2818,7 @@ function htmlModelosRecentes(){
   return botoes ? `<section class="coach-recent-models"><h3>Usados recentemente</h3><div>${botoes}</div></section>` : '';
 }
 
-function abrirModalAplicarTemplate(tid){
-  const tpl = obterTemplate(tid);
-  if(!tpl){ alert('Não foi possível localizar este modelo.'); return; }
-  const ids = Object.keys(D.perfis || {});
-  if(!ids.length){ alert('Nenhum aluno cadastrado.'); return; }
-
-  const modal = $('modalAplicarTemplate');
-  const ficha = {tipo:'musculacao', n:tpl.n, diaSemana:tpl.diaSemana || 'Segunda-feira',
-    objetivo:tpl.objetivo || '', ex:JSON.parse(JSON.stringify(tpl.ex))};
-  modal.innerHTML = `
-    <div class="modal-box">
-      <h3>Aplicar modelo: ${esc(ficha.n)}</h3>
-      <p class="mu">Selecione os alunos que devem receber a ficha.</p>
-      <div class="coach-model-recipients">
-        ${ids.map(u => `<label><input type="checkbox" class="chk-aluno-tpl" value="${esc(u)}"
-          ${u === alunoParaModelo ? 'checked' : ''}> ${esc(D.perfis[u].n)}</label>`).join('')}
-      </div>
-      <strong>Ficha por aluno</strong>
-      <ul data-model-preview aria-live="polite"></ul>
-      <p data-model-status role="status"></p>
-      <div class="coach-model-actions">
-        <button class="btn t" data-model-confirm>Aplicar ficha</button>
-        <button class="btn g" data-model-cancel>Cancelar</button>
-      </div>
-    </div>`;
-
-  const caixas = Array.from(modal.querySelectorAll('.chk-aluno-tpl'));
-  const previsao = modal.querySelector('[data-model-preview]');
-  const status = modal.querySelector('[data-model-status]');
-  const confirmar = modal.querySelector('[data-model-confirm]');
-  const cancelar = modal.querySelector('[data-model-cancel]');
-  const selecionados = () => caixas.filter(caixa => caixa.checked && !caixa.disabled);
-  const atualizar = () => {
-    const marcadas = selecionados();
-    previsao.innerHTML = marcadas.map(({value}) =>
-      `<li>${esc(D.perfis[value]?.n || value)} · ${esc(ficha.n)} · ${esc(ficha.diaSemana)}</li>`
-    ).join('') || '<li>Selecione pelo menos um aluno.</li>';
-    confirmar.disabled = !marcadas.length;
-  };
-
-  caixas.forEach(caixa => caixa.onchange = atualizar);
-  cancelar.onclick = () => { modal.hidden = true; };
-  confirmar.onclick = async () => {
-    const marcadas = selecionados();
-    if(!marcadas.length || confirmar.disabled) return;
-    confirmar.disabled = cancelar.disabled = true;
-    caixas.forEach(caixa => { caixa.disabled = true; });
-    status.textContent = 'Aplicando ficha…';
-
-    const falhas = await confirmarAplicarTemplate(tid, ficha, marcadas.map(caixa => caixa.value));
-    if(!falhas.length){
-      modal.hidden = true;
-      alunoParaModelo = null;
-      mostrarAviso('Modelo aplicado com sucesso.');
-      view();
-      return;
-    }
-
-    const falharam = new Set(falhas);
-    const tentadas = new Set(marcadas.map(caixa => caixa.value));
-    caixas.forEach(caixa => {
-      if(tentadas.has(caixa.value) && !falharam.has(caixa.value)){
-        caixa.checked = false;
-        caixa.dataset.aplicado = 'true';
-        caixa.parentElement.append(' · ficha aplicada');
-      }
-      caixa.disabled = caixa.dataset.aplicado === 'true';
-    });
-    status.textContent = 'Não foi possível salvar para: ' + falhas.map(id => D.perfis[id]?.n || id).join(', ') + '.';
-    cancelar.disabled = false;
-    atualizar();
-    view();
-  };
-  atualizar();
-  modal.hidden = false;
-  (caixas.find(caixa => caixa.checked) || caixas[0])?.focus();
-}
+function abrirModalAplicarTemplate(tid){ planAction('apply-model', {id:tid}); }
 
 async function confirmarAplicarTemplate(tid, ficha, alunos){
   const falhas = [];
@@ -2910,115 +2837,6 @@ async function confirmarAplicarTemplate(tid, ficha, alunos){
   return falhas;
 }
 
-function abrirModalIA(alunoId){
-  const modal = $('modalIA');
-  modal.innerHTML = `
-    <div class="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center">
-        <h3 style="color:var(--pri)">✨ Ficha com IA (Gemini)</h3>
-        <button class="x" onclick="$('modalIA').hidden=true">✕ Fechar</button>
-      </div>
-      <p class="mu" style="margin:8px 0 12px">Diga o tema do treino. A IA escolhe livremente os exercícios, séries, repetições, RPE e descanso, seguindo a lógica de programas de treino reais. Você revisa e ajusta antes de salvar.</p>
-      <label class="mu" style="font-size:0.75rem">Tema do treino</label>
-      <input class="t" id="iaTema" autocomplete="off" placeholder="Ex: Peito e tríceps · Powerlifting com foco no supino · Full body" style="margin:4px 0 12px">
-      <label class="mu" style="font-size:0.75rem">Instruções extras (opcional)</label>
-      <textarea class="t" id="iaExtra" rows="3" placeholder="Ex: só halteres e polia, sessão de 45 min, pouca fadiga nas pernas..." style="margin:4px 0 14px"></textarea>
-      <button class="btn ai" id="btnGerarIA" onclick="gerarTreinoComGemini('${alunoId}')">✨ Gerar ficha</button>
-    </div>`;
-  modal.hidden = false;
-  $('iaTema').focus();
-}
-
-async function gerarTreinoComGemini(alunoId){
-  const tema = $('iaTema').value.trim();
-  const extra = $('iaExtra').value.trim();
-  if(!tema){ alert('Informe o tema do treino antes de gerar.'); $('iaTema').focus(); return; }
-
-  const keyInput = prompt('Insira sua Chave de API gratuita do Google Gemini (gerada no AI Studio). Ela será usada somente nesta solicitação e não será salva neste navegador:');
-  if(!keyInput || !keyInput.trim()) return;
-  const apiKey = keyInput.trim();
-
-  const anam = getAnamneseList(alunoId)[0] || {};
-  const nomeAluno = D.perfis[alunoId] ? D.perfis[alunoId].n : 'Aluno';
-  const promptTexto = `Você é um treinador experiente de musculação e treinamento de força, com formação em fisiologia do exercício.
-Monte UMA sessão de treino para o aluno ${nomeAluno}.
-
-TEMA DEFINIDO PELO TREINADOR: ${tema}
-${extra ? 'INSTRUÇÕES EXTRAS DO TREINADOR: ' + extra : ''}
-Contexto do aluno: objetivo: ${anam.obj || 'não informado'}; limitações/dores: ${anam.dor || 'nenhuma informada'}; dias por semana: ${anam.dias || 'não informado'}; tempo por sessão: ${anam.tempo || 'não informado'}.
-
-Diretrizes:
-1. Baseie a sessão em práticas e programas reais usados por treinadores e atletas (divisões push/pull/legs, upper/lower, full body, métodos reconhecidos de hipertrofia e de powerlifting), com ordem lógica (compostos antes dos isoladores) e volume e intensidade coerentes com o tema.
-2. Você decide livremente a quantidade de exercícios, de séries por exercício, as repetições (número ou faixa), o RPE alvo e o descanso em segundos de cada exercício. Não existe quantidade fixa nem lista obrigatória.
-3. Use nomes convencionais em português. Se um exercício da lista abaixo for equivalente ao que você quer, use exatamente o nome da lista (reaproveita o link cadastrado). Exercícios fora da lista são permitidos.
-4. Respeite as limitações e dores do aluno.
-5. Bi-set/tri-set é opcional: Bi-set/tri-set/circuito é opcional; para fazer um exercício logo depois do anterior (bi-set, tri-set ou circuito, sem limite) use "liga": true; o descanso de cada exercício vale (0 = emendar direto); caso contrário "liga": false.
-6. A carga (kg) deve ser sempre 0: o app sugere a carga a partir do último treino do aluno.
-
-Lista da biblioteca: [${BANCO_EXER.map(e => e.n).join('; ')}]
-
-Responda SOMENTE com JSON válido neste formato:
-{"nomeTreino":"...","diaSemana":"${DIAS_SEMANA.join('|')}","exercicios":[{"nome":"...","grupoMuscular":"Peitoral|Costas|Pernas|Glúteos|Ombros|Bíceps|Tríceps|Panturrilhas|Abdômen|Antebraço|Cardio|Outros","liga":false,"descanso":90,"series":[{"kg":0,"r":"8-10","rpe":"8"}]}]}`;
-
-  const btn = $('btnGerarIA');
-  btn.textContent = '🤖 Gemini processando...'; btn.disabled = true;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 90000);
-
-  try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODELO}:generateContent?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: promptTexto }] }], generationConfig: { responseMimeType: 'application/json' } }),
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
-    const data = await response.json();
-    if(data.error) throw new Error(data.error.message || 'Erro retornado pela API do Gemini.');
-
-    const texto = data.candidates[0].content.parts.map(p => p.text || '').join('');
-    const gerado = JSON.parse(texto.replace(/```json|```/g, '').trim());
-    if(!Array.isArray(gerado.exercicios) || !gerado.exercicios.length) throw new Error('A IA não retornou exercícios. Tente descrever melhor o tema.');
-
-    const ex = gerado.exercicios.filter(x => x && x.nome).map(item => {
-      const b = BANCO_EXER.find(x => slugify(x.n) === slugify(String(item.nome)));
-      const series = (Array.isArray(item.series) && item.series.length ? item.series : [{}]).slice(0, 20)
-        .map(st => ({ kg: 0, r: String(st.r || '10'), rpe: String(st.rpe || '') }));
-      return {
-        e: b ? b.n : String(item.nome).trim(),
-        v: (b && b.v) || '',
-        m: b ? b.m : (item.grupoMuscular || 'Outros'),
-        liga: item.liga === true,
-        descanso: Math.min(600, descansoDe(item.descanso)),
-        s: series
-      };
-    });
-
-    ed = {
-      rid: null,
-      tipo: 'musculacao',
-      n: gerado.nomeTreino || tema,
-      diaSemana: DIAS_SEMANA.includes(gerado.diaSemana) ? gerado.diaSemana : 'Segunda-feira',
-      ex
-    };
-    profTab = 'treinos';
-    $('modalIA').hidden = true;
-    view();
-    alert('✨ Ficha gerada! Revise os blocos abaixo, ajuste o que quiser e clique em Salvar rotina.');
-  } catch(err){
-    clearTimeout(timeoutId);
-    console.error("Falha na execução da IA:", err);
-    if(err.name === 'AbortError'){
-      alert('A IA demorou demais e foi cancelada (timeout). Tente novamente em instantes.');
-    } else {
-      alert('Erro ao processar a geração com o Gemini. Detalhes: ' + err.message);
-    }
-  } finally {
-    const b = $('btnGerarIA');
-    if(b){ b.textContent = '✨ Gerar ficha'; b.disabled = false; }
-  }
-}
-
 function aderenciaAluno(u, mes){
   const anam = getAnamneseList(u)[0];
   const metaMes = (anam && parseInt(anam.dias) ? parseInt(anam.dias) : 3) * 4;
@@ -3026,8 +2844,6 @@ function aderenciaAluno(u, mes){
   return { treinosMes, metaMes, pct: Math.min(100, Math.round(treinosMes / metaMes * 100)) };
 }
 /* ===== Ranking mensal: adesão (70%) + progressão de carga (30%) ===== */
-// Modelo do Gemini usado pela geração com IA (atualize aqui se o Google descontinuar)
-const GEMINI_MODELO = 'gemini-3.8-flash';
 // Pontuação do mês: adesão à meta + evolução de força (1RM estimado). Ajuste os pesos aqui.
 const RANK_PESO_ADESAO = 0.6, RANK_PESO_CARGA = 0.4;
 const RANK_TETO_AUMENTO = 10; // % máximo de aumento de carga contado por exercício no mês
@@ -3309,55 +3125,7 @@ async function enviarChatAluno(){
 }
 
 /* ===== Perfil do aluno: sub-abas ===== */
-function htmlEditorRotina(u){
-  const isRunEd = ed.tipo === 'corrida';
-  const pacesCoach = calcularPacesCooper(u);
-  let h = '<div class="card routine-editor"><div class="routine-editor-heading"><span class="coach-eyebrow">PRESCRIÇÃO INDIVIDUAL</span><h3>Montar rotina</h3><p class="mu">Configure os exercícios e as metas de cada série.</p></div>'+
-    '<div style="display:flex; gap:8px; margin-bottom:12px">'+
-    '<button class="muscle-chip '+(!isRunEd?'on':'')+'" data-c="setTipoEd" data-tipo="musculacao">🏋️ Musculação</button>'+
-    '<button class="muscle-chip '+(isRunEd?'on':'')+'" data-c="setTipoEd" data-tipo="corrida">🏃 Corrida</button>'+
-    '</div>'+
-    '<input class="t" data-ed="n" value="'+esc(ed.n)+'" placeholder="'+(isRunEd?'Nome do treino':'Nome da rotina (ex: Treino A - Superior)')+'" style="margin-bottom:10px">'+
-    '<label class="mu" style="font-size:0.75rem">Dia da semana recomendado para este treino:</label>'+
-    '<select class="t" data-ed="diaSemana" style="margin-top:4px; margin-bottom:12px">'+
-    DIAS_SEMANA.map(d=>'<option value="'+d+'" '+(ed.diaSemana===d?'selected':'')+'>'+d+'</option>').join('')+
-    '</select>';
-
-  h += '<div class="routine-workspace"><div class="routine-exercises">';
-  if(isRunEd){
-    if(pacesCoach){
-      h += `<div style="background:var(--bg2); padding:10px; border-radius:12px; margin-bottom:10px; font-size:0.82rem">
-        <b>⚡ Referência de Pace do Aluno:</b><br>
-        Z1: ${pacesCoach.Z1} | Z2: ${pacesCoach.Z2} | Z3: ${pacesCoach.Z3} | Z4: ${pacesCoach.Z4} | Z5: ${pacesCoach.Z5}
-      </div>`;
-    }
-    h += ed.ex.map((x,i)=>'<div class="edr">'+
-      '<input class="t" data-ex="'+i+'" data-f="e" value="'+esc(x.e)+'" placeholder="Bloco (ex: Aquecimento)">'+
-      '<div class="two">'+
-      '<div><label class="mu" style="font-size:0.75rem">Distância ou Tempo</label><input class="t" data-ex="'+i+'" data-f="dist" value="'+esc(x.dist||'')+'" placeholder="Ex: 5 km"></div>'+
-      '<div><label class="mu" style="font-size:0.75rem">Zona</label><select data-ex="'+i+'" data-f="zona">'+
-      ['Z1','Z2','Z3','Z4','Z5'].map(z=>'<option value="'+z+'" '+(x.zona===z?'selected':'')+'>'+z+'</option>').join('')+
-      '</select></div></div>'+
-      '<button class="x" data-c="rmE" data-i="'+i+'" style="margin-top:8px">Remover bloco</button></div>').join('')+
-      '<button class="btn g" style="margin-top:10px" data-c="addERun">+ Bloco de Corrida</button>';
-  } else {
-    h += (migrarLiga(ed.ex), ed.ex).map((x,i)=>exEditorHTML(x,i,false)).join('')+
-    '<button class="btn g" style="margin-top:10px" data-c="addE">+ Exercício</button>';
-  }
-  const recente = hist(u).find(w => ed.rid != null && (w.tipo === 'corrida') === isRunEd &&
-    (w.rotinaId != null ? ed.rid != null && String(w.rotinaId) === String(ed.rid) : ed.n && norm(w.n) === norm(ed.n)));
-  const linhas = recente && !isRunEd ? (recente.ex || []).map(x => {
-    const series = work(x.s || []).filter(serieFeita);
-    return series.length ? `<li><b>${esc(x.e)}</b><br>${series.map(s => `${fmt(Number(s.kg)||0)} kg × ${repsDe(s)}${s.rpef ? ' · RPE '+esc(String(s.rpef)) : ''}`).join('<br>')}</li>` : '';
-  }).join('') : '';
-  const chaveReferencia = 'referencia_' + esc(u) + '_' + esc(String(ed.rid ?? 'nova'));
-  const referenciaAberta = window.matchMedia('(min-width: 801px)').matches || detAbertos.has(chaveReferencia);
-  h += `</div><details class="routine-reference" data-k="${chaveReferencia}" ${referenciaAberta ? 'open' : ''}><summary>Última execução e resumo</summary><div><h3>Resumo da ficha</h3>
-    <p class="mu">${ed.ex.length} ${isRunEd ? 'bloco(s)' : 'exercício(s) · '+ed.ex.reduce((n,x)=>n+work(x.s||[]).length,0)+' série(s) de trabalho'}</p>
-    <h3>Última execução</h3>${recente ? `<p class="mu">${esc(dt(recente.d))}</p>${linhas ? '<ul>'+linhas+'</ul>' : ''}` : '<p class="mu">Nenhuma execução desta rotina.</p>'}
-    </div></details></div><div class="routine-savebar"><span class="mu" role="status" data-routine-status>Em edição</span><div><button class="btn s" data-c="saveR">Salvar rotina</button><button class="btn s g" data-c="cancelR">Cancelar</button></div></div></div>`;
-  return h;
-}
+function htmlEditorRotina(u){ return planOpenRoutine(u, ed); }
 
 function htmlPerfilResumo(u){
   const ad = aderenciaAluno(u, mesAt());
@@ -3492,7 +3260,8 @@ function htmlPerfilTreinos(u, R){
           <span class="mu">· ${esc(r.diaSemana || '')} · ${n} ${isRun ? 'bloco' : 'exercício'}${n !== 1 ? 's' : ''}</span></span>
         <span class="mu">▼</span>
       </summary>
-      ${progHTML(u, r)}
+      <p class="mu">${r.inicio ? "Início: "+esc(r.inicio)+" · " : ""}${r.fim ? "Fim: "+esc(r.fim)+" · " : ""}${r.revisao ? "Revisão: "+esc(r.revisao)+(r.revisao<=hoje()?" (revisar)":"") : ""}${r.semanas?.length>1 ? " · "+r.semanas.length+" semanas" : ""}</p>
+      ${planModelUpdateHTML(u,r)}${progHTML(u, r)}
       ${htmlComparacaoTreinos(u,r)}
       <div style="margin-top:10px">
         <button class="btn s g" data-c="editR" data-id="${esc(r.id)}">Editar</button>
@@ -3501,11 +3270,10 @@ function htmlPerfilTreinos(u, R){
       </div>
     </details>`;
   }).join('');
-  return `<h2>Rotinas de Treino</h2>
+  return `<h2>Rotinas de Treino</h2>${planDraftList(u)}
     ${lista || '<p class="mu">Nenhuma ficha cadastrada ainda.</p>'+montarFichaHTML(u)}
     <div style="display:flex; gap:8px; margin:10px 0"><button class="btn t" style="flex:1" data-c="newR">+ Musculação</button><button class="btn g" style="flex:1; border-color:var(--acc); color:var(--acc)" data-c="newRRun">+ Corrida</button></div>
-    <button class="btn ai" style="width:100%; margin-bottom:10px" data-c="abrirIA" data-id="${esc(u)}">✨ Gerar Ficha com IA (Gemini)</button>
-    <button class="btn g" style="width:100%" data-c="salvarComoTemplate">💾 Salvar estas rotinas como Template</button>`;
+    <button class="btn g" style="width:100%" data-plan="save-program" data-user="${esc(u)}">💾 Salvar programa completo como modelo</button>`;
 }
 
 function htmlPerfilAvaliacoes(u, anamList, cooperList){
@@ -3710,27 +3478,7 @@ function viewC(){
    </section>`;
  }
 
- if(coachTab === 'treinos'){
-   h += `<div class="templates-heading"><div><span class="coach-eyebrow">BIBLIOTECA DE TREINOS</span><h2>Encontre um modelo para começar</h2><p>Pesquise por objetivo, nível, grupo muscular ou exercício. Revise e adapte cada ficha antes de aplicar.</p></div><button class="btn t templates-create" data-c="novoTemplate">＋ Criar meu modelo</button></div>`;
-
-   if(edTpl){
-     h += `<div class="card" style="border: 2px solid var(--pri)">
-       <h3 style="color:var(--pri)">Editar Template</h3>
-       <input class="t" id="tplNome" value="${esc(edTpl.n)}" placeholder="Nome do modelo (ex: Hipertrofia A)" style="margin-bottom:12px">
-       ${(migrarLiga(edTpl.ex), edTpl.ex).map((x, i) => exEditorHTML(x, i, true)).join('')}
-       <button class="btn g" style="margin-top:10px" data-c="addE">+ Adicionar Exercício</button>
-       <div style="margin-top:14px; display:flex; gap:8px">
-         <button class="btn t" onclick="salvarTemplateEditado()">Salvar Template</button>
-         <button class="btn g" data-c="cancelTpl">Cancelar</button>
-       </div>
-     </div>`;
-   } else {
-     h += `${alunoParaModelo && D.perfis[alunoParaModelo] ? '<p class="coach-model-target">Aluno selecionado: '+esc(D.perfis[alunoParaModelo].n)+'</p>' : ''}${htmlModelosRecentes()}<div class="templates-search"><label class="sr-only" for="buscaTemplatesInput">Buscar modelos de treino</label><input class="t" id="buscaTemplatesInput" autocomplete="off" placeholder="🔍 Buscar treino, exercício ou grupo muscular" value="${esc(filtroTemplatesBusca)}" oninput="filtroTemplatesBusca=this.value; atualizarTemplatesBusca()"><label class="sr-only" for="filtroTemplatesObjetivo">Filtrar por objetivo</label><select class="t" id="filtroTemplatesObjetivo" onchange="filtroTemplatesObjetivo=this.value; atualizarTemplatesBusca()"><option value="todos">Todos os objetivos</option>${['Geral','Hipertrofia','Força','Condicionamento'].map(x => `<option value="${x}" ${filtroTemplatesObjetivo===x?'selected':''}>${x}</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesNivel">Filtrar por nível</label><select class="t" id="filtroTemplatesNivel" onchange="filtroTemplatesNivel=this.value; atualizarTemplatesBusca()"><option value="todos">Todos os níveis</option>${['Iniciante','Intermediário','Avançado'].map(x => `<option value="${x}" ${filtroTemplatesNivel===x?'selected':''}>${x}</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesDias">Filtrar por dias na semana</label><select class="t" id="filtroTemplatesDias" onchange="filtroTemplatesDias=this.value; atualizarTemplatesBusca()"><option value="todos">Qualquer frequência</option>${[2,3,4,5].map(x => `<option value="${x}" ${filtroTemplatesDias===String(x)?'selected':''}>${x} dias/semana</option>`).join('')}</select><label class="sr-only" for="filtroTemplatesEquipamento">Filtrar por equipamento</label><select class="t" id="filtroTemplatesEquipamento" onchange="filtroTemplatesEquipamento=this.value; atualizarTemplatesBusca()"><option value="todos">Qualquer equipamento</option>${['Academia','Casa · peso corporal/elástico'].map(x => `<option value="${x}" ${filtroTemplatesEquipamento===x?'selected':''}>${x}</option>`).join('')}</select></div>
-       <div class="templates-tabs"><button class="coach-nav-tab ${abaTemplatesAtual==='catalogo'?'on':''}" data-template-tab="catalogo" onclick="selecionarAbaTemplates('catalogo')">Catálogo pronto <span>${(window.CATALOGO_TREINOS_PRONTOS||[]).length}</span></button><button class="coach-nav-tab ${abaTemplatesAtual==='meus'?'on':''}" data-template-tab="meus" onclick="selecionarAbaTemplates('meus')">Meus modelos <span>${Object.keys(D.templates||{}).length}</span></button></div>
-       <div class="templates-note"><b>Como usar:</b> abra os exercícios para conferir a ficha, salve nos seus modelos ou aplique diretamente a um ou mais alunos. As sugestões são pontos de partida; ajuste cargas, volume e exercícios ao histórico e às necessidades de cada pessoa. Se houver dor, condição de saúde ou limitação, personalize com cuidado e procure orientação profissional adequada. <span class="template-sources">Referências gerais: <a href="https://www.acsm.org/docs/default-source/files-for-resource-library/resistance-training-for-health.pdf" target="_blank" rel="noopener">ACSM</a> · <a href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html" target="_blank" rel="noopener">CDC</a>.</span></div>
-       <div id="listaTemplatesBusca" class="templates-list"></div>`;
-   }
- }
+ if(coachTab === 'treinos'){ h += planLibraryHTML(); }
 
  if(coachTab === 'alunos'){
    const alunosAtencao = new Set(prioridades.map(item => item.u)).size;
@@ -3785,7 +3533,6 @@ if(open && D.perfis[open]){
  $('vt').querySelectorAll('[data-valor-aluno]').forEach(b => b.onchange = () => atualizarValorAluno(b.dataset.valorAluno,b.value));
  $('vt').querySelectorAll('[data-toggle-pagamento]').forEach(b => b.onclick = () => togglePagamentoPin(b.dataset.togglePagamento,b.dataset.statusPagamento==='true'));
  $('vt').querySelectorAll('[data-cobrar-aluno]').forEach(b => b.onclick = () => abrirWhats(b.dataset.cobrarAluno,'cobrar'));
- $('vt').querySelectorAll('[data-c="abrirIA"]').forEach(b => b.onclick = () => abrirModalIA(b.dataset.id));
 }
 
 async function toggleCheck(u, status){
@@ -4401,6 +4148,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   mostrarAviso('O alerta volta amanhã neste navegador.');
  }
  else if(['open','startFicha','modelForStudent'].includes(c)){
+  if(planState){planSaveDraft();planState=null;}
   if(!D.perfis[id]) return;
   if(!open && coachTab === 'alunos') alunosScroll = window.scrollY;
   open = c === 'modelForStudent' ? null : id;
@@ -4431,13 +4179,8 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='newRRun'){ ed={rid:null, tipo:'corrida', n:'', diaSemana:'Segunda-feira', ex:[novoExRun('Aquecimento', '10 min', 'Z1')]}; profTab='treinos'; }
  else if(c==='editR'){
   const r=rts(u).find(x=>String(x.id)===id);
-  ed={rid:r.id, tipo:r.tipo||'musculacao', n:r.n, diaSemana:r.diaSemana||'Segunda-feira', ex:r.ex.map(x=>r.tipo === 'corrida' ? {...x} : ({
-    e: x.e,
-    v: x.v || '',
-    ...(x.liga !== undefined ? {liga: !!x.liga} : {grupo: x.grupo || ''}),
-    descanso: descansoDe(x.descanso),
-    s: x.s ? x.s.map(s=>({kg: s.kg!==undefined&&s.kg!==null?s.kg:0, r: s.r!==undefined?s.r:'', rpe: s.rpe!==undefined?s.rpe:''})) : [{kg:0, r:'10', rpe:''}]
-  }))};
+  if(!r) return;
+  ed={...planClone(r),rid:r.id};
   profTab='treinos';
  }
  else if(c==='dupR'){ const o = rts(u).find(x => String(x.id) === id); if(o){ const cp = JSON.parse(JSON.stringify(o)); cp.id = Date.now() + Math.random(); cp.n = o.n + ' (cópia)'; if(await saveR([...rts(u), cp])) alert('Rotina duplicada. Edite a cópia para ajustar.'); } }
