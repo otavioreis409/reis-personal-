@@ -3,23 +3,15 @@
 - [Base de contexto](../../CODEX.md): decisões, regras e pendências.
 - [Conversas](CONVERSAS.md): índice do histórico no Codex.
 
-## Arquivos locais
+A pasta principal do projeto é `C:/Users/otavi/OneDrive/Documentos/ReisPersonal`.
 
-O código fica em `C:/Users/otavi/OneDrive/Documentos/reis personal/reis-personal-`.
-A pasta de apoio fica em `C:/Users/otavi/OneDrive/Documentos/atualizaçoes por codex` e contém:
-
-| Local | Finalidade |
+| Pasta | Conteúdo |
 | --- | --- |
-| README.md | Índice principal e acessos |
-| AGENTS.md | Orientações para o assistente |
-| docs/historico/ | Cópia integral da base anterior |
-| repositorios-referencia/ | shadcn-ui (interface), lucide (ícones), fullcalendar (calendário), penpot (design), public-apis (integrações) |
-| work/reis-preview/ | Prévia visual isolada |
+| `Aplicativo` | Acesso ao repositório Git existente |
+| `Materiais/docs` | Índices e histórico de documentação |
+| `Materiais/repositorios-referencia` | Clones completos de referências externas |
+| `Materiais/work/reis-preview` | Prévia visual isolada |
 
-O nome solicitado para a pasta de apoio é **ReisPersonal**. Em 29/11/2026, o Windows ainda impedia a renomeação por uso em outro processo. Não atualizar os caminhos até concluir a operação.
+O repositório Git ainda fica fisicamente em `C:/Users/otavi/OneDrive/Documentos/reis personal/reis-personal-` e é acessado pela junction `Aplicativo`. Isso mantém o Git e os projetos ligados funcionando. Os materiais foram reunidos em ReisPersonal. A pasta antiga de apoio pode ainda aparecer no Explorador enquanto o OneDrive atualiza a listagem; confira antes de apagar qualquer coisa manualmente.
 
-## O que é arquivado
-
-Arquivos editados ficam no computador. Só arquivos incluídos em um commit e enviados ficam no GitHub. Conversas permanecem no Codex; este diretório guarda seu índice, não mensagens completas. Dados dos alunos ficam no Supabase. Publicar código não comprova sincronização desses dados. O OneDrive possui sincronização própria, não verificada nesta tarefa.
-
-Os clones de referências, prévias e a cópia histórica local não foram incluídos neste envio. A documentação central e este índice são versionados no repositório do aplicativo.
+As conversas ficam arquivadas no Codex; o arquivo de índice não contém transcrições. Dados dos alunos ficam no Supabase. O OneDrive sincroniza arquivos separadamente; não conferi essa sincronização.

@@ -6,12 +6,12 @@ Aplicativo web de treinamento para treinador e alunos, em HTML, CSS e JavaScript
 
 ## Onde trabalhar
 - Código principal: `C:/Users/otavi/OneDrive/Documentos/reis personal/reis-personal-`.
-- Pasta das conversas, referências e prévias: `C:/Users/otavi/OneDrive/Documentos/atualizaçoes por codex`.
+- Pasta das conversas, referências e prévias: `C:/Users/otavi/OneDrive/Documentos/ReisPersonal/Materiais`.
 - GitHub: https://github.com/otavioreis409/reis-personal-
 - Endereço de produção registrado: https://reis-personal.vercel.app
 - Banco/autenticação registrados: Supabase reis-personal, identificador público `umiqeeapylvzuwxpdjtw`.
 - Não editar uma cópia antiga ou o worktree de segurança supondo que sejam o código principal.
-- Índice organizacional: `C:/Users/otavi/OneDrive/Documentos/atualizaçoes por codex/README.md`.
+- Índice organizacional: `C:/Users/otavi/OneDrive/Documentos/ReisPersonal/Materiais/README.md`.
 
 ## Como colaborar
 - Português do Brasil, explicações simples e curtas. Em instruções manuais, um passo por vez.
@@ -69,8 +69,8 @@ Antes de publicar, revisar somente os arquivos do pedido, confirmar o serviço e
 
 ## Manutenção desta base
 Atualizar decisões e pendências quando houver resultados comprovados. Substituir notas superadas, evitando acumular versões contraditórias. Guardar detalhes históricos fora desta base.
-Versão anterior integral: `C:/Users/otavi/OneDrive/Documentos/atualizaçoes por codex/docs/historico/CODEX-antes-2026-11-29.md`.
-Fontes desta revisão: CODEX anterior, arquivos e Git locais, e conversas identificadas em `C:/Users/otavi/OneDrive/Documentos/atualizaçoes por codex/docs/CONVERSAS.md`. Não foi uma auditoria completa do aplicativo.
+Versão anterior integral: `C:/Users/otavi/OneDrive/Documentos/ReisPersonal/Materiais/docs/historico/CODEX-antes-2026-11-29.md`.
+Fontes desta revisão: CODEX anterior, arquivos e Git locais, e conversas identificadas em `C:/Users/otavi/OneDrive/Documentos/ReisPersonal/Materiais/docs/CONVERSAS.md`. Não foi uma auditoria completa do aplicativo.
 
 ## Organização e arquivamento
 - Índice versionado: [docs/organizacao/README.md](docs/organizacao/README.md).
