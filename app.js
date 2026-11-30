@@ -184,7 +184,7 @@ function acharAlunoPorEmail(email, perfis){
   return Object.keys(perfis).find(k => String((perfis[k] || {}).email || '').trim().toLowerCase() === email) || null;
 }
 
-let coachView = false, coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null;
+let coachView = false, coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null, cooperFormAberto = false;
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos';
@@ -1398,8 +1398,11 @@ function viewA(){
  if($('habSono')) $('habSono').value = habHoje.sono !== undefined ? habHoje.sono : '';
 
  const cooperHabilitadoParaAluno = D.cooperHabilitado && D.cooperHabilitado[me];
- if($('cooperSectionAluno')) $('cooperSectionAluno').hidden = !cooperHabilitadoParaAluno;
- if($('cooperProgressoContainer')) $('cooperProgressoContainer').hidden = !(cooperHabilitadoParaAluno || (D.cooper && D.cooper[me] && D.cooper[me].length));
+ const cooperTests = (D.cooper && D.cooper[me]) || [];
+ if($('cooperSectionAluno')) $('cooperSectionAluno').hidden = !cooperHabilitadoParaAluno || (cooperTests.length > 0 && !cooperFormAberto);
+ if($('cooperProgressoContainer')) $('cooperProgressoContainer').hidden = !(cooperHabilitadoParaAluno || cooperTests.length);
+ const cooperNovoBtn = document.querySelector('[data-cooper="novo"]');
+ if(cooperNovoBtn) cooperNovoBtn.hidden = !cooperHabilitadoParaAluno || cooperTests.length === 0;
 
  if(cooperHabilitadoParaAluno){
    renderZonasCooperAluno();
@@ -1474,6 +1477,14 @@ document.addEventListener('click', async e => {
   }
 
   const btnCooper = e.target.closest('[data-cooper]');
+  if(btnCooper && btnCooper.dataset.cooper === 'novo'){
+    cooperFormAberto = true;
+    tab = 0;
+    view();
+    $('cooperDist').focus();
+    $('cooperSectionAluno').scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
   if(btnCooper && btnCooper.dataset.cooper === 'salvar'){
     if(!isLoaded){ mostrarAviso('Aguarde os dados carregarem antes de salvar.'); return; }
     const distInput = parseFloat($('cooperDist').value);
@@ -1494,6 +1505,7 @@ document.addEventListener('click', async e => {
     const salvo = await savePartial('cooper', me, D.cooper[me]);
     if(!salvo){ D.cooper[me].shift(); mostrarAviso('Não foi possível salvar o teste. Tente novamente.'); return; }
     $('cooperDist').value = '';
+    cooperFormAberto = false;
     alert('Teste de Cooper registrado em ' + dtFull(hojeIso) + ' e zonas calculadas!');
     view();
   }
@@ -3121,16 +3133,11 @@ function rowAluno(u, mes, hojeStr, atencao){
   else { status = 'Último treino ' + dt(ult.d); cor = 'var(--mu2)'; }
   const iniciais = String(p.n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
   const borda = atencao ? (aviso ? 'var(--pri)' : 'var(--wn-tx)') : 'transparent';
-  return `<button data-c="open" data-id="${esc(u)}" style="width:100%;display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--ln);border-left:3px solid ${borda};border-radius:12px;padding:10px 12px;margin-bottom:8px;color:var(--tx);text-align:left;cursor:pointer;font:inherit">
-      <span style="width:34px;height:34px;border-radius:50%;background:var(--pill);display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;flex:none">${esc(iniciais)}</span>
-      <span style="flex:1;min-width:0">
-        <span style="display:block;font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.n)}</span>
-        <span style="display:block;font-size:.8rem;color:${cor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${status}</span>
-      </span>
-      <span style="text-align:right;flex:none">
-        <span style="display:block;font-size:.95rem;font-weight:700">${ad.pct}%</span>
-        <span style="display:block;font-size:.7rem;color:var(--mu)">${ad.treinosMes}/${ad.metaMes} no mês</span>
-      </span>
+  return `<button class="coach-student-row${atencao?' needs-attention':''}" data-c="open" data-id="${esc(u)}" style="--student-status:${cor};--student-border:${borda}">
+      <span class="coach-student-avatar">${esc(iniciais)}</span>
+      <span class="coach-student-info"><b>${esc(p.n)}</b><small>${status}</small></span>
+      <span class="coach-student-adherence"><b>${ad.pct}%</b><small>${ad.treinosMes}/${ad.metaMes} no mês</small></span>
+      <span class="coach-student-open" aria-hidden="true">›</span>
     </button>`;
 }
 function htmlListaAlunos(){
@@ -3151,7 +3158,13 @@ function htmlListaAlunos(){
     if(!ult || !ult.d) return true;
     return Math.floor((Date.parse(hojeStr) - Date.parse(ult.d)) / 864e5) >= 7;
   };
-  const atencao = lista.filter(precisaAtencao).sort((x, y) => (D.avisosCoach && D.avisosCoach[y] ? 1 : 0) - (D.avisosCoach && D.avisosCoach[x] ? 1 : 0));
+  const atencao = lista.filter(precisaAtencao).sort((x, y) => {
+    const ax = D.avisosCoach && D.avisosCoach[x] ? 1 : 0, ay = D.avisosCoach && D.avisosCoach[y] ? 1 : 0;
+    if(ax !== ay) return ay - ax;
+    const hx = hist(x)[0], hy = hist(y)[0];
+    const dx = hx && hx.d ? Date.parse(hx.d) : 0, dy = hy && hy.d ? Date.parse(hy.d) : 0;
+    return dx - dy || aderenciaAluno(x, mes).pct - aderenciaAluno(y, mes).pct;
+  });
   const emDia = lista.filter(u => !precisaAtencao(u));
   const secao = (titulo, arr, ataque) => arr.length
     ? `<h3 style="font-size:.8rem;color:var(--mu);margin:16px 0 8px;font-weight:600;letter-spacing:.01em">${titulo} (${arr.length})</h3>`
@@ -3260,18 +3273,31 @@ function htmlEditorRotina(u){
 
 function htmlPerfilResumo(u){
   const ad = aderenciaAluno(u, mesAt());
-  const ult = hist(u)[0];
+  const historico = hist(u);
+  const ult = historico[0];
   const aviso = D.avisosCoach && D.avisosCoach[u];
-  const anam = getAnamneseList(u)[0];
+  const anamList = getAnamneseList(u), anam = anamList[0];
+  const hojeStr = hoje(), hojeDate = new Date();
+  hojeDate.setHours(0,0,0,0); hojeDate.setDate(hojeDate.getDate()-((hojeDate.getDay()+6)%7));
+  const treinosSemana = historico.filter(w => w.d && Date.parse(w.d+'T00:00:00') >= hojeDate.getTime() && w.d <= hojeStr).length;
+  const metaSemana = Math.max(1, parseInt(anam && anam.dias, 10) || Math.round(ad.metaMes/4));
+  const diasSemTreinar = ult && ult.d ? Math.floor((Date.parse(hojeStr)-Date.parse(ult.d))/864e5) : null;
+  const anamneseAtiva = D.anamneseHabilitada && D.anamneseHabilitada[u];
+  const diasDesdeAnamnese = anam && anam.d ? Math.floor((Date.parse(hojeStr)-Date.parse(anam.d))/864e5) : null;
+  const pendencias = [];
+  if(aviso) pendencias.push(`<div class="coach-profile-alert message"><span>Mensagem do aluno</span><small>${esc(String(aviso.texto).slice(0,110))}</small><button class="btn s g" onclick="limparAvisoCoach('${esc(u)}')">Marcar lida</button></div>`);
+  if(diasSemTreinar === null || diasSemTreinar >= 7) pendencias.push(`<div class="coach-profile-alert attention"><span>Frequência</span><small>${diasSemTreinar === null ? 'Ainda não há treino concluído.' : 'Último treino há '+diasSemTreinar+' dias.'}</small></div>`);
+  if(!anamneseAtiva && (diasDesdeAnamnese === null || diasDesdeAnamnese >= 60)) pendencias.push(`<div class="coach-profile-alert review"><span>Reavaliação</span><small>${diasDesdeAnamnese === null ? 'Ainda sem avaliação registrada.' : 'Última avaliação há '+diasDesdeAnamnese+' dias.'}</small><button class="btn s t" data-toggle-anamnese="${esc(u)}" data-toggle-anamnese-value="true">Liberar</button></div>`);
   return `
-    <div class="st">
-      <div><b>${ad.pct}%</b><span class="mu">Aderência (${ad.treinosMes}/${ad.metaMes})</span></div>
-      <div><b>${ult ? dt(ult.d) : '–'}</b><span class="mu">Último treino</span></div>
-      <div><b>${hist(u).length}</b><span class="mu">Treinos totais</span></div>
-    </div>
-    ${aviso ? `<div class="cm">💬 ${esc(aviso.texto)}
-      <button class="btn s g" style="margin-top:8px" onclick="limparAvisoCoach('${u}')">Marcar lido</button></div>` : ''}
-    <div class="card">
+    <section class="coach-profile-summary">
+      <div class="coach-profile-stats">
+        <article><span>Esta semana</span><b>${treinosSemana}<small> / ${metaSemana}</small></b><small>treinos concluídos</small></article>
+        <article><span>Aderência no mês</span><b>${ad.pct}%</b><small>${ad.treinosMes} de ${ad.metaMes} treinos</small></article>
+        <article><span>Último treino</span><b>${ult ? dt(ult.d) : '—'}</b><small>${diasSemTreinar === null ? 'Sem histórico' : diasSemTreinar===0 ? 'Hoje' : 'Há '+diasSemTreinar+' dias'}</small></article>
+      </div>
+      <section class="coach-profile-pending"><h3>Pendências</h3>${pendencias.length ? pendencias.join('') : '<p class="coach-profile-clear">Tudo em dia com este aluno.</p>'}</section>
+    </section>
+    <div class="card coach-profile-current">
       <h3>Dados atuais</h3>
       <div class="mu" style="margin-top:6px">
         ${anam ? `Peso ${anam.peso} kg · IMC ${calcImcInfo(anam.alt, anam.peso).text} · Objetivo: ${esc(anam.obj || '-')}`
@@ -3434,8 +3460,6 @@ function viewC(){
  const mediaAderencia = totalAlunos > 0 ? Math.round(somaAderencia / totalAlunos) : 0;
  const hojeStr = hoje();
  const ultBkGlobal = localStorage.getItem('reis_ultimo_backup') || '';
-  const diasBkGlobal = ultBkGlobal ? Math.floor((Date.parse(hojeStr) - Date.parse(ultBkGlobal)) / 864e5) : null;
-  const backupAtrasado = diasBkGlobal === null || !Number.isFinite(diasBkGlobal) || diasBkGlobal >= 7;
  const treinouHoje = ids.filter(u => { const x = hist(u)[0]; return x && x.d === hojeStr; }).length;
  const avisos = ids.filter(u => D.avisosCoach && D.avisosCoach[u]);
  const parados = ids.map(u => { const x = hist(u)[0]; return {u, dias: x && x.d ? Math.floor((Date.parse(hojeStr) - Date.parse(x.d)) / 864e5) : null}; })
@@ -3444,7 +3468,7 @@ function viewC(){
 
  const navCoach = [
    ['inicio','Início','🏠'], ['alunos','Alunos','👥'], ['treinos','Treinos','🏋️'],
-   ['financeiro','Financeiro','💳'], ['ranking','Ranking','🏆']
+   ['financeiro','Financeiro','💳'], ['ranking','Ranking','🏆'], ['dados','Dados','⚙️']
  ];
  const navCoachHTML = navCoach.map(([key,label,icon]) =>
    `<button class="coach-nav-tab ${coachTab===key?'on':''}" data-coach-tab="${key}"><span aria-hidden="true">${icon}</span><span>${label}</span>${key==='alunos'?`<b>${totalAlunos}</b>`:''}</button>`
@@ -3459,7 +3483,6 @@ function viewC(){
 
  if(coachTab === 'inicio' && !open){
    const ultBk = ultBkGlobal;
-   const diasBk = diasBkGlobal;
    const btn = (t, oc, cls) => `<button class="btn s ${cls || 'g'}" style="width:auto;margin:0;padding:6px 12px" ${oc}>${t}</button>`;
    const abrirBtn = u => btn('Abrir', `data-c="open" data-id="${esc(u)}"`);
    const linha = (u, motivo, acoes) => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px"><div style="min-width:0"><b>${esc(D.perfis[u].n)}</b><div class="mu">${motivo}</div></div><div style="display:flex;gap:6px;flex-shrink:0">${acoes || abrirBtn(u)}</div></div>`;
@@ -3499,16 +3522,6 @@ function viewC(){
         <section class="coach-rail-panel coach-finance-panel"><div class="coach-panel-heading"><h3>Financeiro do mês</h3><button class="btn s g" onclick="setCoachTab('financeiro')">Abrir</button></div>
           <b class="coach-finance-total">R$ ${fmt(receitaRecebidaTotal)} <small>/ R$ ${fmt(receitaEsperadaTotal)}</small></b><div class="coach-finance-track"><i style="width:${receitaEsperadaTotal ? Math.min(100, Math.round(receitaRecebidaTotal / receitaEsperadaTotal * 100)) : 0}%"></i></div><small class="coach-finance-caption">${totalAlunos-pendenciasCount} pagos · ${pendenciasCount} pendentes</small>
         </section>
-        <section class="coach-rail-panel coach-tools-panel"><h3>Acesso rápido</h3>
-          <p class="coach-tools-note">O backup guarda fichas, históricos e dados pessoais dos alunos. Mantenha o arquivo em local privado.</p>
-          <button onclick="setCoachTab('treinos')">🏋️ <span>Criar treino a partir de modelo</span><b>›</b></button>
-          <button aria-label="Baixar backup completo dos dados dos alunos" onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
-          <button aria-label="Restaurar backup completo; substituirá os dados atuais" onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
-          <button onclick="exportarDadosCSV()">📥 <span>Exportar planilha</span><b>›</b></button>
-          <button onclick="abrirModalTrocarSenhaCoach()">🔑 <span>Trocar senha do painel</span><b>›</b></button>
-          <input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">
-          <small>${ultBk ? 'Último backup: '+dtFull(ultBk)+(diasBk>=7?' · atualizar recomendado':'') : 'Ainda não há backup neste aparelho.'}</small>
-        </section>
       </aside>
     </div>
    `;
@@ -3540,11 +3553,11 @@ function viewC(){
    }
  }
 
- if(coachTab !== 'inicio' && coachTab !== 'financeiro' && coachTab !== 'treinos' && coachTab !== 'alunos' && coachTab !== 'ranking'){
+ if(coachTab === 'dados'){
    const ultBk = ultBkGlobal;
    h += `<section class="coach-rail-panel coach-tools-panel"><h3>Dados e segurança</h3>
      <p class="coach-tools-note">O backup guarda fichas, históricos e dados pessoais dos alunos. Mantenha o arquivo em local privado.</p>
-     ${backupAtrasado ? `<div role="status" style="padding:12px; margin:0 0 10px; border:1px solid var(--wn-tx); border-radius:12px; background:var(--wn-tx); color:var(--bg)"><b>${ultBk ? 'Seu backup está desatualizado.' : 'Você ainda não baixou um backup neste navegador.'}</b><p style="margin:5px 0 10px; font-size:.82rem">${ultBk ? 'Baixe uma cópia nova para proteger os dados do app.' : 'Baixe uma cópia dos dados para poder recuperá-los se necessário.'}</p><button class="btn s" style="width:100%; margin:0" onclick="baixarBackup()">💾 Baixar backup</button></div>` : ''}
+     ${!ultBk || Math.floor((Date.parse(hojeStr) - Date.parse(ultBk)) / 864e5) >= 7 ? `<div role="status" class="coach-backup-reminder"><b>${ultBk ? 'Seu backup está desatualizado.' : 'Ainda não há backup neste navegador.'}</b><span>${ultBk ? 'Faça uma nova cópia para proteger os dados.' : 'Baixe uma cópia para poder recuperar os dados do app.'}</span></div>` : ''}
      <button aria-label="Baixar backup completo dos dados dos alunos" onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
      <button aria-label="Restaurar backup completo; substituirá os dados atuais" onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
      <button onclick="exportarDadosCSV()">📥 <span>Exportar planilha</span><b>›</b></button>
@@ -3621,7 +3634,10 @@ if(open && D.perfis[open]){
  $('vt').querySelectorAll('[data-coach-tab]').forEach(btn => {
    btn.onclick = () => setCoachTab(btn.dataset.coachTab);
  });
- $('vt').querySelectorAll('[data-toggle-anamnese]').forEach(b => b.onchange = () => toggleAnamneseAluno(b.dataset.toggleAnamnese,b.checked));
+  $('vt').querySelectorAll('[data-toggle-anamnese]').forEach(b => {
+    if(b.type === 'checkbox') b.onchange = () => toggleAnamneseAluno(b.dataset.toggleAnamnese,b.checked);
+    else b.onclick = () => toggleAnamneseAluno(b.dataset.toggleAnamnese,b.dataset.toggleAnamneseValue === 'true');
+  });
  $('vt').querySelectorAll('[data-toggle-cooper]').forEach(b => b.onchange = () => toggleCooperAluno(b.dataset.toggleCooper,b.checked));
  $('vt').querySelectorAll('[data-toggle-ranking]').forEach(b => b.onchange = () => toggleRankingAluno(b.dataset.toggleRanking,b.checked));
  $('vt').querySelectorAll('[data-valor-aluno]').forEach(b => b.onchange = () => atualizarValorAluno(b.dataset.valorAluno,b.value));
