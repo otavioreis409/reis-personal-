@@ -370,6 +370,7 @@ async function confirmarCriarRotinaSugerida(alunoId, planIdx){
 /* ===== Tempo por relógio real (resiste a tela bloqueada / aba em segundo plano) ===== */
 let restFim = 0, audioCtx = null, wakeLock = null;
 let somOn = localStorage.getItem('reis_som') !== '0';
+let vibracaoOn = localStorage.getItem('reis_vibracao') === '1';
 
 /* ===== Timer de exercício por tempo ===== */
 const exTimers = {};
@@ -407,7 +408,7 @@ function concluirExTimer(xi, si, totalSeg){
       if(feito){ feito.setAttribute('aria-pressed','true'); feito.setAttribute('aria-label','Série concluída'); }
     }
   }
-  if(somOn){ bip(2); try{ navigator.vibrate && navigator.vibrate([300,100,300]); }catch(e){} }
+  if(somOn)bip(2);if(vibracaoOn)try{navigator.vibrate&&navigator.vibrate([300,100,300]);}catch(e){}
 }
 
 function iniciarExTimer(xi, si, totalSeg){
@@ -477,7 +478,7 @@ function iniciarCronometro(){
   pedirWakeLock();
 }
 
-function pararDescanso(){ clearInterval(window.restTimer); restFim = 0; rest = 0; if(W) delete W.restFim; }
+function pararDescanso(){ clearInterval(window.restTimer); restFim = 0; rest = 0; if(W){delete W.restFim;saveActiveWorkout();} }
 function ajustarDescanso(delta){
   if(!restFim) return;
   restFim = Math.max(Date.now() + 1000, restFim + delta * 1000);
@@ -504,7 +505,7 @@ function restTick(){
   const falta = Math.ceil((restFim - Date.now()) / 1000);
   if(falta <= 0){
     const atraso = Date.now() - restFim;
-    clearInterval(window.restTimer); restFim = 0; rest = 0; if(W) delete W.restFim;
+    clearInterval(window.restTimer); restFim = 0; rest = 0; if(W){delete W.restFim;saveActiveWorkout();}
     if(atraso < 3000) avisarFimDescanso();
     const barra = document.querySelector('#w .rest');
     if(barra){ barra.innerHTML = '<span style="padding-right:12px">✅ Descanso acabou!</span>'; setTimeout(() => { if(!rest) barra.remove(); }, 2500); }
@@ -540,15 +541,17 @@ function bip(vezes = 3){
   }catch(e){}
 }
 function avisarFimDescanso(){
-  if(!somOn) return;
-  try{ if(navigator.vibrate) navigator.vibrate([250, 120, 250]); }catch(e){}
-  bip();
+  if(vibracaoOn)try{if(navigator.vibrate)navigator.vibrate([250,120,250]);}catch(e){}
+  if(somOn)bip();
 }
 function alternarSom(){
-  somOn = !somOn;
-  localStorage.setItem('reis_som', somOn ? '1' : '0');
-  const b = $('btnSom'); if(b) b.textContent = somOn ? '🔔' : '🔕';
-  if(somOn){ prepararAudio(); try{ navigator.vibrate && navigator.vibrate(60); }catch(e){} }
+  somOn=!somOn;localStorage.setItem('reis_som',somOn?'1':'0');
+  if(somOn)prepararAudio();
+  const b=$('btnSom');if(b){b.textContent=somOn?'Som ligado':'Som desligado';b.setAttribute('aria-pressed',String(somOn));}
+}
+function alternarVibracao(){
+  vibracaoOn=!vibracaoOn;localStorage.setItem('reis_vibracao',vibracaoOn?'1':'0');
+  const b=$('btnVibracao');if(b){b.textContent=vibracaoOn?'Vibração ligada':'Vibração desligada';b.setAttribute('aria-pressed',String(vibracaoOn));}
 }
 
 let pedindoWL = false;
@@ -1578,129 +1581,32 @@ function calcularRmEfetivo(kg, reps, rpeStr) {
   return repsEfetivas <= 1 ? kg : kg * (1 + repsEfetivas / 30);
 }
 
-function renderProgressoAluno(){
-  const exercicioSelecionado = $('sel').value;
-  const periodo = $('selPeriodo') ? $('selPeriodo').value : '90';
-  let hList = hist(me).filter(h => h.tipo !== 'corrida');
-  if(periodo !== 'todos'){
-    const dias = periodo === '30' ? 30 : 90;
-    const dataCorte = new Date();
-    dataCorte.setHours(0, 0, 0, 0);
-    dataCorte.setDate(dataCorte.getDate() - dias + 1);
-    const corte = hoje(dataCorte.getTime());
-    const hojeIso = hoje();
-    hList = hList.filter(w => typeof w.d === 'string' && w.d >= corte && w.d <= hojeIso);
-  }
-
-  let melhorRm = 0;
-  let maiorCarga = 0;
-  const treinosCount = hList.length;
-
-  hList.forEach(w => {
-    if(w.ex){
-      w.ex.forEach(x => {
-        if(x.e === exercicioSelecionado && x.s){
-          x.s.forEach(s => {
-            const kg = s.kg || 0;
-            const reps = repsDe(s);
-            const rpef = s.rpef !== undefined && s.rpef !== '' ? s.rpef : s.rpe;
-            if(serieFeita(s) && kg > maiorCarga) maiorCarga = kg;
-            if(kg >= 0 && reps > 0){
-              const rm = calcularRmEfetivo(kg, reps, rpef);
-              if(rm > melhorRm) melhorRm = rm;
-            }
-          });
-        }
-      });
-    }
-  });
-
-  $('p1').textContent = melhorRm > 0 ? fmt(melhorRm) + ' kg' : '–';
-  $('p2').textContent = maiorCarga >= 0 && hList.length > 0 ? fmt(maiorCarga) + ' kg' : '–';
-  $('p3').textContent = treinosCount;
-
-  let chartHtml = '<h4 style="margin:0 0 12px">Gráfico de Evolução de Carga (' + esc(exercicioSelecionado || 'Nenhum') + ')</h4>';
-  const pontos = [];
-  hList.forEach(w => {
-    w.ex.forEach(x => {
-      if(x.e === exercicioSelecionado && x.s){
-        const maxKgTreino = Math.max(0, ...x.s.filter(serieFeita).map(s => s.kg || 0));
-        if(!isNaN(maxKgTreino) && maxKgTreino > 0){
-          pontos.push({data: dt(w.d), rawDate: w.d, kg: maxKgTreino, treinoNome: w.n, series: x.s});
-        }
-      }
-    });
-  });
-
-  pontos.sort((a, b) => new Date(a.rawDate) - new Date(b.rawDate));
-
-  if(pontos.length > 0){
-    const svgW = 500, svgH = 220, padL = 45, padR = 25, padT = 20, padB = 35;
-    const plotW = svgW - padL - padR;
-    const plotH = svgH - padT - padB;
-
-    const maxKgVal = Math.max(...pontos.map(p => p.kg)) * 1.15 || 100;
-    const minKgVal = 0;
-
-    const getX = idx => pontos.length === 1 ? padL + plotW / 2 : padL + (idx / (pontos.length - 1)) * plotW;
-    const getY = val => padT + plotH - ((val - minKgVal) / (maxKgVal - minKgVal)) * plotH;
-
-    let polylinePoints = '';
-    let circlesSvg = '';
-    let labelsX = '';
-
-    pontos.forEach((p, idx) => {
-      const cx = getX(idx);
-      const cy = getY(p.kg);
-      polylinePoints += `${cx},${cy} `;
-      circlesSvg += `<circle cx="${cx}" cy="${cy}" r="5" fill="var(--pri)" stroke="var(--bg)" stroke-width="2"/>
-                    <text x="${cx}" y="${cy - 10}" text-anchor="middle" fill="var(--tx)" font-size="10" font-weight="700">${fmt(p.kg)}kg</text>`;
-      labelsX += `<text x="${cx}" y="${svgH - 12}" text-anchor="middle" fill="var(--mu)" font-size="10">${p.data}</text>`;
-    });
-
-    chartHtml += `
-      <div style="background:var(--bg2); border-radius:16px; padding:12px; margin-bottom:16px; overflow-x:auto">
-        <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%; height:auto; display:block">
-          <line x1="${padL}" y1="${padT}" x2="${svgW - padR}" y2="${padT}" stroke="var(--ln)" stroke-dasharray="4"/>
-          <line x1="${padL}" y1="${padT + plotH/2}" x2="${svgW - padR}" y2="${padT + plotH/2}" stroke="var(--ln)" stroke-dasharray="4"/>
-          <line x1="${padL}" y1="${padT + plotH}" x2="${svgW - padR}" y2="${padT + plotH}" stroke="var(--ln)"/>
-
-          ${pontos.length > 1 ? `<polyline fill="none" stroke="var(--pri)" stroke-width="3" points="${polylinePoints.trim()}"/>` : ''}
-
-          ${circlesSvg}
-          ${labelsX}
-        </svg>
-      </div>
-      <h4 style="margin:16px 0 8px; font-size:0.9rem">Histórico Detalhado por Data</h4>
-      <div style="display:grid; gap:8px">
-    `;
-
-    pontos.reverse().forEach(item => {
-      const seriesDetalhes = item.series.map((s, idx) => {
-        const kg = s.kg || 0;
-        const reps = repsDe(s);
-        const rpef = s.rpef !== undefined && s.rpef !== '' ? s.rpef : s.rpe;
-        if(!serieFeita(s)) return 'S' + (idx+1) + ': <span class="mu">pulada</span>';
-        return `S${idx+1}: <b>${fmt(kg)}kg × ${reps} reps</b> ${rpef ? '(RPE: ' + rpef + ')' : ''}`;
-      }).join(' · ');
-
-      chartHtml += `
-        <div style="background:var(--bg2); padding:12px 14px; border-radius:12px; font-size:0.85rem">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px">
-            <span style="font-weight:700">📅 ${item.data} — <span style="color:var(--pri)">${esc(item.treinoNome)}</span></span>
-          </div>
-          <div class="mu" style="font-size:0.82rem">${seriesDetalhes}</div>
-        </div>
-      `;
-    });
-    chartHtml += '</div>';
-  } else {
-    chartHtml += '<p class="mu">Nenhum registro de carga encontrado para este exercício.</p>';
-  }
-
-  $('ch').innerHTML = chartHtml;
+function registrosEvolucao(historico,nome){
+  return historico.filter(w=>w.tipo!=='corrida').map(w=>({w,series:(w.ex||[]).filter(x=>norm(x.e)===norm(nome)).flatMap(x=>(x.s||[]).filter(st=>st.done===true||(st.rf!=null&&String(st.rf).trim()!==''&&String(st.rf)!=='0')).map(st=>({...st,nota:x.nota||''})))})).filter(item=>item.series.length).sort((a,b)=>String(b.w.d).localeCompare(String(a.w.d))||Number(b.w.ini||0)-Number(a.w.ini||0));
 }
-
+function repsRegistradas(s){const value=String(s.rf??'').trim();return /^\d+$/.test(value)&&Number(value)>0?Number(value):null;}
+function compararExecucoes(atual,anterior){
+  if(!atual||!anterior)return 'Registre pelo menos duas sessões para comparar.';
+  const pares=atual.series.filter(s=>s.t!=='A'&&repsRegistradas(s)).map(s=>({s,old:anterior.series.find(o=>o.t!=='A'&&(o.t||'T')===(s.t||'T')&&repsRegistradas(o)===repsRegistradas(s)&&Number.isFinite(Number(o.kg))&&o.kg!==''&&o.kg!=null)})).filter(p=>p.old&&p.s.kg!==''&&p.s.kg!=null&&Number.isFinite(Number(p.s.kg)));
+  if(!pares.length)return 'As repetições ou os tipos de série mudaram. Compare os registros abaixo; a carga isolada não indica melhora.';
+  const {s,old}=pares[0],delta=Number(s.kg)-Number(old.kg);
+  return `Uma série de ${repsRegistradas(s)} repetições: ${fmt(old.kg)} kg → ${fmt(s.kg)} kg (${delta>0?'+':''}${fmt(delta)} kg). Confira também esforço, amplitude e técnica; esses registros não comprovam melhora sozinhos.`;
+}
+function graficoEvolucao(registros){
+  const pontos=registros.slice(0,12).reverse().map(p=>{const valid=p.series.filter(s=>repsRegistradas(s)&&s.kg!==''&&s.kg!=null&&Number.isFinite(Number(s.kg))&&Number(s.kg)>=0&&s.t!=='A');return {p,s:valid.sort((a,b)=>Number(b.kg)-Number(a.kg))[0]};}).filter(p=>p.s);
+  if(!pontos.length)return '';
+  const max=Math.max(1,...pontos.map(p=>Number(p.s.kg)));
+  return `<details class="evolution-session"><summary>Evolução de carga e repetições</summary><p class="mu">Maior carga registrada por sessão, acompanhada das repetições da mesma série. Até 12 sessões recentes; aquecimento não incluído.</p>${pontos.map(({p,s})=>`<div class="evolution-bar"><span>${esc(dt(p.w.d))}</span><div><i style="width:${Math.max(2,Number(s.kg)/max*100)}%"></i><b>${fmt(s.kg)} kg × ${repsRegistradas(s)} reps</b></div></div>`).join('')}</details>`;
+}
+function renderProgressoAluno(){
+  const nome=$('sel').value,periodo=$('selPeriodo')?.value||'90';
+  let h=hist(me);
+  if(periodo!=='todos'){const corte=new Date();corte.setHours(0,0,0,0);corte.setDate(corte.getDate()-(periodo==='30'?30:90)+1);h=h.filter(w=>w.d>=hoje(corte.getTime())&&w.d<=hoje());}
+  const registros=registrosEvolucao(h,nome),series=registros.flatMap(p=>p.series),cargas=series.filter(s=>s.kg!==''&&s.kg!=null&&Number.isFinite(Number(s.kg))&&Number(s.kg)>=0).map(s=>Number(s.kg));
+  $('p1').textContent=series.length||'–';$('p2').textContent=cargas.length?fmt(Math.max(...cargas))+' kg':'–';$('p3').textContent=registros.length;
+  const serieTexto=s=>`${s.kg!==''&&s.kg!=null?esc(String(s.kg))+' kg':'Carga não informada'} × ${s.rf!=null&&String(s.rf).trim()!==''?esc(String(s.rf)):'repetições não informadas'}`;
+  $('ch').innerHTML=`<h3>${esc(nome||'Escolha um exercício')}</h3><p class="mu">Somente séries registradas. Carga, repetições e esforço devem ser lidos juntos.</p>${registros.length?`<section class="evolution-compare"><h4>Últimas duas sessões</h4><p>${esc(compararExecucoes(registros[0],registros[1]))}</p><div class="evolution-pair">${registros.slice(0,2).map((p,i)=>`<div><b>${i?'Anterior':'Mais recente'} · ${esc(dt(p.w.d))}</b>${p.series.map(s=>`<p>${serieTexto(s)}<small>${s.t==='A'?'Aquecimento · ':s.t==='D'?'Redução · ':''}RPE ${esc(String(s.rpef||'não informado'))}</small></p>`).join('')}</div>`).join('')}</div></section>${graficoEvolucao(registros)}<h4>Sessões do período</h4><p class="mu">Abra uma data para conferir todas as séries e observações.</p>${registros.map(p=>`<details class="evolution-session"><summary>${esc(dt(p.w.d))} · ${esc(p.w.n||'Treino')} · ${p.series.length} séries</summary><table><thead><tr><th>Série</th><th>Carga × reps / tempo</th><th>RPE realizado</th></tr></thead><tbody>${p.series.map((s,i)=>`<tr><td>${i+1}${s.t==='A'?' · A':s.t==='D'?' · D':''}</td><td>${serieTexto(s)}</td><td>${esc(String(s.rpef||'—'))}</td></tr>`).join('')}</tbody></table>${[...new Set(p.series.map(s=>s.nota).filter(Boolean))].map(n=>'<p>'+esc(n)+'</p>').join('')}</details>`).join('')}`:'<p>Nenhuma execução registrada deste exercício no período. Experimente ampliar o período.</p>'}`;
+}
 
 // ===== Etapa 2: Resumo do treino ao finalizar =====
 let _prBannerTimeout = null;
@@ -2184,10 +2090,11 @@ function renderW(){
   const isRun = w.tipo === 'corrida';
   const _tot = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).length,0), _ok = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).filter(s=>s.done).length,0);
   const serieTxt = _tot ? ' · ' + _ok + '/' + _tot + ' séries' : '';
-  let h = `<div class="wt"><button class="x" onclick="voltarDoTreino()" aria-label="Voltar para a tela inicial" style="padding:6px 8px 6px 0">‹ Voltar</button><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento${serieTxt}</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><button class="x" id="btnSom" onclick="alternarSom()" aria-label="Som e vibração do descanso">${somOn?'🔔':'🔕'}</button><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
+  let h = `<div class="wt"><button class="x" onclick="voltarDoTreino()" aria-label="Voltar para a tela inicial" style="padding:6px 8px 6px 0">‹ Voltar</button><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento${serieTxt}</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
 
+  h += `<details class="rest-settings"><summary>Alertas do descanso</summary><div><button class="btn s g" id="btnSom" aria-pressed="${somOn}" onclick="alternarSom()">${somOn?'Som ligado':'Som desligado'}</button><button class="btn s g" id="btnVibracao" aria-pressed="${vibracaoOn}" onclick="alternarVibracao()" ${typeof navigator.vibrate!=='function'?'disabled':''}>${vibracaoOn?'Vibração ligada':'Vibração desligada'}</button></div><p class="mu">Som e vibração dependem do aparelho e podem não funcionar com a tela bloqueada.${typeof navigator.vibrate!=='function'?' Este navegador não oferece vibração.':''}</p></details>`;
   if(rest > 0){
-    h += `<div class="rest"><span id="rest-t">Descanso: ${mmss(rest)}</span><button class="x" onclick="ajustarDescanso(-15)" aria-label="Menos 15 segundos">−15</button><button class="x" onclick="ajustarDescanso(15)" aria-label="Mais 15 segundos">+15</button><button class="x" onclick="pararDescanso();renderW()">Pular</button></div>`;
+    h += `<div class="rest"><span id="rest-t">Descanso: ${mmss(rest)}</span><button class="x" onclick="ajustarDescanso(30)" aria-label="Acrescentar 30 segundos ao descanso">+30 s</button><button class="x" onclick="pararDescanso();renderW()">Encerrar</button></div>`;
   }
 
   h += `<main style="padding-top:16px">`;

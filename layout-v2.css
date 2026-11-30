@@ -349,3 +349,12 @@ body.is-coach #app .coach-content-dados .coach-tools-panel>button{min-height:46p
  body.is-coach #app .coach-content-inicio .coach-priority-panel,
  body.is-coach #app .coach-content-inicio .coach-rail-panel{padding:14px}
 }
+
+/* Descanso acessível e evolução contextualizada do aluno. */
+#w .rest{width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;border-radius:18px;padding:12px;flex-wrap:wrap;justify-content:center;gap:10px}
+#w .rest>span{font-size:1.15rem}#w .rest .x{min-height:44px}
+#w>main{padding-bottom:150px!important}.rest-settings{padding:12px 18px;background:var(--bg2);font-size:.8rem}.rest-settings summary{cursor:pointer}.rest-settings>div{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.rest-settings .btn{width:auto}.rest-settings p{max-width:600px}
+.evolution-compare{padding:16px;border:1px solid var(--ln);border-radius:14px;margin:16px 0}.evolution-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}.evolution-pair small{display:block;color:var(--mu);margin-top:4px}.evolution-session{padding:14px 0;border-bottom:1px solid var(--ln)}.evolution-session summary{cursor:pointer;font-weight:600}.evolution-session td{overflow-wrap:anywhere}.evolution-session table{table-layout:fixed;width:100%}
+@media(max-width:500px){.evolution-pair{grid-template-columns:1fr}.evolution-pair>div+div{border-top:1px solid var(--ln);padding-top:12px}.evolution-session{font-size:.8rem}}
+
+.evolution-bar{display:grid;grid-template-columns:85px 1fr;align-items:center;gap:10px;margin:10px 0;font-size:.8rem}.evolution-bar>div{position:relative;padding:8px;isolation:isolate}.evolution-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--pri);opacity:.18;z-index:-1;border-radius:6px}

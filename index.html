@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="estilo.css">
-<link rel="stylesheet" href="layout-v2.css?v=20261130c">
+<link rel="stylesheet" href="layout-v2.css?v=20261130d">
 <link rel="stylesheet" href="spell-ui.css?v=20261119a">
 <link rel="stylesheet" href="training-planner.css?v=20261130f">
 <title>Reis Personal</title>
@@ -107,11 +107,11 @@
  <section id="v1" role="tabpanel" aria-labelledby="tabHistorico" hidden><h2>Histórico</h2><div id="hs"></div></section>
  <section id="v2" role="tabpanel" aria-labelledby="tabProgresso" hidden>
   <div class="progress-heading">
-   <div><span class="student-kicker">EVOLUÇÃO</span><h2>Progresso da Musculação</h2><p>Acompanhe suas cargas e veja sua evolução ao longo do tempo.</p></div>
+   <div><span class="student-kicker">EVOLUÇÃO</span><h2>Progresso da Musculação</h2><p>Compare suas cargas, repetições e esforço ao longo do tempo.</p></div>
    <button class="btn g" id="btnRelatorio" onclick="if(me&&D.perfis[me])gerarRelatorioPDF(me,this)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="ic-inline" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Baixar relatório</button>
   </div>
-  <div class="progress-filter"><label class="mu" for="sel">Exercício</label><select id="sel"></select><label class="mu" for="selPeriodo">Período do gráfico</label><select id="selPeriodo"><option value="30">Últimos 30 dias</option><option value="90" selected>Últimos 90 dias</option><option value="todos">Todo o período</option></select></div>
-  <div class="st progress-stats"><div><b id="p1">–</b><span class="mu">Melhor 1RM estimado</span></div><div><b id="p2">–</b><span class="mu">Maior carga</span></div><div><b id="p3">–</b><span class="mu">Treinos</span></div></div>
+  <div class="progress-filter"><label class="mu" for="sel">Exercício</label><select id="sel"></select><label class="mu" for="selPeriodo">Período</label><select id="selPeriodo"><option value="30">Últimos 30 dias</option><option value="90" selected>Últimos 90 dias</option><option value="todos">Todo o período</option></select></div>
+  <div class="st progress-stats"><div><b id="p1">–</b><span class="mu">Séries registradas</span></div><div><b id="p2">–</b><span class="mu">Maior carga</span></div><div><b id="p3">–</b><span class="mu">Treinos</span></div></div>
   <div class="card progress-chart" id="ch"></div>
 
   <div id="cooperProgressoContainer" hidden>
@@ -162,7 +162,7 @@
 <div id="modalResumo" hidden></div>
 <script src="catalogo-treinos.js"></script>
 <script src="training-planner.js?v=20261130f"></script>
-<script src="app.js?v=20261130c"></script>
+<script src="app.js?v=20261130d"></script>
 <script src="importador-exercicios.js"></script>
 </body>
 </html>
