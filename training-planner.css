@@ -119,3 +119,21 @@
  .plan-editor .plan-savebar .planner-actions { display:grid; grid-template-columns:1fr 1fr; }
  .plan-editor .plan-ex-summary { padding:14px 12px; }
 }
+
+/* Biblioteca separada e revisão focada na prescrição. */
+.library-tabs [aria-pressed="true"],.plan-review [data-plan="commit"]{background:var(--pri);border-color:var(--pri);color:#111}
+.library-filters{margin:12px 0 24px}.library-filters summary{cursor:pointer;color:var(--mu);font-size:.85rem}
+.plan-review{max-width:900px;margin:0 auto;padding-bottom:24px}
+.plan-review>header{margin-bottom:24px}.review-recipient{margin-bottom:28px}
+.review-session{margin:20px 0}.review-session>header{border-bottom:1px solid var(--ln);padding-bottom:8px}
+.review-ex{background:var(--bg2);border:1px solid var(--ln);border-radius:14px;padding:18px;margin:12px 0;overflow-wrap:anywhere}
+.review-ex h4 span{color:var(--pri);margin-right:8px}.review-ex p{font-size:.85rem;white-space:pre-wrap}
+.review-series{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9rem}
+.review-series th{text-align:left;color:var(--mu);font-size:.75rem;font-weight:500}
+.review-series th,.review-series td{padding:10px 6px;border-bottom:1px solid var(--ln);overflow-wrap:anywhere}
+.review-series small{display:block;font-size:.65rem;color:var(--mu)}
+.review-instruction{border-left:2px solid var(--pri);padding-left:12px}
+.review-destination{padding:12px;border:1px solid var(--ln);border-radius:10px;font-size:.85rem}
+.plan-review .plan-savebar{position:static;margin-top:24px;border:0;border-top:1px solid var(--ln);border-radius:0;padding:16px 0}
+.plan-review .plan-savebar>span{font-size:.8rem;color:var(--mu)}
+@media(max-width:600px){.review-ex{padding:12px}.review-series{font-size:.8rem}.review-series th,.review-series td{padding:9px 3px}.plan-review .plan-savebar{display:block}.plan-review .plan-savebar .planner-actions{display:grid;grid-template-columns:1fr 1fr}}
