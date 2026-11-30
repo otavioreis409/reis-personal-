@@ -2036,11 +2036,14 @@ function serieRowHTML(xi, si, descansoSeg, antS){
 
 function notasHTML(xi, titulo){
   const x = W.ex[xi];
-  return `<div style="margin-top:10px">
-          ${titulo ? '<div class="mu" style="margin-bottom:4px"><b>' + titulo + '</b></div>' : ''}
-          <input class="t" placeholder="Nota ou observação para o treinador..." value="${esc(x.nota||'')}" oninput="W.ex[${xi}].nota=this.value;saveActiveWorkout()">
-          <input class="t" placeholder="Link do seu vídeo executando (opcional)" value="${esc(x.videoAluno||'')}" style="margin-top:6px" oninput="W.ex[${xi}].videoAluno=this.value;saveActiveWorkout()">
-        </div>`;
+  const temRegistro=!!(x.nota||x.videoAluno);
+  return `<details class="workout-ex-notes" style="margin-top:10px" ${temRegistro?'open':''}>
+          <summary>${titulo?'<b>'+titulo+'</b> · ':''}${temRegistro?'Nota e vídeo registrados':'Adicionar nota ou vídeo'}<span>${temRegistro?'Editar':'Opcional'}</span></summary>
+          <div class="workout-ex-notes-fields">
+            <input class="t" aria-label="Nota ou observação para o treinador" placeholder="Nota ou observação para o treinador..." value="${esc(x.nota||'')}" oninput="W.ex[${xi}].nota=this.value;saveActiveWorkout()">
+            <input class="t" aria-label="Link do seu vídeo executando (opcional)" type="url" placeholder="Link do seu vídeo executando (opcional)" value="${esc(x.videoAluno||'')}" oninput="W.ex[${xi}].videoAluno=this.value;saveActiveWorkout()">
+          </div>
+        </details>`;
 }
 
 function exercicioHTML(xi){

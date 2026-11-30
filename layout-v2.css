@@ -369,3 +369,13 @@ body #app #v2 .progress-extra>summary small{margin-left:auto;color:var(--mu);fon
 body #app #v2 .progress-extra-body{padding:0 16px 16px}
 body #app #v2 .progress-extra-body>h2{margin:8px 0 12px!important;font-size:1rem}
 @media(max-width:500px){body #app #v2 .progress-extra>summary{flex-wrap:wrap}body #app #v2 .progress-extra>summary small{margin-left:0;flex-basis:calc(100% - 28px)}}
+
+/* Notas opcionais dos exercícios ficam recolhidas enquanto não forem usadas. */
+body #app #w .workout-ex-notes{border-top:1px solid var(--ln);padding-top:8px}
+body #app #w .workout-ex-notes>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;color:var(--mu);font-size:.78rem;min-height:38px}
+body #app #w .workout-ex-notes>summary::-webkit-details-marker{display:none}
+body #app #w .workout-ex-notes>summary::before{content:'＋';color:var(--pri)}
+body #app #w .workout-ex-notes[open]>summary::before{content:'−'}
+body #app #w .workout-ex-notes>summary span{margin-left:auto;font-size:.7rem}
+body #app #w .workout-ex-notes-fields{display:grid;gap:8px;padding:4px 0 8px}
+body #app #w .workout-ex-notes-fields input{margin:0!important}
