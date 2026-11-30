@@ -32,8 +32,8 @@ Aplicativo web de treinamento para treinador e alunos, em HTML, CSS e JavaScript
 | reis-workout-library-seed.json | Modelos iniciais de treino |
 | supabase/migrations/ | Histórico SQL; arquivo local não comprova aplicação remota |
 | vercel.json | Configuração de hospedagem e cabeçalhos |
-| demo-acesso-links.*, previa-aluno.*, previa-mudancas.html | Demonstrações e prévias, não evidência de produção |
-| PLANEJAMENTO-FUTURO-MULTIPERSONAIS.md | Plano futuro e critérios do piloto |
+| docs/previews/ | Demonstrações e prévias, não evidência de produção |
+| docs/planejamento/MULTIPERSONAIS.md | Plano futuro e critérios do piloto |
 
 ## Decisões e resultados registrados
 - Migração do Firebase para Supabase realizada no histórico. Não alterar o Firebase antigo.
@@ -75,4 +75,4 @@ Fontes desta revisão: CODEX anterior, arquivos e Git locais, e conversas identi
 ## Organização e arquivamento
 - Índice versionado: [docs/organizacao/README.md](docs/organizacao/README.md).
 - Conversas: [docs/organizacao/CONVERSAS.md](docs/organizacao/CONVERSAS.md); somente o índice, não a transcrição integral.
-- Nome solicitado para a pasta base: ReisPersonal. Renomeação ainda pendente: Windows bloqueou a pasta em uso. Os caminhos atuais permanecem válidos.
+- Nome solicitado para a pasta base: ReisPersonal. Pasta principal em Documentos/ReisPersonal; `Aplicativo` aponta para o repositório atual.
