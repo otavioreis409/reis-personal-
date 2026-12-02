@@ -75,13 +75,16 @@
 
     try {
       let adicionados = 0;
+      let interrompido = false;
       for(const [chave,item] of Object.entries(novos)){
         if(D.biblioteca[chave]) continue;
         if(await savePartial('biblioteca',chave,item)) adicionados++;
+        else { interrompido = true; break; }
       }
       montarBanco();
       atualizarListaBusca();
       if(!adicionados){ alert('Nenhum exercício novo foi salvo. Os nomes já estavam no banco ou houve falha de conexão.'); return; }
+      if(interrompido){ alert(`${adicionados} exercício(s) foram salvos. A importação foi interrompida por uma falha; tente novamente para acrescentar os restantes.`); return; }
       alert(`${adicionados} exercício(s) foram acrescentados ao banco. ${ignorados + quantidade - adicionados} repetido(s) foram ignorados.`);
     } catch(e){
       console.error('Erro ao importar exercícios', e);

@@ -5,13 +5,13 @@ Atualizado em 29/11/2026. Este é o contexto principal para continuar o trabalho
 Aplicativo web de treinamento para treinador e alunos, em HTML, CSS e JavaScript, com uso em celular e computador. O foco é o Reis Personal. Forma/APP 2.0 é outro projeto. A versão para vários personais continua como planejamento, não como produto validado.
 
 ## Onde trabalhar
-- Código principal: `C:/Users/otavi/OneDrive/Documentos/reis personal/reis-personal-`.
-- Pasta das conversas, referências e prévias: `C:/Users/otavi/OneDrive/Documentos/ReisPersonal/Materiais`.
+- Código principal: raiz deste repositório.
+- Pasta das conversas e referências: diretório local `Materiais`, fora deste repositório.
 - GitHub: https://github.com/otavioreis409/reis-personal-
 - Endereço de produção registrado: https://reis-personal.vercel.app
 - Banco/autenticação registrados: Supabase reis-personal, identificador público `umiqeeapylvzuwxpdjtw`.
 - Não editar uma cópia antiga ou o worktree de segurança supondo que sejam o código principal.
-- Índice organizacional: `C:/Users/otavi/OneDrive/Documentos/ReisPersonal/Materiais/README.md`.
+- Índice organizacional: `Materiais/README.md`, fora deste repositório.
 
 ## Como colaborar
 - Português do Brasil, explicações simples e curtas. Em instruções manuais, um passo por vez.
@@ -54,7 +54,7 @@ Aplicativo web de treinamento para treinador e alunos, em HTML, CSS e JavaScript
 - Não houve consulta à produção nesta organização. HEAD local não comprova deploy, nem sincronização autenticada.
 
 ## Pendências e limites de validação
-1. Reavaliar no código atual os achados da auditoria estática do commit `83b93ce`: possível XSS persistente em Reps/RPE no histórico e exposição de históricos completos a colegas pelo RPC do ranking. Não concluir que foram corrigidos nem que continuam exploráveis sem verificar.
+1. O escape de Reps/RPE e tipo de série no histórico foi corrigido localmente em 02/12/2026 (`app.js`, `histHTML`); a mudança ainda não foi publicada nem validada em execução. Continua pendente revisar a projeção do ranking: a migration local `20261117232146_limit_student_group_projection.sql` inclui históricos completos dos colegas do grupo para o cálculo no cliente. Confirmar o estado remoto e planejar uma projeção de dados agregados antes de alterar o banco.
 2. Conferir a liberação de Cooper na projeção do aluno e o histórico remoto quando o próximo trabalho envolver esse fluxo.
 3. SMTP: configuração foi registrada, mas entrega de e-mail não foi confirmada independentemente. Verificar logs quando necessário; não desativar confirmação como atalho.
 4. Backup antigo de 17/11: não importado segundo o histórico; há divergências de e-mail e identificadores. Preservar vínculos Auth, comparar identidades e duplicatas antes de importar.
@@ -69,8 +69,8 @@ Antes de publicar, revisar somente os arquivos do pedido, confirmar o serviço e
 
 ## Manutenção desta base
 Atualizar decisões e pendências quando houver resultados comprovados. Substituir notas superadas, evitando acumular versões contraditórias. Guardar detalhes históricos fora desta base.
-Versão anterior integral: `C:/Users/otavi/OneDrive/Documentos/ReisPersonal/Materiais/docs/historico/CODEX-antes-2026-11-29.md`.
-Fontes desta revisão: CODEX anterior, arquivos e Git locais, e conversas identificadas em `C:/Users/otavi/OneDrive/Documentos/ReisPersonal/Materiais/docs/CONVERSAS.md`. Não foi uma auditoria completa do aplicativo.
+Versão anterior integral: arquivo histórico em `Materiais/docs/historico/`, fora deste repositório.
+Fontes desta revisão: CODEX anterior, arquivos e Git locais, e conversas indexadas em `Materiais/docs/CONVERSAS.md`, fora deste repositório. Não foi uma auditoria completa do aplicativo.
 
 ## Organização e arquivamento
 - Índice versionado: [docs/organizacao/README.md](docs/organizacao/README.md).

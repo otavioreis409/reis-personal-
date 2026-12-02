@@ -124,9 +124,8 @@ async function salvarNaBiblioteca(n, m, v){
   const atual = BANCO_EXER.find(x => slugify(x.n) === k);
   const item = { n: atual ? atual.n : n.trim(), m: m || (atual && atual.m) || 'Outros', v: v !== undefined ? v : ((atual && atual.v) || '') };
   if(atual && atual.m === item.m && (atual.v || '') === item.v) return true;
-  D.biblioteca[k] = item;
-  montarBanco();
   if(!await savePartial('biblioteca', k, item)) return false;
+  montarBanco();
   return true;
 }
 const linkDaBiblioteca = nome => { const b = BANCO_EXER.find(x => slugify(x.n) === slugify(nome || '')); return (b && b.v) || ''; };
@@ -353,16 +352,19 @@ async function confirmarCriarRotinaSugerida(alunoId, planIdx){
   const dia = $('selDiaCorridaSug') ? $('selDiaCorridaSug').value : 'Segunda-feira';
   $('modalCheckin').hidden = true;
 
-  const r = {
+  const r = planWithVersion(planRoutine({
     id: Date.now() + Math.random(),
     tipo: 'corrida',
     n: plano.nome,
     diaSemana: dia,
     ex: plano.blocos.map(b => ({ e: b.e, dist: b.dist, zona: b.zona }))
-  };
-  if(!D.rotinas[alunoId]) D.rotinas[alunoId] = { rt: [] };
-  D.rotinas[alunoId].rt.push(r);
-  await savePartial('rotinas', alunoId, D.rotinas[alunoId]);
+  }));
+  const anterior = D.rotinas[alunoId] || { rt: [] };
+  const atualizada = { ...anterior, rt: [...(anterior.rt || []), r] };
+  if(!await savePartial('rotinas', alunoId, atualizada)){
+    alert('Não foi possível salvar a sugestão. Verifique a conexão e tente novamente.');
+    return;
+  }
   alert(`✅ Treino "${plano.nome}" adicionado para ${D.perfis[alunoId]?.n || 'o aluno'} — ${dia}!`);
   view();
 }
@@ -917,7 +919,7 @@ function histHTML(h,o){return h.length?h.map((w, idx)=>{
       ckHTML(w)+
       (isRun
         ? w.ex.map(x=>'<div><b>'+esc(x.e)+'</b> <span class="mu">('+esc(x.zona||'Livre')+' · Alvo: '+esc(x.alvo||'-')+') — <b>'+esc(x.realizado||'Concluído')+'</b></span></div>').join('')
-        : w.ex.map(x=>'<div><b>'+esc(x.e)+'</b><br><span class="mu">'+x.s.map(s=>(s.t&&s.t!=='N'?'<b style="color:var(--pri)">'+s.t+'</b> ':'')+fmt(s.kg||0)+'kg×'+(String(s.rf)==='0'?'pulada':(s.rf!==undefined&&s.rf!==''?s.rf:s.r))+' (RPE: '+(s.rpef!==undefined&&s.rpef!==''?s.rpef:'-')+')').join(' · ')+'</span>'+(x.nota?'<div class="mu" style="color:var(--acc);margin-top:2px">💬 '+esc(x.nota)+'</div>':'')+(x.videoAluno?'<div style="margin-top:2px"><a class="vd" href="'+esc(x.videoAluno)+'" target="_blank" rel="noopener">▶ Ver vídeo</a></div>':'')+'</div>').join('')
+        : w.ex.map(x=>'<div><b>'+esc(x.e)+'</b><br><span class="mu">'+x.s.map(s=>(s.t&&s.t!=='N'?'<b style="color:var(--pri)">'+esc(s.t)+'</b> ':'')+fmt(s.kg||0)+'kg×'+(String(s.rf)==='0'?'pulada':esc(s.rf!==undefined&&s.rf!==''?s.rf:s.r))+' (RPE: '+esc(s.rpef!==undefined&&s.rpef!==''?s.rpef:'-')+')').join(' · ')+'</span>'+(x.nota?'<div class="mu" style="color:var(--acc);margin-top:2px">💬 '+esc(x.nota)+'</div>':'')+(x.videoAluno?'<div style="margin-top:2px"><a class="vd" href="'+esc(x.videoAluno)+'" target="_blank" rel="noopener">▶ Ver vídeo</a></div>':'')+'</div>').join('')
       )+
       (o.coach?'<textarea class="t" id="c'+idx+'_'+w.id+'" rows="2" style="margin-top:8px" placeholder="Comentário para o aluno…">'+esc(cm||'')+'</textarea><button class="btn s g" style="margin-top:6px" data-c="cm" data-w="'+w.id+'" data-c-idx="'+idx+'">Salvar comentário</button>':(cm?'<div class="cm">💬 Treinador: '+esc(cm)+'</div>':''))+
       (o.del?'<button class="btn s t" style="margin-top:10px" onclick="compartilharPorIdx('+idx+')">📸 Compartilhar</button> ':'')+
