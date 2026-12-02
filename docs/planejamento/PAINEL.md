@@ -51,7 +51,7 @@ Datas de entrega serão definidas conforme o tamanho das tarefas. Esta lista org
 | --- | --- | --- | --- | --- |
 | 30/11/2026 | Planejamento | Adicionados resumo do projeto e nove fichas de prompts inspirados nas referências | Conferência de correspondência entre IDs e links | Somente documentação local |
 | 30/11/2026 | Organização | Criado este painel com prioridades, andamento e critérios de conclusão | Leitura da documentação e revisão dos links locais | Somente documentação local; sem publicação do app |
-| 02/12/2026 | Manutenção | Corrigidos escape no histórico, confirmação do salvamento da sugestão de corrida, atualização da biblioteca somente após gravação confirmada e interrupção do importador após falha; README e contexto do projeto atualizados | Revisão estática dos fluxos e do diff; testes não executados | Alterações locais; nada enviado ao GitHub ou publicado no app |
+| 02/12/2026 | Manutenção | Corrigidos escape no histórico, confirmação do salvamento da sugestão de corrida, atualização da biblioteca somente após gravação confirmada e interrupção do importador após falha; README e contexto do projeto atualizados | Revisão estática dos fluxos e do diff; testes não executados | Branch enviado ao GitHub; sem merge nem publicação do app |
 
 ## Modelo para detalhar uma tarefa
 
