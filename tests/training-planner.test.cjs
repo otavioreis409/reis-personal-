@@ -13,7 +13,7 @@ function environment(){
   vm.runInContext(app.slice(app.indexOf('const esc='),app.indexOf('const pagou=')),context);
   vm.runInContext(app.slice(app.indexOf('function montarBlocos('),app.indexOf('const letraEx')),context);
   vm.runInContext(`let currentUser={id:'coach'},coachView=true,open=null,ed=null,edTpl=null,coachTab='treinos',profTab='treinos',alunoParaModelo=null,W=null;
-    const D={perfis:{a:{n:'Ana'},b:{n:'Bruno'}},templates:{},rotinas:{},treinos:{}};
+    const D={perfis:{a:{n:'Ana'},b:{n:'Bruno'}},templates:{},rotinas:{},treinos:{},biblioteca:{}};
     const BANCO_EXER=[{n:'Supino',m:'Peitoral',v:''}],DIAS_SEMANA=['Segunda-feira','Terça-feira'];
     const hist=u=>D.treinos[u]?.h||[],rts=u=>D.rotinas[u]?.rt||[],$=()=>null;
     const getAnamneseList=()=>[],linkDaBiblioteca=()=>'',registrarModeloRecente=()=>{};
@@ -21,12 +21,14 @@ function environment(){
     function mostrarAviso(t){notices.push(t)}
     async function savePartial(k,u,data){if(u===failFor)return false;D[k][u]=JSON.parse(JSON.stringify(data));writes.push([k,u]);return true;}
     async function savePartialDelete(k,u){delete D[k][u];return true;}
+    function montarBanco(){}
     function viewC(){if(planState&&planState.kind!=='choose')planEditorHTML();}
     function saveActiveWorkout(){}function renderW(){}
     function obterTemplate(id){return D.templates[id]}
     function idTemplateCatalogo(id){return id}
     function templateDoCatalogo(t){return t}
     function fixture(){return {n:'Treino A',tipo:'musculacao',diaSemana:'Segunda-feira',ex:[{e:'Supino',descanso:90,liga:false,s:[{kg:20,r:'8-10',rpe:'8',rir:'2',t:'T'}],alternativas:[{e:'Flexão',kg:0}]}]};}`,context);
+  vm.runInContext(app.slice(app.indexOf('async function salvarNaBiblioteca('),app.indexOf('const linkDaBiblioteca =')),context);
   vm.runInContext(fs.readFileSync(path.join(root,'training-planner.js'),'utf8'),context);
   return {run:code=>vm.runInContext(code,context),json:code=>JSON.parse(vm.runInContext('JSON.stringify('+code+')',context))};
 }
@@ -135,6 +137,37 @@ test('bulk selection keeps chosen order and creates independent series',async()=
   assert.equal(e.run('planExercises()[1].s[0].kg'),0);
   assert.equal(e.run('writes.length'),0);
 });
+
+test('exercise replacement keeps prescription and leaves source model unchanged',async()=>{
+  const e=environment();
+  e.run("BANCO_EXER.push({n:'Leg Press',m:'Pernas',v:'video'});D.templates.t=fixture();D.templates.t.ex[0].instrucao='Descer com controle';alunoParaModelo='a'");
+  await e.run("planAction('apply-model',{id:'t'})");await e.run("planAction('prepare-apply')");
+  await e.run("planAction('replace-ex',{x:'0'})");await e.run("planAction('replace-use',{choice:'1'})");
+  assert.equal(e.run('planExercises()[0].e'),'Leg Press');
+  assert.equal(e.run('planExercises()[0].descanso'),90);
+  assert.equal(e.run('planExercises()[0].s[0].kg'),20);
+  assert.equal(e.run('planExercises()[0].s[0].r'),'8-10');
+  assert.equal(e.run('planExercises()[0].instrucao'),'Descer com controle');
+  assert.equal(e.run('D.templates.t.ex[0].e'),'Supino');
+});
+
+test('exercise substitutions save to the shared library and remain visible',async()=>{
+  const e=environment();
+  e.run("BANCO_EXER.push({n:'Leg Press',m:'Pernas',v:'video'});D.templates.t=fixture();planOpenModel('t')");
+  await e.run("planAction('replace-ex',{x:'0'})");
+  await e.run("planAction('replace-save',{name:'Leg Press'})");
+  assert.deepEqual(e.json('D.biblioteca.supino.substituicoes'),['Leg Press']);
+  assert.match(e.run('planReplacementHTML(0)'),/Leg Press/);
+});
+
+test('saving exercise video metadata preserves reusable substitutions',async()=>{
+  const e=environment();
+  e.run("D.biblioteca.supino={n:'Supino',m:'Peitoral',v:'',substituicoes:['Leg Press']}");
+  await e.run("salvarNaBiblioteca('Supino','Peitoral','https://example.com/video')");
+  assert.deepEqual(e.json('D.biblioteca.supino.substituicoes'),['Leg Press']);
+  assert.equal(e.run('D.biblioteca.supino.v'),'https://example.com/video');
+});
+
 test('quick series preserves loads and effort, adds unloaded series and rejects invalid counts',async()=>{
   const e=environment();e.run("D.templates.t=fixture();planOpenModel('t');planState.quick={0:{count:3,reps:'12',rest:60}}");
   await e.run("planAction('quick-series',{x:'0'})");
