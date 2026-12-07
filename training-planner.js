@@ -22,6 +22,11 @@ function planRoutine(r={}) {
 function planModel(t={}) {
   return {...planClone(t), n:t.n || '', rotinas:(t.rotinas?.length ? t.rotinas : [t]).map(planRoutine)};
 }
+function planModelSessionMatch(user,modelId,routine) {
+  const name=norm(routine.n||'');if(!name)return null;
+  const matches=rts(user).filter(old=>old.modeloOrigem===modelId&&norm(old.n||'')===name);
+  return matches.length===1?matches[0]:null;
+}
 function planCurrentModel() { return planState.kind==='apply' ? planState.copies[planState.student] : planState.model; }
 function planCurrentRoutine() { return planCurrentModel().rotinas[planState.ri || 0]; }
 function planExercises() { return planCurrentRoutine().semanas[planState.wi || 0].ex; }
@@ -62,7 +67,7 @@ function planOpenModel(id, duplicate=false) {
 }
 function planLibraryHTML() {
   if(planState && ['model','apply','choose'].includes(planState.kind)) return planState.kind==='choose' ? planChooseHTML() : planEditorHTML();
-  return `<section class="planner"><div class="planner-header"><div><span class="coach-eyebrow">BIBLIOTECA DE TREINOS</span><h2>Modelos e programas</h2><p class="mu">Organize suas sessões, adapte para cada aluno e revise antes de liberar.</p></div>${planButton('new-model','＋ Criar modelo ou programa')}</div>${planDraftList()}
+  return `<section class="planner"><div class="planner-header"><div><h2>Modelos e programas</h2><p class="mu">Organize suas sessões, adapte para cada aluno e revise antes de liberar.</p></div>${planButton('new-model','＋ Criar modelo ou programa')}</div>${planDraftList()}
     <nav class="planner-tabs library-tabs" aria-label="Biblioteca de modelos">${[["mine","Meus modelos"],["favorites","Favoritos"],["catalog","Catálogo"]].map(([id,label])=>planButton("library-tab",label,`data-id="${id}" aria-pressed="${planFilters.source===id}"`)).join("")}</nav><p class="mu">${planFilters.source==='catalog'?'Modelos de referência. Salve uma cópia para personalizar na sua biblioteca.':planFilters.source==='favorites'?'Seus modelos marcados com estrela, reunidos aqui.':'Seus modelos salvos, prontos para editar ou adaptar para um aluno.'}</p>
     <div class="planner-grid">${planField('Buscar nome, exercício ou pasta','filter','text',planFilters.text)}</div><details class="library-filters"><summary>Mais filtros</summary><div class="planner-grid">${planField('Pasta','filter','folder',planFilters.folder)}${planSelect('Objetivo','filter','objective',planFilters.objective,['','Geral','Hipertrofia','Força','Condicionamento'])}${planSelect('Nível','filter','level',planFilters.level,['','Iniciante','Intermediário','Avançado'])}${planSelect('Dias por semana','filter','days',planFilters.days,['',1,2,3,4,5,6,7])}${planSelect('Equipamento','filter','equipment',planFilters.equipment,['','Academia','Casa · peso corporal/elástico'])}</div></details>
     <div id="planLibraryResults">${planLibraryCards()}</div></section>`;
@@ -76,7 +81,7 @@ function planLibraryCards() {
     const text=[t.n,t.resumo,t.pasta,t.objetivo,t.nivel,t.equipamentos,...ex.map(x=>x.e)].join(' ');
     return (!f.text||norm(text).includes(norm(f.text)))&&(!f.folder||norm(t.pasta||'').includes(norm(f.folder)))&&(!f.favorite||t.favorito)&&(!f.objective||t.objetivo===f.objective)&&(!f.level||t.nivel===f.level)&&(!f.days||String(t.dias)===f.days)&&(!f.equipment||t.equipamentos===f.equipment)&&((f.source==='mine'&&mine)||(f.source==='favorites'&&mine&&t.favorito)||(f.source==='catalog'&&!mine));
   }).sort((a,b)=>Number(!!b.t.favorito)-Number(!!a.t.favorito));
-  return `<p class="mu">${entries.length} modelo(s)</p><div class="plan-list">${entries.map(({id,t,mine})=>`<article class="plan-card"><h3>${t.favorito?'★ ':''}${esc(t.n)}</h3><p class="mu">${esc(t.resumo||'Modelo de treino')}<br>${esc([t.pasta,t.objetivo,t.nivel,t.equipamentos,t.dias?t.dias+' dias/semana':''].filter(Boolean).join(' · '))}</p><p>${t.rotinas?.length||1} sessão(ões)</p><details><summary>Prévia completa</summary>${planPreview(planModel(t))}</details><div class="planner-actions">${planButton('apply-model','Adaptar para aluno(s)',`data-id="${esc(id)}"`)}${planButton(mine?'edit-model':'copy-model',mine?'Editar':'Salvar uma cópia',`data-id="${esc(id)}"`)}${mine?planButton('copy-model','Duplicar',`data-id="${esc(id)}"`)+planButton('favorite',t.favorito?'☆ Desfavoritar':'★ Favoritar',`data-id="${esc(id)}"`)+planButton('delete-model','Excluir',`data-id="${esc(id)}"`):''}</div></article>`).join('')||'<p class="plan-note">'+(f.source==='favorites'?'Você ainda não tem favoritos com estes filtros. Use ★ Favoritar em Meus modelos.':f.source==='mine'?'Nenhum modelo encontrado. Crie um modelo ou salve uma cópia do Catálogo.':'Nenhum modelo corresponde aos filtros.')+'</p>'}</div>`;
+  return `<p class="mu">${entries.length} ${entries.length===1?'modelo':'modelos'}</p><div class="plan-list">${entries.map(({id,t,mine})=>`<article class="plan-card"><h3>${t.favorito?'★ ':''}${esc(t.n)}</h3><p class="mu">${esc(t.resumo||'Modelo de treino')}<br>${esc([t.pasta,t.objetivo,t.nivel,t.equipamentos,t.dias?t.dias+' dias/semana':''].filter(Boolean).join(' · '))}</p><p>${t.rotinas?.length||1} sessão(ões)</p><details><summary>Prévia completa</summary>${planPreview(planModel(t))}</details><div class="planner-actions">${planButton('apply-model','Adaptar para aluno(s)',`data-id="${esc(id)}"`)}${planButton(mine?'edit-model':'copy-model',mine?'Editar':'Salvar uma cópia',`data-id="${esc(id)}"`)}${mine?planButton('copy-model','Duplicar',`data-id="${esc(id)}"`)+planButton('favorite',t.favorito?'☆ Desfavoritar':'★ Favoritar',`data-id="${esc(id)}"`)+planButton('delete-model','Excluir',`data-id="${esc(id)}"`):''}</div></article>`).join('')||'<p class="plan-note">'+(f.source==='favorites'?'Você ainda não tem favoritos com estes filtros. Use ★ Favoritar em Meus modelos.':f.source==='mine'?'Nenhum modelo encontrado. Crie um modelo ou salve uma cópia do Catálogo.':'Nenhum modelo corresponde aos filtros.')+'</p>'}</div>`;
 }
 function planStats(ex) {
   const groups={}; let warmup=0,workSets=0,seconds=0;
@@ -232,8 +237,16 @@ function planReviewHTML() {
   const hasErrors=results.some(r=>r.errors.length)||missingName;
   return `<section class="planner plan-review"><header><span class="coach-eyebrow">REVISÃO DA FICHA</span><h2>${s.kind==='model'?'Revisar modelo':'Revisar treino'}</h2><p class="mu">Confira a prescrição organizada por exercício, na ordem do treino.</p></header>${missingName?'<p class="plan-warning" role="alert">Informe o nome do modelo antes de salvar.</p>':''}${results.map(({u,m,errors,warnings})=>`<section class="review-recipient"><h3>${esc(u?D.perfis[u]?.n||u:m.n)}</h3>${errors.map(t=>'<p class="plan-warning" role="alert">'+esc(t)+'</p>').join('')}${warnings.length?'<details class="plan-note"><summary>Pontos para conferir ('+warnings.length+')</summary>'+warnings.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':''}${s.kind==='apply'?m.rotinas.map(r=>{const old=rts(u).find(rt=>String(rt.id)===String(r.substitui));return `<p class="review-destination">${old?'Substituir '+esc(old.n)+' por '+esc(r.n)+'. A ficha anterior será guardada no histórico de versões.':'Adicionar '+esc(r.n)+' como novo treino.'}</p>`;}).join(''):''}${planStudentPreview(m)}<details class="plan-note"><summary>Resumo técnico para o treinador</summary>${m.rotinas.map(r=>r.semanas.map((w,i)=>'<h4>'+esc(r.n)+' · Semana '+(i+1)+'</h4>'+(r.tipo==='corrida'?'<p>Treino de corrida</p>':planStatsHTML([{ex:w.ex}]))).join('')).join('')}</details></section>`).join('')}<footer class="plan-savebar"><span role="status" data-plan-status>${hasErrors?'Corrija os campos indicados antes de salvar.':planBusy?'Salvando…':s.kind==='model'?'O modelo ficará na sua biblioteca.':'Ao salvar, o treino ficará disponível para o aluno.'}</span><div class="planner-actions">${planButton('back-edit','Voltar à edição')}${planButton('commit',s.kind==='model'?'Salvar modelo':'Salvar e liberar treino',hasErrors||planBusy?'disabled':'')}</div></footer></section>`;
 }
+function planUpdateRecipientPicker() {
+  const query=norm(planState.recipientQuery||''),rows=[...document.querySelectorAll('[data-plan-recipient]')];let visible=0;
+  rows.forEach(row=>{const match=!query||row.dataset.planRecipient.includes(query);row.classList.toggle('plan-filtered',!match);if(match)visible++;});
+  const status=document.querySelector('[data-plan-recipient-status]');if(status)status.textContent=`Selecionados: ${planState.students.length} · Mostrando ${visible} de ${rows.length} alunos`;
+  const empty=document.querySelector('[data-plan-recipient-empty]');if(empty)empty.classList.toggle('is-visible',visible===0);
+}
 function planChooseHTML() {
-  return `<section class="planner"><h2>Adaptar ${esc(planState.model.n)}</h2><p>Selecione os alunos. Cada um terá uma cópia independente para revisão.</p>${Object.entries(D.perfis||{}).map(([u,p])=>`<label class="plan-check plan-note"><input type="checkbox" data-plan-scope="recipient" data-id="${esc(u)}" ${planState.students.includes(u)?'checked':''}>${esc(p.n)}</label>`).join('')}<div class="planner-actions">${planButton('prepare-apply','Preparar adaptações')}${planButton('close','Cancelar')}</div></section>`;
+  const students=Object.entries(D.perfis||{}),query=norm(planState.recipientQuery||''),visible=students.filter(([,p])=>!query||norm(p.n).includes(query)).length;
+  const emptyText=students.length?'Nenhum aluno encontrado. Limpe a busca ou tente outro nome.':'Cadastre um aluno antes de adaptar o modelo.';
+  return `<section class="planner plan-recipient-picker"><h2>Adaptar ${esc(planState.model.n)}</h2><p>Selecione os alunos. Cada um terá uma cópia independente para revisão.</p><label class="plan-recipient-search">Buscar aluno<input class="t" type="search" data-plan-scope="recipient-filter" aria-controls="planRecipientList" placeholder="Digite o nome do aluno" value="${esc(planState.recipientQuery||'')}"></label><p class="mu" data-plan-recipient-status role="status" aria-live="polite">Selecionados: ${planState.students.length} · Mostrando ${visible} de ${students.length} alunos</p><div class="plan-recipient-list" id="planRecipientList" role="group" aria-label="Alunos">${students.map(([u,p])=>`<label class="plan-check plan-note${query&&!norm(p.n).includes(query)?' plan-filtered':''}" data-plan-recipient="${esc(norm(p.n))}"><input type="checkbox" data-plan-scope="recipient" data-id="${esc(u)}" ${planState.students.includes(u)?'checked':''}><span>${esc(p.n)}</span></label>`).join('')}</div><p class="plan-note plan-recipient-empty${visible?'':' is-visible'}" data-plan-recipient-empty role="status">${emptyText}</p><div class="planner-actions">${planButton('prepare-apply','Preparar adaptações')}${planButton('close','Cancelar')}</div></section>`;
 }
 function planCleanRoutine(r) {
   const out=planClone(r); delete out.substitui; delete out.rid;
@@ -358,9 +371,10 @@ function planHandleInput(event) {
   if(scope==='filter'){planFilters[field]=value;const out=$('planLibraryResults');if(out)out.innerHTML=planLibraryCards();return;}
   if(!planState)return;
   if(scope==='pick-search'){planState.picker.query=value;$('planPickerResults').innerHTML=planPickerResults();return;}
+  if(scope==='recipient-filter'){planState.recipientQuery=value;planUpdateRecipientPicker();return;}
   if(scope==='pick-ex'){if(event.type!=='change')return;const ids=planState.picker.ids,i=Number(el.dataset.i);if(value&&!ids.includes(i))ids.push(i);if(!value)planState.picker.ids=ids.filter(n=>n!==i);$('planPickerResults').innerHTML=planPickerResults();return;}
   if(scope==='quick'){planState.quick||={};planState.quick[el.dataset.x]||={};planState.quick[el.dataset.x][field]=value;return;}
-  if(scope==='recipient'){const set=new Set(planState.students);value?set.add(el.dataset.id):set.delete(el.dataset.id);planState.students=[...set];return;}
+  if(scope==='recipient'){const set=new Set(planState.students);value?set.add(el.dataset.id):set.delete(el.dataset.id);planState.students=[...set];planUpdateRecipientPicker();return;}
   const r=planCurrentRoutine(),x=r.semanas[planState.wi].ex[Number(el.dataset.x)];
   if(scope==='simple-model'){const m=planCurrentModel();m.n=value;if(m.rotinas.length===1)m.rotinas[0].n=value;}
   else if(scope==='simple-week'){planState.wi=Number(value);planState.selected=[];planSaveDraft();if(event.type==='change')planRender();return;}
@@ -431,7 +445,7 @@ async function planAction(action,d={}) {
   const s=planState;if(!s)return;
   if(action==='prepare-apply') {
     if(!s.students.length){mostrarAviso('Selecione pelo menos um aluno.');return;}
-    s.kind='apply';s.copies={};s.students.forEach(u=>{s.copies[u]=planClone(s.model);s.copies[u].rotinas.forEach((r,i)=>{delete r.id;delete r.versoes;delete r.deliveryId;if(s.update){const matches=rts(u).filter(old=>old.modeloOrigem===s.id&&old.modeloSessao===i);if(matches.length===1)r.substitui=matches[0].id;}});});s.student=s.students[0];s.ri=s.wi=0;s.selected=[];s.done=[];
+    s.kind='apply';s.copies={};s.students.forEach(u=>{s.copies[u]=planClone(s.model);s.copies[u].rotinas.forEach(r=>{delete r.id;delete r.versoes;delete r.deliveryId;if(s.update&&s.model.rotinas.filter(other=>norm(other.n||'')===norm(r.n||'')).length===1){const match=planModelSessionMatch(u,s.id,r);if(match)r.substitui=match.id;}});});s.student=s.students[0];s.ri=s.wi=0;s.selected=[];s.done=[];
   } else if(action==='close'){planSaveDraft();planState=null;ed=null;edTpl=null;planRender();return;}
   else if(action==='save-draft'){planSaveDraft();return;}
   else if(action==='advanced-editor'){s.advanced=true;}

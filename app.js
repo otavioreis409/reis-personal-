@@ -1154,9 +1154,10 @@ function resumoSemanaHTML(treinoHTML = ""){
   const {ad, n, meta} = semanaCalcHTML();
   const nome = esc(((D.perfis[me]||{}).n||'').split(' ')[0]);
   const data = new Date().toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'});
-  return '<section class="student-welcome"><div class="greet"><div><span class="student-kicker">SEU ACOMPANHAMENTO</span><p class="greet-ola">Olá, '+nome+'!</p><div class="greet-frase">'+esc(data)+'</div></div>'
-    + '<div class="greet-mes"><b>'+ad.pct+'%</b><span>'+ad.treinosMes+'/'+ad.metaMes+' no mês</span></div></div>'
-    + semanaDentroHTML() + '<p class="student-week-message">'+(n>=meta?'Meta semanal concluída. Continue assim!':'Faltam '+(meta-n)+' dia(s) de treino para sua meta semanal.')+'</p>'+treinoHTML+'</section>';
+  return '<section class="student-welcome"><div class="greet"><div><p class="greet-ola">Olá, '+nome+'!</p><div class="greet-frase">'+esc(data)+'</div></div></div>'
+    + treinoHTML
+    + '<div class="student-week-progress"><div class="greet-mes"><b>'+ad.pct+'%</b><span>'+ad.treinosMes+'/'+ad.metaMes+' no mês</span></div>'
+    + semanaDentroHTML() + '<p class="student-week-message">'+(n>=meta?'Meta semanal concluída. Continue assim!':'Faltam '+(meta-n)+' dia(s) de treino para sua meta semanal.')+'</p></div></section>';
 }
 
 

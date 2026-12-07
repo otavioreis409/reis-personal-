@@ -127,6 +127,9 @@ body:not(.is-coach) #app{max-width:520px;padding-bottom:115px}
 #app .student-welcome .semana i{width:100%;max-width:40px;height:auto;aspect-ratio:1;border-radius:50%;background:#242830;border:1px solid #383d46}
 #app .student-welcome .semana .ok i{background:var(--pri);border-color:var(--pri)}
 #app .student-welcome .semana .hj i{outline:2px solid var(--pri);outline-offset:2px}
+#app .student-week-progress{margin-top:18px;padding-top:16px;border-top:1px solid var(--ln)}
+#app .student-week-progress .greet-mes{flex-direction:row;align-items:baseline;justify-content:space-between;margin:0 0 8px;padding:0;background:transparent;border-radius:0;text-align:left}
+#app .student-week-progress .greet-mes b{font-size:1.1rem}
 #app .student-welcome .semana>div{background:transparent;border:0;box-shadow:none;padding:0;border-radius:0}
 #app .student-welcome .semana i{display:grid;place-items:center;font-style:normal;color:var(--tx);font-size:.8rem;outline:none;box-shadow:none}
 #app .student-welcome .semana .ok i{color:var(--on-pri)}
@@ -200,6 +203,7 @@ body:not(.is-coach) #app .progress-page-heading h2,body:not(.is-coach) #app .ran
 #app .student-workout-name{font-family:var(--fh);font-size:1.25rem;line-height:1.3;margin:16px 0 6px;overflow-wrap:anywhere}
 #app .student-workout .hero-meta{flex-wrap:wrap}
 #app .student-workout .hero-go{width:100%;margin-top:16px;min-height:48px}
+#app .student-workout .hero-go:focus-visible{outline:3px solid var(--tx);outline-offset:4px}
 
 /* Organização das áreas de gestão; a aba Treinos conserva seu layout atual. */
 body.is-coach #app .coach-content-inicio .coach-page-heading,

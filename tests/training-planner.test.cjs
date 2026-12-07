@@ -70,6 +70,18 @@ test('same replacement destination twice is rejected without partial write',asyn
   e.run("planState.copies.a.rotinas.forEach(r=>r.substitui='old');planState.review=true");await e.run('planCommit()');
   assert.equal(e.run('writes.length'),0);assert.equal(e.run('D.rotinas.a.rt.length'),1);
 });
+test('model update matches sessions by name after reorder, never by position',async()=>{
+  const e=environment();
+  e.run("var a={...fixture(),n:'Treino A'},b={...fixture(),n:'Treino B'};D.templates.t={n:'Programa',version:2,rotinas:[b,a]};D.rotinas.a={rt:[{...a,id:'old-a',modeloOrigem:'t',modeloSessao:0,modeloVersao:1},{...b,id:'old-b',modeloOrigem:'t',modeloSessao:1,modeloVersao:1}]}");
+  await e.run("planAction('update-model',{id:'t',user:'a'})");await e.run("planAction('prepare-apply')");
+  assert.deepEqual(e.json('planState.copies.a.rotinas.map(r=>r.substitui)'),['old-b','old-a']);
+});
+test('model update does not guess when legacy session names are ambiguous',async()=>{
+  const e=environment();
+  e.run("var a={...fixture(),n:'Treino A'};D.templates.t={n:'Programa',version:2,rotinas:[a]};D.rotinas.a={rt:[{...a,id:'old-a',modeloOrigem:'t',modeloVersao:1},{...a,id:'old-a2',modeloOrigem:'t',modeloVersao:1}]}");
+  await e.run("planAction('update-model',{id:'t',user:'a'})");await e.run("planAction('prepare-apply')");
+  assert.equal(e.run('planState.copies.a.rotinas[0].substitui'),undefined);
+});
 test('draft recovers across state loss without publishing',async()=>{
   const e=environment();e.run("ed=fixture();planOpenRoutine('a',ed);planCurrentRoutine().n='Rascunho';planSaveDraft();planState=null");
   const key=e.run('Object.keys(planReadDrafts())[0]');await e.run(`planAction('restore',{id:${JSON.stringify(key)}})`);
@@ -100,6 +112,19 @@ test('preview escapes untrusted names and keeps RIR and instructions',()=>{
 });
 test('no Gemini execution surface remains in shipped app',()=>{
   for(const file of ['app.js','index.html','training-planner.js'])assert.doesNotMatch(fs.readFileSync(path.join(root,file),'utf8'),/gerarTreinoComGemini|modalIA|abrirIA|generativelanguage|GEMINI_MODELO/);
+});
+
+test('recipient search filters names without dropping selected students',()=>{
+  const e=environment();
+  e.run(`var recipientLabels=[{dataset:{planRecipient:'ana alves'},classList:{toggle(k,v){this[k]=v;}}},{dataset:{planRecipient:'bruno lima'},classList:{toggle(k,v){this[k]=v;}}}];var recipientStatus={textContent:''},recipientEmpty={classList:{toggle(k,v){this[k]=v;}}};document.querySelectorAll=s=>s==='[data-plan-recipient]'?recipientLabels:[];document.querySelector=s=>s==='[data-plan-recipient-status]'?recipientStatus:s==='[data-plan-recipient-empty]'?recipientEmpty:null;planState={kind:'choose',model:{n:'Programa'},students:['b']};coachView=true;`);
+  assert.match(e.run('planChooseHTML()'),/data-plan-scope="recipient-filter"/);
+  e.run("planHandleInput({type:'input',target:{value:'ana',dataset:{planScope:'recipient-filter'}}})");
+  assert.equal(e.run('recipientLabels[0].classList["plan-filtered"]'),false);
+  assert.equal(e.run('recipientLabels[1].classList["plan-filtered"]'),true);
+  assert.equal(e.run('recipientStatus.textContent'),'Selecionados: 1 · Mostrando 1 de 2 alunos');
+  e.run("planHandleInput({type:'input',target:{value:'ninguém',dataset:{planScope:'recipient-filter'}}})");
+  assert.equal(e.run('recipientEmpty.classList["is-visible"]'),true);
+  assert.deepEqual(e.json('planState.students'),['b']);
 });
 
 test('bulk selection keeps chosen order and creates independent series',async()=>{
