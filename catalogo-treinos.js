@@ -349,5 +349,27 @@ window.CATALOGO_TREINOS_PRONTOS = [
     exercicios:[
       ['Leg Press','Pernas',3,'8-12'],['Supino com Halteres','Peitoral',3,'8-12'],['Remada Sentada no Pulley','Costas',3,'8-12'],['Elevação de Quadril','Glúteos',2,'10-15'],['Abdominal 3/4','Abdômen',2,'10-15']
     ]
+  },
+  {
+    id:'ppl-superior-inferior-5x', nome:'Empurrar, puxar e pernas · 5 dias', objetivo:'Hipertrofia', nivel:'Intermediário', dias:5, grupo:'PPL + superior/inferior', equipamentos:'Academia',
+    resumo:'Programa de referência com duas passagens de membros superiores/inferiores. Ajuste exercícios, volume e dias ao aluno.',
+    rotinas:[
+      {nome:'Empurrar',diaSemana:'Segunda-feira',exercicios:[['Supino Reto com Barra','Peitoral',3,'6-10'],['Supino Inclinado com Halteres','Peitoral',3,'8-12'],['Desenvolvimento com Halteres','Ombros',3,'8-12'],['Elevação Lateral com Halteres','Ombros',2,'10-15'],['Tríceps na Polia com Corda','Tríceps',3,'10-15']]},
+      {nome:'Puxar',diaSemana:'Terça-feira',exercicios:[['Remada Curvada com Barra','Costas',3,'6-10'],['Puxada Alta na Polia (Frente)','Costas',3,'8-12'],['Remada Baixa na Polia','Costas',2,'8-12'],['Rosca Direta com Barra Reta','Bíceps',3,'8-12'],['Rosca Martelo com Halteres','Bíceps',2,'10-15']]},
+      {nome:'Pernas',diaSemana:'Quarta-feira',exercicios:[['Agachamento Livre com Barra','Pernas',3,'6-10'],['Leg Press 45º','Pernas',3,'8-12'],['Mesa Flexora','Pernas',3,'10-15'],['Stiff com Barra','Pernas',2,'8-12'],['Elevação de Panturrilha','Panturrilhas',3,'10-15']]},
+      {nome:'Superior',diaSemana:'Quinta-feira',exercicios:[['Supino Inclinado com Barra','Peitoral',3,'8-12'],['Remada Curvada com Barra','Costas',3,'8-12'],['Puxada Alta na Polia (Frente)','Costas',2,'8-12'],['Elevação Lateral com Halteres','Ombros',2,'10-15'],['Rosca Alternada com Halteres','Bíceps',2,'10-15']]},
+      {nome:'Inferior',diaSemana:'Sexta-feira',exercicios:[['Agachamento Goblet','Pernas',3,'8-12'],['Elevação Pélvica na Máquina','Glúteos',3,'8-12'],['Mesa Flexora','Pernas',3,'10-15'],['Avanço para trás com peso corporal','Pernas',2,'8-12'],['Prancha','Abdômen',3,'30-45 s']]}
+    ]
+  },
+  {
+    id:'grupamentos-5x', nome:'Grupamentos musculares · 5 dias', objetivo:'Hipertrofia', nivel:'Intermediário', dias:5, grupo:'Divisão por grupamentos', equipamentos:'Academia',
+    resumo:'Programa de referência com sessões por grupamento. Ajuste frequência, volume e recuperação à rotina do aluno.',
+    rotinas:[
+      {nome:'Peito e tríceps',diaSemana:'Segunda-feira',exercicios:[['Supino Reto com Barra','Peitoral',3,'6-10'],['Supino Inclinado com Halteres','Peitoral',3,'8-12'],['Crucifixo com Halteres','Peitoral',2,'10-15'],['Tríceps na Polia com Corda','Tríceps',3,'10-15']]},
+      {nome:'Costas e bíceps',diaSemana:'Terça-feira',exercicios:[['Remada Curvada com Barra','Costas',3,'6-10'],['Puxada Alta na Polia (Frente)','Costas',3,'8-12'],['Remada Baixa na Polia','Costas',2,'8-12'],['Rosca Direta com Barra Reta','Bíceps',3,'8-12']]},
+      {nome:'Pernas',diaSemana:'Quarta-feira',exercicios:[['Agachamento Livre com Barra','Pernas',3,'6-10'],['Leg Press 45º','Pernas',3,'8-12'],['Mesa Flexora','Pernas',3,'10-15'],['Elevação de Panturrilha','Panturrilhas',3,'10-15']]},
+      {nome:'Ombros e braços',diaSemana:'Quinta-feira',exercicios:[['Desenvolvimento com Halteres','Ombros',3,'8-12'],['Elevação Lateral com Halteres','Ombros',3,'10-15'],['Rosca Martelo com Halteres','Bíceps',3,'10-15'],['Tríceps na Polia com Corda','Tríceps',3,'10-15']]},
+      {nome:'Posterior e glúteos',diaSemana:'Sexta-feira',exercicios:[['Stiff com Barra','Pernas',3,'8-12'],['Elevação Pélvica na Máquina','Glúteos',3,'8-12'],['Mesa Flexora','Pernas',3,'10-15'],['Avanço para trás com peso corporal','Pernas',2,'8-12']]}
+    ]
   }
 ];

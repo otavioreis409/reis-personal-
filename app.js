@@ -183,7 +183,7 @@ function acharAlunoPorEmail(email, perfis){
   return Object.keys(perfis).find(k => String((perfis[k] || {}).email || '').trim().toLowerCase() === email) || null;
 }
 
-let coachView = false, coachTab = 'inicio', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null, cooperFormAberto = false;
+let coachView = false, coachTab = 'treinos', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null, cooperFormAberto = false;
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos';
@@ -191,6 +191,9 @@ let alunosScroll = 0, alunoParaModelo = null;
 let filtroTemplatesBusca = '', filtroTemplatesObjetivo = 'todos', filtroTemplatesNivel = 'todos';
 let filtroTemplatesDias = 'todos', filtroTemplatesEquipamento = 'todos';
 let abaTemplatesAtual = 'catalogo', templateExpandido = '';
+let cloudSaveStatus = 'saved', cloudSavePending = 0, cloudSaveFailed = false;
+let chatStatus = {}, chatSending = {};
+const cloudSaveLabels = {saving:'Salvando…',saved:'Dados salvos',error:'Falha ao salvar'};
 // Perfil do aluno (sub-abas) e controle de seções recolhidas
 let profTab = 'resumo', profHistLim = 5, perfilMesOffset = 0;
 const detAbertos = new Set();
@@ -681,15 +684,29 @@ async function loadFromCloud(){
 
 async function save(){
   if(!isLoaded || !coachView) return false;
+  beginCloudSave();
   try{
     const {error}=await supabaseClient.rpc('reis_save_app_data',{p_payload:D});
     if(error) throw error;
-    D_cloudSnapshot=JSON.parse(JSON.stringify(D)); return true;
-  }catch(e){console.error('Erro ao salvar dados no Supabase',e);avisarFalhaAoSalvar();return false;}
+    D_cloudSnapshot=JSON.parse(JSON.stringify(D)); finishCloudSave(true); return true;
+  }catch(e){console.error('Erro ao salvar dados no Supabase',e);finishCloudSave(false);avisarFalhaAoSalvar();return false;}
 }
+
+function updateCloudSaveStatus(status){
+  cloudSaveStatus=status;
+  document.querySelectorAll('[data-cloud-status]').forEach(el=>{
+    el.dataset.cloudStatus=status;
+    const label=el.querySelector('[data-cloud-status-label]');
+    if(label) label.textContent=cloudSaveLabels[status];
+  });
+}
+function cloudStatusHTML(className){return `<div class="${className}" data-cloud-status="${cloudSaveStatus}" role="status" aria-live="polite"><span class="coach-sync-dot" aria-hidden="true"></span><span data-cloud-status-label>${cloudSaveLabels[cloudSaveStatus]}</span></div>`;}
+function beginCloudSave(){if(!cloudSavePending) cloudSaveFailed=false;cloudSavePending++;updateCloudSaveStatus('saving');}
+function finishCloudSave(ok){if(!ok)cloudSaveFailed=true;cloudSavePending=Math.max(0,cloudSavePending-1);updateCloudSaveStatus(cloudSavePending?'saving':cloudSaveFailed?'error':'saved');}
 
 async function savePartial(key,subKey,data){
   if(!isLoaded || !subKey) return false;
+  beginCloudSave();
   try{
     const {error}=await supabaseClient.rpc('reis_save_app_section',{p_section:key,p_key:String(subKey),p_payload:data});
     if(error) throw error;
@@ -697,37 +714,40 @@ async function savePartial(key,subKey,data){
     if(data===null)delete D[key][subKey]; else D[key][subKey]=data;
     if(!D_cloudSnapshot[key])D_cloudSnapshot[key]={};
     if(data===null)delete D_cloudSnapshot[key][subKey]; else D_cloudSnapshot[key][subKey]=JSON.parse(JSON.stringify(data));
-    return true;
-  }catch(e){console.error('Erro ao salvar registro no Supabase',e);avisarFalhaAoSalvar();return false;}
+    finishCloudSave(true);return true;
+  }catch(e){console.error('Erro ao salvar registro no Supabase',e);finishCloudSave(false);avisarFalhaAoSalvar();return false;}
 }
 
 async function savePartialDelete(key,subKey){
   if(!isLoaded)return false;
+  beginCloudSave();
   try{
     const {error}=await supabaseClient.rpc('reis_delete_app_section',{p_section:key,p_key:String(subKey)});
     if(error)throw error;
     if(D[key])delete D[key][subKey];
     if(D_cloudSnapshot[key])delete D_cloudSnapshot[key][subKey];
-    return true;
-  }catch(e){console.error('Erro ao excluir registro no Supabase',e);avisarFalhaAoSalvar();return false;}
+    finishCloudSave(true);return true;
+  }catch(e){console.error('Erro ao excluir registro no Supabase',e);finishCloudSave(false);avisarFalhaAoSalvar();return false;}
 }
 
 async function salvarExclusaoAluno(u){
   if(!isLoaded||!coachView)return false;
+  beginCloudSave();
   try{
     const {error}=await supabaseClient.rpc('reis_delete_student',{p_key:String(u)});
     if(error)throw error;
-    return true;
-  }catch(e){console.error('Erro ao excluir aluno',e);avisarFalhaAoSalvar();return false;}
+    finishCloudSave(true);return true;
+  }catch(e){console.error('Erro ao excluir aluno',e);finishCloudSave(false);avisarFalhaAoSalvar();return false;}
 }
 
 async function salvarNovoAluno(u){
   if(!isLoaded||!coachView)return false;
+  beginCloudSave();
   try{
     const {error}=await supabaseClient.rpc('reis_create_student',{p_key:String(u),p_profile:D.perfis[u]});
     if(error)throw error;
-    return true;
-  }catch(e){console.error('Erro ao cadastrar aluno',e);avisarFalhaAoSalvar();return false;}
+    finishCloudSave(true);return true;
+  }catch(e){console.error('Erro ao cadastrar aluno',e);finishCloudSave(false);avisarFalhaAoSalvar();return false;}
 }
 
 function avisarFalhaAoSalvar(){
@@ -800,16 +820,23 @@ $('seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{
  abrirModalLoginCoach();
 });
 
-document.querySelectorAll('#tabs [role="tab"]').forEach(b=>b.onclick=()=>{tab=+b.dataset.v;view()});
-$('tabs').addEventListener('keydown',e=>{
-  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
-  const botoes=[...$('tabs').querySelectorAll('[role="tab"]')];
-  const atual=botoes.indexOf(document.activeElement);
-  if(atual<0) return;
-  e.preventDefault();
-  const proximo=e.key==='Home'?0:e.key==='End'?botoes.length-1:(atual+(e.key==='ArrowRight'?1:-1)+botoes.length)%botoes.length;
-  botoes[proximo].focus();
-  botoes[proximo].click();
+document.querySelectorAll('#tabs [data-v]').forEach(b=>b.onclick=()=>{tab=+b.dataset.v;view()});
+$('studentMoreToggle').onclick=()=>{
+  const menu=$('studentMoreMenu'), aberto=menu.dataset.open==='true';
+  menu.dataset.open=String(!aberto);
+  $('studentMoreToggle').setAttribute('aria-expanded',String(!aberto));
+};
+document.addEventListener('click',e=>{
+  if(e.target.closest('.tabs-more')) return;
+  $('studentMoreMenu').dataset.open='false';
+  $('studentMoreToggle').setAttribute('aria-expanded','false');
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && $('studentMoreMenu').dataset.open==='true'){
+    $('studentMoreMenu').dataset.open='false';
+    $('studentMoreToggle').setAttribute('aria-expanded','false');
+    $('studentMoreToggle').focus();
+  }
 });
 
 $('btnSalvarAnamnese').onclick = async () => {
@@ -882,12 +909,20 @@ function view(){
  $('tabs').hidden = coachView || invalidLink || showAnamnese;
 
 [0,1,2,3,4,5].forEach(i=>$('v'+i).hidden = coachView || invalidLink || showAnamnese || i!==tab);
- document.querySelectorAll('#tabs [role="tab"]').forEach(x=>{
+ const nomeAba={0:'Treino',1:'Histórico',2:'Progresso',3:'Chat',4:'Ranking',5:'Hábitos'};
+ document.querySelectorAll('#tabs [data-v]').forEach(x=>{
    const ativo=+x.dataset.v===tab;
    x.classList.toggle('on',ativo);
-   x.setAttribute('aria-selected',String(ativo));
-   x.tabIndex=ativo?0:-1;
+   if(ativo)x.setAttribute('aria-current','page'); else x.removeAttribute('aria-current');
  });
+ const maisAtivo=[1,2,4,5].includes(tab);
+ $('studentMoreToggle').classList.toggle('on',maisAtivo);
+ $('studentMoreToggle').setAttribute('aria-label',maisAtivo?'Mais opções; '+nomeAba[tab]+' selecionado':'Mais opções');
+ $('studentMoreToggle').setAttribute('aria-expanded','false');
+ $('studentMoreMenu').dataset.open='false';
+ const chatAlunoStatus=$('chatAlunoStatus'); if(chatAlunoStatus) chatAlunoStatus.textContent=chatStatus[me]||'';
+ const chatAlunoInput=$('chatAlunoInput'); if(chatAlunoInput) chatAlunoInput.disabled=!!chatSending[me];
+ const chatAlunoEnviar=document.querySelector('.chat-enviar'); if(chatAlunoEnviar) chatAlunoEnviar.disabled=!!chatSending[me];
  $('seg').hidden = true;
  if(coachView){
    $('who').innerHTML = 'Painel do Treinador · <a href="#" id="btnSair" style="color:var(--pri)">Sair</a>';
@@ -2615,6 +2650,14 @@ function abrirModalDuplicarTreino(alunoOrigemId, alunosIds, rotinasOrigem){
 }
 
 function templateDoCatalogo(item){
+  const converterExercicios = exercicios => exercicios.map(([e, m, quantidade, reps]) => ({
+    ...novoEx(), e, m, v:linkDaBiblioteca(e), descanso: 90,
+    s: Array.from({length: quantidade}, () => ({kg:0, r:reps, rpe:'7'}))
+  }));
+  const rotinas = item.rotinas?.map((rotina, i) => ({
+    n: rotina.nome, tipo:'musculacao', diaSemana:rotina.diaSemana, equipamentos:item.equipamentos, id:`${item.id}-${i+1}`,
+    ex: converterExercicios(rotina.exercicios)
+  }));
   return {
     n: item.nome,
     diaSemana: item.diaSemana || 'Segunda-feira',
@@ -2625,10 +2668,8 @@ function templateDoCatalogo(item){
     equipamentos: item.equipamentos,
     resumo: item.resumo,
     origemCatalogo: item.id,
-    ex: item.exercicios.map(([e, m, quantidade, reps]) => ({
-      ...novoEx(), e, m, v:linkDaBiblioteca(e), descanso: 90,
-      s: Array.from({length: quantidade}, () => ({kg:0, r:reps, rpe:'7'}))
-    }))
+    ex: rotinas?.[0]?.ex || converterExercicios(item.exercicios || []),
+    ...(rotinas?.length ? {rotinas} : {})
   };
 }
 
@@ -2641,16 +2682,19 @@ function obterTemplate(tid){
 }
 
 function textoTemplateBusca(t){
-  return [t.n,t.objetivo,t.nivel,t.grupo,t.equipamentos,t.resumo,...(t.ex || []).map(x => x.e)].join(' ').toLowerCase();
+  const exercicios=(t.rotinas||[t]).flatMap(r=>r.ex||[]);
+  return [t.n,t.objetivo,t.nivel,t.grupo,t.equipamentos,t.resumo,...exercicios.map(x => x.e)].join(' ').toLowerCase();
 }
 
 function cardTemplateCatalogo(item){
   const expandido = templateExpandido === item.id;
-  const exercicios = item.exercicios.map(([e,m,n,reps]) => `<li><span>${esc(e)}</span><small>${n} × ${esc(reps)} · ${esc(m)}</small></li>`).join('');
+  const rotinas = item.rotinas?.length ? item.rotinas : [{nome:item.grupo,diaSemana:item.diaSemana,exercicios:item.exercicios||[]}];
+  const totalExercicios = rotinas.reduce((total,rotina)=>total+rotina.exercicios.length,0);
+  const exercicios = rotinas.map(rotina => `<li class="template-session-heading">${esc(rotina.nome)} · ${esc(rotina.diaSemana)}</li>${rotina.exercicios.map(([e,m,n,reps]) => `<li><span>${esc(e)}</span><small>${n} × ${esc(reps)} · ${esc(m)}</small></li>`).join('')}`).join('');
   return `<article class="template-card">
     <div class="template-card-main"><div class="template-card-title"><span class="template-mark" aria-hidden="true">${item.grupo === 'Corpo todo' ? '◉' : '↗'}</span><div><h3>${esc(item.nome)}</h3><p>${esc(item.resumo)}</p></div></div>
       <div class="template-tags"><span>${esc(item.objetivo)}</span><span>${esc(item.nivel)}</span><span>${item.dias} dias/semana</span><span>${esc(item.equipamentos)}</span></div>
-      <div class="template-card-meta">${item.exercicios.length} exercícios <span>·</span> ${esc(item.grupo)}</div>
+      <div class="template-card-meta">${totalExercicios} exercícios · ${rotinas.length} sessões · ${esc(item.grupo)}</div>
       ${expandido ? `<ul class="template-ex-list">${exercicios}</ul>` : ''}
     </div>
     <div class="template-card-actions"><button class="btn s g" data-c="verCatalogoTemplate" data-tid="${esc(item.id)}">${expandido ? 'Ocultar exercícios' : 'Ver exercícios'}</button><button class="btn s g" data-c="salvarCatalogoTemplate" data-tid="${esc(item.id)}">Salvar nos meus modelos</button><button class="btn s t" data-c="aplicarCatalogoTemplate" data-tid="${esc(item.id)}">Aplicar a aluno(s)</button></div>
@@ -2658,7 +2702,7 @@ function cardTemplateCatalogo(item){
 }
 
 function cardTemplatePessoal(tid, t){
-  const total = (t.ex || []).length;
+  const rotinas=t.rotinas||[t], total=rotinas.reduce((n,r)=>n+(r.ex||[]).length,0);
   const tags = [t.objetivo,t.nivel,t.dias ? t.dias + ' dias/semana' : '',t.equipamentos].filter(Boolean);
   return `<article class="template-card pessoal"><div class="template-card-main"><div class="template-card-title"><span class="template-mark" aria-hidden="true">▤</span><div><h3>${esc(t.n)}</h3><p>${esc(t.resumo || 'Modelo salvo pelo treinador.')}</p></div></div><div class="template-tags">${tags.map(x => `<span>${esc(x)}</span>`).join('') || '<span>Modelo pessoal</span>'}</div><div class="template-card-meta">${total} exercício(s)</div></div><div class="template-card-actions"><button class="btn s g" data-c="editarTemplate" data-tid="${esc(tid)}">Editar</button><button class="btn s t" onclick="abrirModalAplicarTemplate('${esc(tid)}')">Aplicar a aluno(s)</button><button class="x" data-c="delTemplate" data-tid="${esc(tid)}" style="color:var(--danger)">Excluir</button></div></article>`;
 }
@@ -2670,7 +2714,7 @@ function atualizarTemplatesBusca(){
   const nivel = filtroTemplatesNivel;
   if(abaTemplatesAtual === 'catalogo'){
     const itens = (window.CATALOGO_TREINOS_PRONTOS || []).filter(t => {
-      const itemTexto = [t.nome,t.resumo,t.objetivo,t.nivel,t.grupo,t.equipamentos,...t.exercicios.map(x => x[0])].join(' ');
+      const itemTexto = [t.nome,t.resumo,t.objetivo,t.nivel,t.grupo,t.equipamentos,...(t.rotinas||[t]).flatMap(r=>(r.exercicios||[]).map(x=>x[0]))].join(' ');
       return (!termo || norm(itemTexto).includes(termo)) && (objetivo === 'todos' || t.objetivo === objetivo) && (nivel === 'todos' || t.nivel === nivel) && (filtroTemplatesDias === 'todos' || String(t.dias) === filtroTemplatesDias) && (filtroTemplatesEquipamento === 'todos' || t.equipamentos === filtroTemplatesEquipamento);
     });
     alvo.innerHTML = itens.length ? itens.map(cardTemplateCatalogo).join('') : '<div class="card"><p class="mu">Nenhum modelo corresponde a essa busca. Tente outro termo ou filtro.</p></div>';
@@ -3014,6 +3058,12 @@ function exEditorHTML(x, i, tpl){
 }
 
 /* ===== Chat do aluno ===== */
+function definirStatusChat(chave, texto){
+  chatStatus[chave]=texto;
+  const status=chave===me?$('chatAlunoStatus'):$('chatCoachStatus');
+  if(status) status.textContent=texto;
+}
+
 function renderChatAluno(){
   const box = $('chatAlunoLista'); if(!box || !me) return;
   const msgs = (D.mensagens && D.mensagens[me]) || [];
@@ -3024,16 +3074,31 @@ function renderChatAluno(){
 }
 
 async function enviarChatAluno(){
-  const inp = $('chatAlunoInput'); const t = inp.value.trim();
-  if(!t) return;
+  const inp = $('chatAlunoInput'), btn=document.querySelector('.chat-enviar');
+  const t = inp?.value.trim();
+  if(!t || chatSending[me]) return;
   if(!isLoaded){ mostrarAviso('Aguarde os dados carregarem antes de enviar.'); return; }
-  const {error}=await supabaseClient.rpc('reis_send_chat_message',{p_student_key:me,p_text:t});
-  if(error){console.error('Erro ao enviar mensagem',error);avisarFalhaAoSalvar();return;}
-  const {data,error:refreshError}=await supabaseClient.rpc('reis_get_app_data');
-  if(refreshError){console.error(refreshError);avisarFalhaAoSalvar();return;}
-  D.mensagens=data.mensagens||{}; D.avisosCoach=data.avisosCoach||{};
-  inp.value = '';
-  renderChatAluno();
+  chatSending[me]=true;
+  inp.disabled=true;
+  if(btn) btn.disabled=true;
+  definirStatusChat(me,'Enviando…');
+  try{
+    const {error}=await supabaseClient.rpc('reis_send_chat_message',{p_student_key:me,p_text:t});
+    if(error){console.error('Erro ao enviar mensagem',error);definirStatusChat(me,'Não foi possível enviar. A mensagem continua no campo; tente novamente.');return;}
+    inp.value='';
+    definirStatusChat(me,'Mensagem enviada ao treinador.');
+    const {data,error:refreshError}=await supabaseClient.rpc('reis_get_app_data');
+    if(refreshError){console.error('Mensagem enviada, mas a conversa não atualizou',refreshError);definirStatusChat(me,'Mensagem enviada; não foi possível atualizar a conversa.');return;}
+    D.mensagens=data.mensagens||{}; D.avisosCoach=data.avisosCoach||{};
+    renderChatAluno();
+  }catch(error){
+    console.error('Não foi possível confirmar o envio da mensagem',error);
+    definirStatusChat(me,'Não foi possível confirmar o envio. Confira a conversa antes de tentar novamente.');
+  }finally{
+    delete chatSending[me];
+    inp.disabled=false;
+    if(btn) btn.disabled=false;
+  }
 }
 
 /* ===== Perfil do aluno: sub-abas ===== */
@@ -3221,11 +3286,13 @@ function htmlPerfilChat(u){
   const msgs = (D.mensagens && D.mensagens[u]) || [];
   return `<h2>Chat com o aluno</h2>
     <div class="card">
+      <p class="chat-async-note">Chat assíncrono · sem confirmação de leitura</p>
       <div class="chat-lista" style="max-height:50vh">${msgs.length
         ? msgs.map(m => `<div class="chat-b ${m.de==='coach'?'eu':'coach'}"><div>${esc(m.texto)}</div><span class="mu" style="font-size:.7rem">${m.de==='coach'?'Você':esc(D.perfis[u].n)} · ${dtFull(hoje(m.data))}</span></div>`).join('')
         : '<p class="mu">Nenhuma mensagem ainda.</p>'}</div>
-      <textarea class="t" id="chatCoachInput" rows="2" placeholder="Escreva para o aluno..." style="margin-top:10px"></textarea>
-      <button class="btn t" style="margin-top:8px" data-c="enviarCoach">Enviar</button>
+      <textarea class="t" id="chatCoachInput" rows="2" placeholder="Escreva para o aluno..." style="margin-top:10px" ${chatSending[u]?'disabled':''}></textarea>
+      <p id="chatCoachStatus" class="chat-status" role="status" aria-live="polite">${esc(chatStatus[u]||'')}</p>
+      <button class="btn t" style="margin-top:8px" data-c="enviarCoach" ${chatSending[u]?'disabled':''}>Enviar</button>
     </div>`;
 }
 
@@ -3316,10 +3383,10 @@ function viewC(){
  let h = `<div class="coach-app-layout">
   <aside class="coach-sidebar" aria-label="Navegação do treinador">
     <div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}
-    <div class="coach-sidebar-foot"><span class="coach-sync-dot"></span> Dados salvos</div>
+    ${cloudStatusHTML('coach-sidebar-foot')}
   </aside>
   <div class="coach-content coach-content-${coachTab}">
-    <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>`;
+    <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>${cloudStatusHTML('coach-mobile-sync')}`;
 
  if(coachTab === 'inicio' && !open){
    const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['semFicha','Sem ficha'],['inativo','Frequência'],['avaliacao','Avaliações']];
@@ -3415,7 +3482,7 @@ if(open && D.perfis[open]){
 
   const abas = [['resumo','Acompanhamento'],['treinos','Treinos'],['avaliacoes','Avaliações'],['chat','Chat']];
   h = `<div class="coach-app-layout"><aside class="coach-sidebar" aria-label="Navegação do treinador"><div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}</aside><div class="coach-content coach-profile">
-       <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>
+       <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>${cloudStatusHTML('coach-mobile-sync')}
        <button class="x" data-c="back">← Todos os alunos</button>
        <div class="coach-profile-top"><div><span class="coach-eyebrow">ACOMPANHAMENTO INDIVIDUAL</span><h2>${esc(D.perfis[u].n)}</h2></div>${htmlGerenciarAluno(u)}</div>
        <div class="coach-nav-tabs" style="margin-bottom:16px">
@@ -4127,14 +4194,27 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(c==='cancelR') ed=null;
  else if(c==='cancelTpl') edTpl=null;
  else if(c==='enviarCoach'){
-  const t = ($('chatCoachInput').value || '').trim();
-  if(!t) return;
-  const {error}=await supabaseClient.rpc('reis_send_chat_message',{p_student_key:u,p_text:t});
-  if(error){console.error('Erro ao enviar mensagem',error);avisarFalhaAoSalvar();return;}
-  const {data,error:refreshError}=await supabaseClient.rpc('reis_get_app_data');
-  if(refreshError){console.error(refreshError);avisarFalhaAoSalvar();return;}
-  Object.keys(D).forEach(k=>D[k]={...(data?.[k]||{})});
-  open=u; view();
+  const inp=$('chatCoachInput'), t=(inp?.value||'').trim();
+  if(!t||chatSending[u]) return;
+  chatSending[u]=true; inp.disabled=true; b.disabled=true; definirStatusChat(u,'Enviando…');
+  try{
+    const {error}=await supabaseClient.rpc('reis_send_chat_message',{p_student_key:u,p_text:t});
+    if(error){console.error('Erro ao enviar mensagem',error);definirStatusChat(u,'Não foi possível enviar. A mensagem continua no campo; tente novamente.');return;}
+    inp.value='';
+    definirStatusChat(u,'Mensagem enviada ao aluno.');
+    const {data,error:refreshError}=await supabaseClient.rpc('reis_get_app_data');
+    if(refreshError){console.error('Mensagem enviada, mas a conversa não atualizou',refreshError);definirStatusChat(u,'Mensagem enviada; não foi possível atualizar a conversa.');return;}
+    Object.keys(D).forEach(k=>D[k]={...(data?.[k]||{})});
+    open=u; view();
+  }catch(error){
+    console.error('Não foi possível confirmar o envio da mensagem',error);
+    definirStatusChat(u,'Não foi possível confirmar o envio. Confira a conversa antes de tentar novamente.');
+  }finally{
+    delete chatSending[u];
+    const input=$('chatCoachInput'); if(input) input.disabled=false;
+    const botao=$('vt').querySelector('[data-c="enviarCoach"]');
+    if(botao) botao.disabled=false;
+  }
  }
  else if(c==='saveR'){
   const status = $('vt').querySelector('[data-routine-status]');

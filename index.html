@@ -85,7 +85,7 @@
    <button class="btn t" id="btnSalvarAnamnese">Salvar e Continuar</button>
   </div>
  </section>
- <section id="v0" role="tabpanel" aria-labelledby="tabTreino" hidden>
+ <section id="v0" role="region" aria-label="Treino" hidden>
   <div id="resumoSemana"></div>
 
   <div id="rt"></div>
@@ -104,8 +104,8 @@
 
 
  </section>
- <section id="v1" role="tabpanel" aria-labelledby="tabHistorico" hidden><h2>Histórico</h2><div id="hs"></div></section>
- <section id="v2" role="tabpanel" aria-labelledby="tabProgresso" hidden>
+ <section id="v1" role="region" aria-label="Histórico" hidden><h2>Histórico</h2><div id="hs"></div></section>
+ <section id="v2" role="region" aria-label="Progresso" hidden>
   <div class="progress-heading">
    <div><span class="student-kicker">EVOLUÇÃO</span><h2>Progresso da Musculação</h2><p>Compare suas cargas, repetições e esforço ao longo do tempo.</p></div>
    <button class="btn g" id="btnRelatorio" onclick="if(me&&D.perfis[me])gerarRelatorioPDF(me,this)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="ic-inline" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Baixar relatório</button>
@@ -127,17 +127,18 @@
     <div class="progress-extra-body"><div class="card" id="anamHistoryCard"></div></div>
   </details>
  </section>
- <section id="v3" role="tabpanel" aria-labelledby="tabChat" hidden>
+ <section id="v3" role="region" aria-label="Chat" hidden>
   <div class="chat-shell">
-    <div class="chat-head"><b>Treinador</b><span class="mu">Tire dúvidas ou avise sobre dores e imprevistos</span></div>
+    <div class="chat-head"><b>Treinador</b><span class="mu">Tire dúvidas ou avise sobre dores e imprevistos</span><span class="chat-async-note">Chat assíncrono · sem confirmação de leitura</span></div>
     <div id="chatAlunoLista" class="chat-lista"></div>
     <div class="chat-entrada">
       <textarea id="chatAlunoInput" rows="1" placeholder="Escreva sua dúvida ou aviso…"></textarea>
       <button class="chat-enviar" onclick="enviarChatAluno()" aria-label="Enviar mensagem">↑</button>
     </div>
+    <p id="chatAlunoStatus" class="chat-status" role="status" aria-live="polite"></p>
   </div>
 </section>
-<section id="v5" role="tabpanel" aria-labelledby="tabHabitos" hidden>
+<section id="v5" role="region" aria-label="Hábitos" hidden>
   <div style="margin-top:20px">
     <h2>Hábitos</h2><p class="mu">Acompanhe sua água e seu sono.</p>
     <div id="habResumo"></div>
@@ -148,13 +149,29 @@
     </details>
   </div>
 </section>
-<section id="v4" role="tabpanel" aria-labelledby="tabRanking" hidden>
+ <section id="v4" role="region" aria-label="Ranking" hidden>
   <div class="ranking-page-heading"><span class="student-kicker">DESAFIO DO MÊS</span><h2>Ranking</h2><p>Convide colegas e acompanhe a disputa nos seus grupos.</p></div>
   <div id="rankAlunoBox"></div>
 </section>
  <section id="vt" hidden></section>
 </main>
-<div class="tabs" id="tabs" role="tablist" aria-label="Navegação principal"><button id="tabTreino" role="tab" aria-controls="v0" data-v="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Treino</button><button id="tabChat" role="tab" aria-controls="v3" data-v="3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 20l.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>Chat</button><button id="tabHistorico" role="tab" aria-controls="v1" data-v="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Histórico</button><button id="tabProgresso" role="tab" aria-controls="v2" data-v="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progresso</button><button id="tabHabitos" role="tab" aria-controls="v5" data-v="5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2 3-6 7-6 11a6 6 0 0012 0c0-4-4-8-6-11z"/><path d="M9 15a3 3 0 003 3"/></svg>Hábitos</button><button id="tabRanking" role="tab" aria-controls="v4" data-v="4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/></svg>Ranking</button></div>
+<nav class="tabs" id="tabs" aria-label="Navegação principal">
+  <button id="tabTreino" aria-controls="v0" data-v="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Treino</button>
+  <button id="tabChat" aria-controls="v3" data-v="3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 20l.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>Chat</button>
+  <button id="tabHistorico" class="tabs-secondary" aria-controls="v1" data-v="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Histórico</button>
+  <button id="tabProgresso" class="tabs-secondary" aria-controls="v2" data-v="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progresso</button>
+  <button id="tabHabitos" class="tabs-secondary" aria-controls="v5" data-v="5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2 3-6 7-6 11a6 6 0 0012 0c0-4-4-8-6-11z"/><path d="M9 15a3 3 0 003 3"/></svg>Hábitos</button>
+  <button id="tabRanking" class="tabs-secondary" aria-controls="v4" data-v="4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/></svg>Ranking</button>
+  <div class="tabs-more">
+    <button id="studentMoreToggle" class="tabs-more-trigger" type="button" aria-controls="studentMoreMenu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Mais</button>
+    <div id="studentMoreMenu" class="tabs-more-menu" role="group" aria-label="Mais opções" data-open="false">
+      <button aria-controls="v1" data-v="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Histórico</button>
+      <button aria-controls="v2" data-v="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progresso</button>
+      <button aria-controls="v5" data-v="5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2 3-6 7-6 11a6 6 0 0012 0c0-4-4-8-6-11z"/><path d="M9 15a3 3 0 003 3"/></svg>Hábitos</button>
+      <button aria-controls="v4" data-v="4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/></svg>Ranking</button>
+    </div>
+  </div>
+</nav>
 <div id="w" hidden></div>
 <div id="modalRpeInfo" hidden></div>
 <div id="modalCheckin" hidden></div>
