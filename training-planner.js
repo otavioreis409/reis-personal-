@@ -100,6 +100,33 @@ function planStatsHTML(routines, week=0) {
 function planPreview(model) {
   return model.rotinas.map(r=>`<section class="plan-preview"><h4>${esc(r.n||'Sessão sem nome')} · ${esc(r.diaSemana)}</h4><p>${r.inicio?'Início: '+esc(r.inicio):''} ${r.fim?' · Fim: '+esc(r.fim):''} ${r.revisao?' · Revisão: '+esc(r.revisao):''}</p>${(r.semanas||[{ex:r.ex||[]}]).map((w,wi)=>`<details ${wi===0?'open':''}><summary>Semana ${wi+1}</summary><ol>${w.ex.map(x=>`<li><b>${x.liga?'↳ ':''}${esc(x.e)}</b>${r.tipo==='corrida'?` · ${esc(x.dist)} · ${esc(x.zona)}`:`<br>${(x.s||[]).map(s=>`${s.t==='A'?'Aquecimento':s.t==='D'?'Redução':'Trabalho'}: ${esc(String(s.kg??0))} kg × ${esc(s.r||'?')} ${s.rpe?'· RPE '+esc(s.rpe):''} ${s.rir!==''&&s.rir!=null?'· RIR '+esc(String(s.rir)):''}`).join('<br>')}<br>Descanso: ${esc(String(x.descanso??90))} s`}${x.instrucao?'<p>'+esc(x.instrucao)+'</p>':''}${x.alternativas?.length?'<p>Alternativas autorizadas: '+x.alternativas.map(a=>esc(a.e)).join(', ')+'</p>':''}</li>`).join('')}</ol>${r.tipo==='corrida'?'':planStatsHTML([{ex:w.ex}])}</details>`).join('')}</section>`).join('');
 }
+function planReplacementSource() {
+  const x=planExercises()[planState.replacement?.index];
+  return x ? BANCO_EXER.find(item=>norm(item.n)===norm(x.e)) || {n:x.e,m:x.m||''} : null;
+}
+function planSavedReplacements() {
+  const source=planReplacementSource();
+  return source ? D.biblioteca?.[slugify(source.n)]?.substituicoes || [] : [];
+}
+function planReplacementResults() {
+  const state=planState.replacement,source=planReplacementSource();
+  if(!state||!source)return '';
+  const saved=planSavedReplacements();
+  const query=norm(state.query||'');
+  const matches=BANCO_EXER.map((item,index)=>({item,index}))
+    .filter(({item})=>norm(item.n)!==norm(source.n)
+      && (!state.muscle||norm(item.m)===norm(state.muscle))
+      && (!query||norm(item.n+' '+(item.m||'')).includes(query)));
+  return `${saved.length?`<section class="plan-swap-saved"><h4>Salvas para ${esc(source.n)}</h4>${saved.map(name=>{const item=BANCO_EXER.find(x=>norm(x.n)===norm(name));return `<div class="plan-swap-row"><span><b>${esc(name)}</b><small>${esc(item?.m||'Exercício fora da biblioteca')}</small></span><div>${item?planButton('replace-use','Usar',`data-choice="${BANCO_EXER.indexOf(item)}"`):''}${planButton('replace-unsave','Remover salva',`data-name="${esc(name)}"`)}</div></div>`;}).join('')}</section>`:''}<section class="plan-swap-results" aria-label="Exercícios encontrados"><p class="mu">${matches.length} opção(ões) · busca em nome, equipamento e movimento</p>${matches.slice(0,60).map(({item,index})=>`<div class="plan-swap-row"><span><b>${esc(item.n)}</b><small>${esc(item.m||'Sem grupo muscular')}</small></span><div>${planButton('replace-use','Trocar',`data-choice="${index}"`)}${saved.some(name=>norm(name)===norm(item.n))?'':planButton('replace-save','Salvar',`data-name="${esc(item.n)}"`)}</div></div>`).join('')||'<p class="mu">Nenhum exercício encontrado. Ajuste os filtros.</p>'}</section>`;
+}
+function planReplacementHTML(i) {
+  const state=planState.replacement;
+  if(!state||state.index!==i)return '';
+  const x=planExercises()[i],source=planReplacementSource();
+  if(!x||!source)return '';
+  const muscles=[...new Set(BANCO_EXER.map(item=>item.m).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  return `<section class="plan-swap-panel" aria-label="Trocar exercício"><div class="plan-swap-heading"><div><b>Trocar ${esc(x.e)}</b><small>A prescrição será mantida. Você escolhe o exercício.</small></div>${planButton('replace-cancel','Fechar')}</div><div class="plan-swap-filters">${planField('Buscar nome, equipamento ou movimento','replacement-filter','query',state.query||'')}${planSelect('Grupo muscular','replacement-filter','muscle',state.muscle||'', [['','Todos os grupos'],...muscles])}</div><div id="planReplacementResults">${planReplacementResults()}</div><p class="mu plan-swap-caveat">Equipamento e movimento são buscados no nome: o catálogo não classifica esses campos separadamente.</p></section>`;
+}
 function planContextHTML(u) {
   if(!u) return '<p class="mu">Modelo reutilizável. As cargas e alternativas podem ser adaptadas por aluno antes de liberar.</p>';
   const a=getAnamneseList(u)[0]||{}, p=D.perfis[u]||{};
@@ -112,6 +139,7 @@ function planExerciseHTML(x,i,r) {
   const old=previous?.ex.find(e=>norm(e.e)===norm(x.e));
   return `<details class="plan-ex ${x.liga?'linked':''}" data-plan-ex="${i}" ${planState.openExercise===i || (planState.openExercise===undefined && i===0) || !x.e ? 'open':''}><summary class="plan-ex-summary"><span class="plan-ex-number">${i+1}</span><span><b>${esc(x.e||'Escolher exercício')}</b><small>${x.liga?'Ligado ao anterior · ':''}${r.tipo==='corrida'?esc(x.dist||'Definir distância ou tempo'):(x.s||[]).length+' séries · '+esc(String(x.descanso??90))+' s de descanso'}</small></span><span class="plan-ex-chevron" aria-hidden="true">⌄</span></summary><div class="plan-ex-body"><details class="plan-tools"><summary>Organizar exercício</summary><div class="planner-header"><label class="plan-check"><input type="checkbox" data-plan-scope="selection" data-x="${i}" ${planState.selected?.includes(i)?'checked':''}>Exercício ${i+1}</label><div class="planner-actions">${planButton('move-up','↑',attrs+' aria-label="Mover exercício para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover exercício para baixo"')}${planButton('duplicate-ex','Duplicar',attrs)}${planButton('copy-block','Copiar bloco para sessão',attrs)}${planButton('remove-ex','Remover',attrs)}</div></div></details>
     <div class="planner-grid">${planButton('search-ex','Buscar / cadastrar na biblioteca',attrs)}${exInput('Exercício (busque ou digite)','e',x.e,'text','list="planExerciseList"')}${r.tipo==='corrida'?exInput('Distância ou tempo','dist',x.dist)+planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs):exInput('Descanso após este exercício (s)','descanso',x.descanso??90,'number','min="0" step="1"')}</div>
+    ${r.tipo==='corrida'?'':`${planButton('replace-ex','Trocar exercício',attrs)}${planReplacementHTML(i)}`}
     ${r.tipo==='corrida'?'':`${i?`<label class="plan-check"><input type="checkbox" data-plan-scope="exercise" data-plan-field="liga" ${attrs} ${x.liga?'checked':''}>Ligar ao anterior (bi-set / tri-set)</label>`:''}${x.liga?'<p class="mu">Use 0 s nos primeiros exercícios e o descanso entre rodadas no último exercício do bloco.</p>':''}
       ${(x.s||[]).map((s,si)=>{const a=attrs+` data-s="${si}"`;return `<div class="plan-series">${planSelect('Série '+(si+1),'series','t',s.t||'',['',['A','Aquecimento'],['T','Trabalho'],['D','Redução']],a)}${planField('Carga (kg)','series','kg',s.kg,'number',a+' min="0" step="0.5"')}${planField('Repetições / tempo','series','r',s.r,'text',a)}${planField('RPE alvo','series','rpe',s.rpe,'number',a+' min="1" max="10" step="0.5"')}${planField('RIR alvo','series','rir',s.rir,'number',a+' min="0" max="10" step="0.5"')}${planButton('remove-series','×',a+' aria-label="Remover série"')}</div>`;}).join('')}
       <div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${planButton('repeat-series','Repetir primeira série',attrs)}</div>
@@ -142,7 +170,9 @@ function planSimpleExerciseHTML(x,i,r){
     <div class="simple-ex-heading"><span class="simple-number">${i+1}</span>
       <label class="simple-ex-name"><span class="sr-only">Exercício ${i+1}</span><input class="t" data-plan-scope="exercise" data-plan-field="e" ${attrs} value="${esc(x.e||'')}" placeholder="Nome do exercício" list="planExerciseList"></label>
       ${planButton('search-ex','Buscar',attrs+' aria-label="Buscar exercício '+(i+1)+' na biblioteca"')}
+      ${r.tipo==='corrida'?'':planButton('replace-ex','Trocar',attrs+' aria-label="Trocar exercício '+(i+1)+'"')}
     </div>
+    ${r.tipo==='corrida'?'':planReplacementHTML(i)}
     <div class="simple-ex-toolbar"><span class="mu">${x.liga?'Ligado ao exercício anterior · ':''}${r.tipo==='corrida'?'Bloco de corrida':series.length+' séries'}</span><div>${planButton('move-up','↑',attrs+' aria-label="Mover exercício '+(i+1)+' para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover exercício '+(i+1)+' para baixo"')}${planButton('remove-ex','Remover',attrs)}</div></div>
     ${r.tipo==='corrida'?`<div class="planner-grid">${planField('Distância ou tempo','exercise','dist',x.dist||'','text',attrs)}${planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs)}</div>`:`
     <details class="plan-note"><summary>Preencher séries rapidamente</summary><p class="mu">Define repetições para todas as séries. Cargas, esforço e tipos existentes são mantidos; novas séries começam sem carga.</p><div class="planner-grid">${planField('Quantidade de séries','quick','count',planState.quick?.[i]?.count??series.length,'number',attrs+' min="1" max="30"')}${planField('Repetições ou tempo','quick','reps',planState.quick?.[i]?.reps??series[0]?.r??'10','text',attrs)}${planField('Descanso em segundos','quick','rest',planState.quick?.[i]?.rest??x.descanso??90,'number',attrs+' min="0"')}</div>${planButton('quick-series','Aplicar às séries',attrs)}</details>
@@ -371,6 +401,11 @@ function planHandleInput(event) {
   if(scope==='filter'){planFilters[field]=value;const out=$('planLibraryResults');if(out)out.innerHTML=planLibraryCards();return;}
   if(!planState)return;
   if(scope==='pick-search'){planState.picker.query=value;$('planPickerResults').innerHTML=planPickerResults();return;}
+  if(scope==='replacement-filter'){
+    planState.replacement[field]=value;
+    const results=$('planReplacementResults');if(results)results.innerHTML=planReplacementResults();
+    return;
+  }
   if(scope==='recipient-filter'){planState.recipientQuery=value;planUpdateRecipientPicker();return;}
   if(scope==='pick-ex'){if(event.type!=='change')return;const ids=planState.picker.ids,i=Number(el.dataset.i);if(value&&!ids.includes(i))ids.push(i);if(!value)planState.picker.ids=ids.filter(n=>n!==i);$('planPickerResults').innerHTML=planPickerResults();return;}
   if(scope==='quick'){planState.quick||={};planState.quick[el.dataset.x]||={};planState.quick[el.dataset.x][field]=value;return;}
@@ -388,6 +423,7 @@ function planHandleInput(event) {
     r[field]=value;
   } else if(scope==='exercise') {
     x[field]=value;
+    if(field==='e')delete planState.replacement;
     if(field==='e'&&event.type==='change'){const found=BANCO_EXER.find(b=>norm(b.n)===norm(value));if(found){x.m=found.m;x.v=found.v||'';}}
   } else if(scope==='series') x.s[Number(el.dataset.s)][field]=value;
   else if(scope==='alternative') x.alternativas[Number(el.dataset.a)][field]=value;
@@ -406,6 +442,38 @@ document.addEventListener('click',async event=>{
 });
 async function planAction(action,d={}) {
   if(action==='open-picker'){planState.picker={query:'',ids:[]};planRender();return;}
+  if(action==='replace-ex'){
+    const index=Number(d.x),x=planExercises()[index];if(!x)return;
+    const source=BANCO_EXER.find(item=>norm(item.n)===norm(x.e));
+    planState.replacement={index,query:'',muscle:x.m||source?.m||''};planRender();
+    document.querySelector('.plan-swap-panel [data-plan-field="query"]')?.focus({preventScroll:true});return;
+  }
+  if(action==='replace-cancel'){delete planState.replacement;planRender();return;}
+  if(action==='replace-use'){
+    const x=planExercises()[planState.replacement?.index],replacement=BANCO_EXER[Number(d.choice)];
+    if(!x||!replacement)return;
+    x.e=replacement.n;x.m=replacement.m||'';x.v=replacement.v||'';
+    delete planState.replacement;planState.review=false;planSaveDraft();planRender();return;
+  }
+  if(action==='replace-save'||action==='replace-unsave'){
+    const state=planState.replacement,source=planReplacementSource();
+    const candidate=d.name;
+    if(!state||!source||!BANCO_EXER.some(item=>norm(item.n)===norm(candidate)))return;
+    const key=slugify(source.n),base=D.biblioteca?.[key]||source;
+    const existing=base.substituicoes||[];
+    const names=action==='replace-save'
+      ? [...existing.filter(name=>norm(name)!==norm(candidate)),BANCO_EXER.find(item=>norm(item.n)===norm(candidate)).n]
+      : existing.filter(name=>norm(name)!==norm(candidate));
+    const next={...base};
+    if(names.length)next.substituicoes=names;else delete next.substituicoes;
+    planBusy=true;planRender();
+    try{
+      if(!await savePartial('biblioteca',key,next))throw new Error('Não foi possível salvar a substituição.');
+      montarBanco();
+    }catch(error){mostrarAviso(error.message||'Não foi possível salvar a substituição.');}
+    finally{planBusy=false;planSaveDraft();planRender();}
+    return;
+  }
   if(action==='cancel-picker'){delete planState.picker;planRender();return;}
   if(action==='confirm-picker'){const selected=planState.picker.ids.map(i=>BANCO_EXER[i]).filter(Boolean);if(!selected.length){mostrarAviso('Selecione pelo menos um exercício.');return;}selected.forEach(item=>{const x=novoEx();Object.assign(x,{e:item.n,m:item.m||'',v:item.v||''});planExercises().push(x);});delete planState.picker;planSaveDraft();planRender();return;}
   if(action==='library-tab'){planFilters.source=d.id;planFilters.favorite=false;planRender();return;}
@@ -456,18 +524,19 @@ async function planAction(action,d={}) {
   else {
     const m=planCurrentModel(),r=planCurrentRoutine(),ex=planExercises(),i=Number(d.x),x=ex[i];
     if(action==='search-ex'){abrirBuscaExercicios(i,false);return;}
-    else if(action==='student'){s.student=d.id;s.ri=s.wi=0;s.selected=[];}
-    else if(action==='session'){s.ri=Number(d.i);s.wi=0;s.selected=[];}
-    else if(action==='week'){s.wi=Number(d.i);s.selected=[];}
-    else if(action==='add-session'){m.rotinas.push(planRoutine({n:'Sessão '+(m.rotinas.length+1),ex:[]}));s.ri=m.rotinas.length-1;s.wi=0;s.selected=[];}
-    else if(action==='duplicate-session'){const copy=planClone(r);delete copy.id;delete copy.substitui;delete copy.deliveryId;delete copy.versoes;copy.n+=' (cópia)';m.rotinas.push(copy);s.ri=m.rotinas.length-1;s.wi=0;s.selected=[];}
-    else if(action==='remove-session'){if(m.rotinas.length<2){mostrarAviso('Mantenha pelo menos uma sessão.');return;}if(!confirm('Remover esta sessão do rascunho?'))return;m.rotinas.splice(s.ri,1);s.ri=s.wi=0;s.selected=[];}
-    else if(action==='add-week'){if(r.semanas.length>=52)return;r.semanas.push(planClone(r.semanas[s.wi]));s.wi=r.semanas.length-1;s.selected=[];}
-    else if(action==='remove-week'){if(r.semanas.length<2||!confirm('Remover esta semana do rascunho?'))return;r.semanas.splice(s.wi,1);s.wi=0;s.selected=[];}
-    else if(action==='add-ex'){ex.push(r.tipo==='corrida'?novoExRun():novoEx());s.openExercise=ex.length-1;}
-    else if(action==='duplicate-ex'){const copy=planClone(x);copy.liga=false;ex.splice(i+1,0,copy);s.selected=[];}
-    else if(action==='remove-ex'){ex.splice(i,1);if(ex[i])ex[i].liga=false;s.selected=[];}
+    else if(action==='student'){s.student=d.id;s.ri=s.wi=0;s.selected=[];delete s.replacement;}
+    else if(action==='session'){s.ri=Number(d.i);s.wi=0;s.selected=[];delete s.replacement;}
+    else if(action==='week'){s.wi=Number(d.i);s.selected=[];delete s.replacement;}
+    else if(action==='add-session'){delete s.replacement;m.rotinas.push(planRoutine({n:'Sessão '+(m.rotinas.length+1),ex:[]}));s.ri=m.rotinas.length-1;s.wi=0;s.selected=[];}
+    else if(action==='duplicate-session'){delete s.replacement;const copy=planClone(r);delete copy.id;delete copy.substitui;delete copy.deliveryId;delete copy.versoes;copy.n+=' (cópia)';m.rotinas.push(copy);s.ri=m.rotinas.length-1;s.wi=0;s.selected=[];}
+    else if(action==='remove-session'){delete s.replacement;if(m.rotinas.length<2){mostrarAviso('Mantenha pelo menos uma sessão.');return;}if(!confirm('Remover esta sessão do rascunho?'))return;m.rotinas.splice(s.ri,1);s.ri=s.wi=0;s.selected=[];}
+    else if(action==='add-week'){delete s.replacement;if(r.semanas.length>=52)return;r.semanas.push(planClone(r.semanas[s.wi]));s.wi=r.semanas.length-1;s.selected=[];}
+    else if(action==='remove-week'){delete s.replacement;if(r.semanas.length<2||!confirm('Remover esta semana do rascunho?'))return;r.semanas.splice(s.wi,1);s.wi=0;s.selected=[];}
+    else if(action==='add-ex'){delete s.replacement;ex.push(r.tipo==='corrida'?novoExRun():novoEx());s.openExercise=ex.length-1;}
+    else if(action==='duplicate-ex'){delete s.replacement;const copy=planClone(x);copy.liga=false;ex.splice(i+1,0,copy);s.selected=[];}
+    else if(action==='remove-ex'){delete s.replacement;ex.splice(i,1);if(ex[i])ex[i].liga=false;s.selected=[];}
     else if(action==='move-up'||action==='move-down') {
+      delete s.replacement;
       const blocks=montarBlocos(ex).map(b=>b.xis.map(j=>ex[j]));const bi=blocks.findIndex(b=>b.includes(x)),target=bi+(action==='move-up'?-1:1);
       if(target<0||target>=blocks.length)return;[blocks[bi],blocks[target]]=[blocks[target],blocks[bi]];r.semanas[s.wi].ex=blocks.flat();s.selected=[];
     }

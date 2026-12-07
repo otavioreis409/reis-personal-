@@ -5,7 +5,7 @@
 .plan-simple .simple-basics{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:16px;margin-bottom:24px}
 .plan-simple .simple-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 6px}
 .plan-simple .simple-help{font-size:.8rem;color:var(--mu);margin:0 0 18px}
-.plan-simple .simple-ex{padding:20px;border:1px solid var(--ln);border-radius:14px;background:var(--bg2);margin-bottom:18px}
+.plan-simple .simple-ex{padding:14px 16px;border:1px solid var(--ln);border-radius:10px;background:var(--bg2);margin-bottom:12px}
 .plan-simple .simple-ex.linked{border-left:3px solid var(--pri)}
 .plan-simple .simple-ex-heading{display:flex;align-items:center;gap:10px}.plan-simple .simple-ex-name{flex:1;min-width:0}
 .plan-simple .simple-number{color:var(--pri);font-weight:800;min-width:22px;text-align:center}
@@ -30,9 +30,18 @@
 .plan-simple [data-plan="advanced-editor"]{background:none;border-color:transparent;color:var(--mu);font-size:.75rem;padding:6px 0}
 .plan-simple .simple-empty{padding:30px 12px;text-align:center;color:var(--mu)}
 .plan-simple .simple-week{max-width:220px;margin:12px 0}
+.plan-swap-panel{margin:12px 0;padding:14px;border:1px solid var(--plan-line);border-radius:12px;background:var(--bg,#111)}
+.plan-swap-heading,.plan-swap-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.plan-swap-heading{margin-bottom:12px}.plan-swap-heading small,.plan-swap-row small{display:block;color:var(--mu);font-size:.75rem;margin-top:4px}
+.plan-swap-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:10px}
+.plan-swap-results,.plan-swap-saved{max-height:36vh;overflow:auto}
+.plan-swap-row{padding:9px 0;border-bottom:1px solid var(--plan-line)}
+.plan-swap-row>span{min-width:0;overflow-wrap:anywhere}.plan-swap-row>div{display:flex;gap:6px;flex-shrink:0}
+.plan-swap-row .btn{min-height:36px;padding:5px 9px;font-size:.75rem}
+.plan-swap-caveat{font-size:.75rem;margin:10px 0 0}
 @media(max-width:600px){
  .plan-simple .simple-basics{grid-template-columns:1fr;gap:12px;margin-bottom:16px}
- .plan-simple .simple-ex{padding:12px;margin-bottom:14px}
+ .plan-simple .simple-ex{padding:12px;border-radius:14px;margin-bottom:14px}
  .plan-simple .simple-series-head,.plan-simple .simple-series-row{grid-template-columns:26px minmax(0,1fr) minmax(0,1.25fr) minmax(0,.75fr) 28px;gap:6px}
  .plan-simple .simple-series-row input{padding:7px 5px;font-size:.85rem}
  .plan-simple .simple-series-row .btn{width:28px;padding:0}
@@ -41,6 +50,9 @@
  .plan-simple .simple-series-actions>label{max-width:100%;width:100%}
  .plan-simple .simple-save{display:block}.plan-simple .simple-save .planner-actions{display:grid;grid-template-columns:1fr 1fr}
  .plan-simple .simple-ex-heading{gap:6px}.plan-simple .simple-ex-heading .btn{padding:8px;font-size:.8rem}
+ .plan-swap-filters{grid-template-columns:1fr}
+ .plan-swap-row{align-items:flex-start;flex-direction:column;padding:12px;border:1px solid var(--plan-line);border-radius:10px;margin:8px 0}
+ .plan-swap-row>div{width:100%}.plan-swap-row .btn{flex:1;min-height:42px}
 }
 .planner fieldset { border:0; padding:0; margin:0; min-width:0; }
 .planner-header,.planner-actions,.planner-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0; }

@@ -122,7 +122,7 @@ async function salvarNaBiblioteca(n, m, v){
   const k = slugify(n || '');
   if(!k) return;
   const atual = BANCO_EXER.find(x => slugify(x.n) === k);
-  const item = { n: atual ? atual.n : n.trim(), m: m || (atual && atual.m) || 'Outros', v: v !== undefined ? v : ((atual && atual.v) || '') };
+  const item = { ...(D.biblioteca[k] || {}), n: atual ? atual.n : n.trim(), m: m || (atual && atual.m) || 'Outros', v: v !== undefined ? v : ((atual && atual.v) || '') };
   if(atual && atual.m === item.m && (atual.v || '') === item.v) return true;
   if(!await savePartial('biblioteca', k, item)) return false;
   montarBanco();

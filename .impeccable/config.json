@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "training-planner.css"
+        ],
+        "createdAt": "2026-12-07T22:59:12.911Z",
+        "reason": "Codex: semantic accent identifies exercises linked in bi-set or tri-set; rule unchanged in this task."
+      }
+    ]
+  }
+}
