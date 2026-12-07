@@ -1851,6 +1851,11 @@ function rrPath(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x 
 function fitFont(g, txt, maxW, px, peso, fam){ let s = px; g.font = peso + ' ' + s + 'px ' + fam; while(s > 28 && g.measureText(txt).width > maxW){ s -= 2; g.font = peso + ' ' + s + 'px ' + fam; } return s; }
 function cortarTexto(g, txt, maxW){ if(g.measureText(txt).width <= maxW) return txt; let s = txt; while(s.length > 1 && g.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; }
 function carregarImg(src){ return new Promise(res => { if(!src) return res(null); const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
+function destaquesImagemTreino(exs, isRun){
+  return isRun
+    ? exs.filter(e => String(e.real || '').trim()).slice(0, 3)
+    : exs.filter(e => e.nSer > 0).sort((a, b) => b.max - a.max).slice(0, 3);
+}
 
 async function gerarImagemTreino(w, formato){
   const feed = formato === 'feed';
@@ -1866,7 +1871,7 @@ async function gerarImagemTreino(w, formato){
     return { n: x.e, nSer: ss.length, max: Math.max(0, ...ss.map(s => s.kg || 0)),
              vol: ss.reduce((t, s) => t + (s.kg || 0) * repsDe(s), 0), real: x.realizado };
   });
-  const lista = isRun ? exs : exs.filter(e => e.nSer > 0);
+  const lista = destaquesImagemTreino(exs, isRun);
   const totSeries = exs.reduce((n, e) => n + e.nSer, 0);
   const vol = isRun ? 0 : Math.round(volW(w));
   const durTxt = (w.dur || 0) >= 60 ? Math.round(w.dur / 60) + ' min' : mmss(w.dur || 0);
@@ -1883,67 +1888,86 @@ async function gerarImagemTreino(w, formato){
   // marca
   const logo = await carregarImg(LOGO_URL);
   if(logo){
-    const lh = 84, lw = Math.min(420, logo.width * lh / logo.height);
+    const lh = feed ? 64 : 76, lw = Math.min(420, logo.width * lh / logo.height);
     g.drawImage(logo, PAD, y, lw, lh);
   } else {
-    rrPath(g, PAD, y, 84, 84, 22); g.fillStyle = '#FFD000'; g.fill();
-    g.fillStyle = '#09090B'; g.font = '800 62px ' + FD; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('R', PAD + 42, y + 46);
+    const marcaH = feed ? 64 : 76;
+    rrPath(g, PAD, y, marcaH, marcaH, 20); g.fillStyle = '#FFD000'; g.fill();
+    g.fillStyle = '#09090B'; g.font = '800 ' + (feed ? 48 : 56) + 'px ' + FD; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('R', PAD + marcaH / 2, y + marcaH / 2 + 3);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    const marcaX = PAD + 92;
-    g.font = '800 52px ' + FH; g.fillStyle = '#FAFAFA'; g.fillText('eis ', marcaX, y + 62);
-    const wd = g.measureText('eis ').width; g.fillStyle = '#FFD000'; g.fillText('Personal', marcaX + wd, y + 62);
+    const marcaX = PAD + marcaH + 12;
+    g.font = '800 ' + (feed ? 42 : 48) + 'px ' + FH; g.fillStyle = '#FAFAFA'; g.fillText('eis ', marcaX, y + marcaH * .74);
+    const wd = g.measureText('eis ').width; g.fillStyle = '#FFD000'; g.fillText('Personal', marcaX + wd, y + marcaH * .74);
   }
-  y += 84 + (feed ? 60 : 110);
+  y += (feed ? 64 : 76) + (feed ? 34 : 48);
 
   // selo
   const selo = w.pr ? 'NOVO RECORDE' : 'TREINO CONCLUÍDO';
-  g.font = '800 26px ' + FH; const sw = g.measureText(selo).width + 52;
-  rrPath(g, PAD, y, sw, 56, 28);
+  g.font = '800 22px ' + FH; const sw = g.measureText(selo).width + 40;
+  rrPath(g, PAD, y, sw, 44, 22);
   if(w.pr){ g.fillStyle = '#FFD000'; g.fill(); g.fillStyle = '#09090B'; }
   else { g.fillStyle = 'rgba(255,255,255,0.10)'; g.fill(); g.fillStyle = '#FAFAFA'; }
-  g.fillText(selo, PAD + 26, y + 37);
-  y += 56 + (feed ? 34 : 56);
+  g.fillText(selo, PAD + 20, y + 30);
+  y += 44 + (feed ? 24 : 36);
 
   // título e quem treinou
   const titulo = String(w.n || 'Treino').toUpperCase();
-  const tsz = fitFont(g, titulo, CW - 2 * PAD, feed ? 124 : 176, 800, FD);
+  const tsz = fitFont(g, titulo, CW - 2 * PAD, feed ? 112 : 150, 800, FD);
   g.fillStyle = '#FAFAFA'; g.font = '800 ' + tsz + 'px ' + FD;
   g.fillText(cortarTexto(g, titulo, CW - 2 * PAD), PAD, y + tsz * .86);
-  y += tsz + (feed ? 14 : 22);
-  g.font = '600 34px ' + FH; g.fillStyle = '#A1A1AA';
-  g.fillText((primeiro ? primeiro + '  ·  ' : '') + dtFull(w.d), PAD, y + 34);
-  y += 34 + (feed ? 44 : 80);
+  y += tsz + (feed ? 8 : 14);
+  g.font = '600 28px ' + FH; g.fillStyle = '#A1A1AA';
+  g.fillText((primeiro ? primeiro + '  /  ' : '') + dtFull(w.d), PAD, y + 28);
+  y += 28 + (feed ? 30 : 46);
 
   // destaque principal
-  g.font = '700 28px ' + FH; g.fillStyle = '#A1A1AA';
+  g.font = '700 24px ' + FH; g.fillStyle = '#A1A1AA';
   g.fillText(isRun ? 'DURAÇÃO' : 'VOLUME TOTAL', PAD, y); y += 10;
   const heroTxt = isRun ? durTxt : vol.toLocaleString('pt-BR');
-  const hs = fitFont(g, heroTxt, CW - 2 * PAD - (isRun ? 0 : 210), feed ? 200 : 260, 800, FD);
+  const hs = fitFont(g, heroTxt, CW - 2 * PAD - (isRun ? 0 : 165), feed ? 172 : 220, 800, FD);
   g.fillStyle = '#FFD000'; g.font = '800 ' + hs + 'px ' + FD;
   g.fillText(heroTxt, PAD, y + hs * .84);
-  if(!isRun){ const hw = g.measureText(heroTxt).width; g.font = '800 78px ' + FD; g.fillStyle = '#FAFAFA'; g.fillText('kg', PAD + hw + 12, y + hs * .84); }
-  y += hs + (feed ? 26 : 50);
+  if(!isRun){ const hw = g.measureText(heroTxt).width; g.font = '800 64px ' + FD; g.fillStyle = '#FAFAFA'; g.fillText('kg', PAD + hw + 12, y + hs * .84); }
+  y += hs + (feed ? 20 : 34);
 
   // três números
   if(!isRun){
     const itens = [[durTxt, 'DURAÇÃO'], [String(totSeries), 'SÉRIES'], [String(lista.length), 'EXERCÍCIOS']];
-    const gap = 18, bw = (CW - 2 * PAD - 2 * gap) / 3, bh = feed ? 124 : 150;
+    const gap = 0, bw = (CW - 2 * PAD) / 3, bh = feed ? 92 : 108;
     itens.forEach(([v, l], k) => {
       const bx = PAD + k * (bw + gap);
-      rrPath(g, bx, y, bw, bh, 26); g.fillStyle = 'rgba(255,255,255,0.07)'; g.fill();
-      g.textAlign = 'center'; g.fillStyle = '#FAFAFA'; g.font = '800 ' + (feed ? 52 : 64) + 'px ' + FD;
-      g.fillText(v, bx + bw / 2, y + bh * .56);
-      g.fillStyle = '#A1A1AA'; g.font = '700 22px ' + FH; g.fillText(l, bx + bw / 2, y + bh * .86);
+      if(k) { g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(bx, y + 14, 1, bh - 28); }
+      g.textAlign = 'left'; g.fillStyle = '#FAFAFA'; g.font = '800 ' + (feed ? 44 : 52) + 'px ' + FD;
+      g.fillText(v, bx + (k ? 22 : 0), y + bh * .53);
+      g.fillStyle = '#A1A1AA'; g.font = '700 18px ' + FH; g.fillText(l, bx + (k ? 22 : 0), y + bh * .82);
       g.textAlign = 'left';
     });
-    y += bh + (feed ? 44 : 64);
+    y += bh + (feed ? 28 : 38);
+  }
+
+  // Destaques mostram apenas resultados presentes no treino concluído.
+  if(lista.length){
+    g.fillStyle = '#A1A1AA'; g.font = '700 22px ' + FH;
+    g.fillText(isRun ? 'RESULTADOS' : 'DESTAQUES DO TREINO', PAD, y + 22);
+    y += feed ? 38 : 44;
+    lista.forEach((ex, i) => {
+      const rowY = y + i * (feed ? 58 : 68);
+      g.fillStyle = '#FFD000'; g.font = '800 22px ' + FD; g.fillText(String(i + 1).padStart(2, '0'), PAD, rowY + 26);
+      g.fillStyle = '#FAFAFA';
+      const nome = cortarTexto(g, String(ex.n || 'Exercício'), CW - 2 * PAD - 350);
+      g.font = '700 26px ' + FH; g.fillText(nome, PAD + 52, rowY + 26);
+      const detalhe = isRun ? String(ex.real).trim() : (ex.max > 0 ? ex.max.toLocaleString('pt-BR') + ' kg  /  ' : '') + ex.nSer + ' séries';
+      g.textAlign = 'right'; g.fillStyle = '#A1A1AA'; g.font = '600 20px ' + FH;
+      g.fillText(cortarTexto(g, detalhe, 300), CW - PAD, rowY + 26); g.textAlign = 'left';
+      if(i < lista.length - 1){ g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(PAD + 52, rowY + (feed ? 42 : 50), CW - 2 * PAD - 52, 1); }
+    });
   }
 
   // assinatura do treinador dentro da área segura para Story e Feed
   const handle = 'Instagram  ·  ' + (MARCA_HANDLE || 'Reis Personal');
-  g.font = '700 27px ' + FH;
-  const badgeW = Math.min(CW - 2 * PAD, g.measureText(handle).width + 64), badgeH = 64;
+  g.font = '700 24px ' + FH;
+  const badgeW = Math.min(CW - 2 * PAD, g.measureText(handle).width + 56), badgeH = 56;
   const badgeX = (CW - badgeW) / 2, badgeY = CH - SAFE_B - badgeH - 8;
   rrPath(g, badgeX, badgeY, badgeW, badgeH, 32);
   g.fillStyle = 'rgba(255,208,0,0.10)'; g.fill();
