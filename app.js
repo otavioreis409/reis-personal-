@@ -678,8 +678,96 @@ async function carregarSessaoAtual(){
 }
 
 async function loadFromCloud(){
-  try{await carregarSessaoAtual();}
+  try{
+    await carregarSessaoAtual();
+    // Inicializar Realtime subscriptions
+    if(isLoaded && supabase && supabase.realtime){
+      await initRealtime();
+    }
+  }
   catch(e){console.error('Erro ao carregar dados do Supabase',e);alert('Não foi possível abrir sua conta. Confira o login e tente novamente. Nenhum dado foi salvo.');if(!currentUser)mostrarTelaLogin();}
+}
+
+// ============================================
+// REALTIME SUBSCRIPTIONS (produção)
+// ============================================
+let realtimeChannels = {};
+
+async function initRealtime() {
+  if (!supabase || !supabase.realtime) return;
+  
+  const me = store.get('me');
+  if (!me) return;
+
+  // 1. Chat do aluno
+  const chatChannel = supabase
+    .channel(`chat:${me}`)
+    .on('postgres_changes', { 
+      event: 'INSERT', 
+      schema: 'public', 
+      table: 'mensagens', 
+      filter: `aluno_id=eq.${me}` 
+    }, (payload) => {
+      if (payload.new.de === 'treinador') {
+        // Nova mensagem do treinador
+        renderChatAluno();
+        mostrarAviso(`Nova mensagem do treinador`);
+      }
+    })
+    .subscribe();
+
+  // 2. Treino ativo do aluno (para coach ver)
+  const workoutChannel = supabase
+    .channel(`workout:${me}`)
+    .on('postgres_changes', { 
+      event: '*', 
+      schema: 'public', 
+      table: 'treinos_ativos', 
+      filter: `aluno_id=eq.${me}` 
+    }, (payload) => {
+      if (store.get('coachView')) {
+        renderCoachView(); // Atualiza dashboard do coach
+      }
+    })
+    .subscribe();
+
+  // 3. Rotinas/fichas atualizadas
+  const routinesChannel = supabase
+    .channel(`routines:${me}`)
+    .on('postgres_changes', { 
+      event: '*', 
+      schema: 'public', 
+      table: 'rotinas', 
+      filter: `aluno_id=eq.${me}` 
+    }, (payload) => {
+      if (!store.get('coachView')) {
+        view(); // Atualiza view do aluno
+      } else {
+        renderStudentProfile(store.get('open')); // Atualiza perfil no coach
+      }
+    })
+    .subscribe();
+
+  // 4. Avisos do coach
+  const alertsChannel = supabase
+    .channel(`alerts:${me}`)
+    .on('postgres_changes', { 
+      event: 'INSERT', 
+      schema: 'public', 
+      table: 'avisos_coach', 
+      filter: `aluno_id=eq.${me}` 
+    }, (payload) => {
+      // Atualiza badge de aviso
+      view();
+    })
+    .subscribe();
+
+  realtimeChannels = { chatChannel, workoutChannel, routinesChannel, alertsChannel };
+}
+
+function cleanupRealtime() {
+  Object.values(realtimeChannels).forEach(c => c?.unsubscribe());
+  realtimeChannels = {};
 }
 
 async function save(){
