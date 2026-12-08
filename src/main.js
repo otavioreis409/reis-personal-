@@ -68,6 +68,59 @@ window.store = store; // Debug access
 window.supabase = supabase;
 
 // ============================================
+// Service Worker & Notifications
+// ============================================
+async function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      console.log('SW registrado:', registration.scope);
+      
+      // Solicitar permissão de notificação
+      if (Notification.permission === 'default') {
+        const permission = await Notification.requestPermission();
+        console.log('Permissão notificação:', permission);
+      }
+      
+      // Agendar notificação diária de treino (7h)
+      scheduleWorkoutNotification();
+      
+      return registration;
+    } catch (e) {
+      console.warn('SW registration failed:', e);
+    }
+  }
+  return null;
+}
+
+function scheduleWorkoutNotification() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  
+  const now = new Date();
+  const targetHour = 7; // 7h da manhã
+  const target = new Date();
+  target.setHours(targetHour, 0, 0, 0);
+  
+  if (target <= now) target.setDate(target.getDate() + 1);
+  
+  const delay = target.getTime() - Date.now();
+  
+  setTimeout(() => {
+    if (Notification.permission === 'granted') {
+      new Notification('Reis Personal', {
+        body: 'Hora do treino! 💪 Bora treinar?',
+        icon: '/icons/icon-192.png',
+        badge: '/icons/badge-72.png',
+        tag: 'workout-reminder',
+        requireInteraction: true
+      });
+    }
+    // Reagendar para o dia seguinte
+    scheduleWorkoutNotification();
+  }, delay);
+}
+
+// ============================================
 // Inicialização
 // ============================================
 async function init() {
@@ -75,12 +128,12 @@ async function init() {
     // Inicializar Monitoring (primeiro para capturar erros de init)
     initMonitoring();
     
+    // Registrar Service Worker e notificações
+    await registerServiceWorker();
+    
     // Inicializar IndexedDB offline
     await initOfflineDB();
     startAutoSync(30000); // Sync a cada 30s
-    
-    // Carregar sessão e dados
-    await inicializarSessao();
     
     // Restaurar treino ativo do IndexedDB se existir
     const me = store.get('me');
