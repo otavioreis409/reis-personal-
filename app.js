@@ -3,8 +3,22 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0sq330oSNF_gGj-3Aq3-Og_9wfnV9yj
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
 });
+let realtimeChannels = {};
+let realtimeRefreshQueue = Promise.resolve();
+let activeWorkoutSyncTimer = null;
+let activeWorkoutPendingSnapshot;
+let activeWorkoutWriteQueue = Promise.resolve();
+let activeWorkoutSyncFailed = false;
+const activeWorkoutsRealtime = new Map();
 supabaseClient.auth.onAuthStateChange(event => {
   if(event==='PASSWORD_RECOVERY') setTimeout(abrirModalNovaSenha,0);
+  if(event==='SIGNED_OUT'){
+    cleanupRealtime();
+    activeWorkoutsRealtime.clear();
+    if(activeWorkoutSyncTimer) clearTimeout(activeWorkoutSyncTimer);
+    activeWorkoutSyncTimer = null;
+    activeWorkoutPendingSnapshot = undefined;
+  }
 });
 
 const $=id=>document.getElementById(id);
@@ -681,7 +695,7 @@ async function loadFromCloud(){
   try{
     await carregarSessaoAtual();
     // Inicializar Realtime subscriptions
-    if(isLoaded && supabase && supabase.realtime){
+    if(isLoaded && supabaseClient && supabaseClient.realtime){
       await initRealtime();
     }
   }
@@ -691,84 +705,187 @@ async function loadFromCloud(){
 // ============================================
 // REALTIME SUBSCRIPTIONS (produção)
 // ============================================
-let realtimeChannels = {};
 
-async function initRealtime() {
-  if (!supabase || !supabase.realtime) return;
-  
-  const me = store.get('me');
-  if (!me) return;
-
-  // 1. Chat do aluno
-  const chatChannel = supabase
-    .channel(`chat:${me}`)
-    .on('postgres_changes', { 
-      event: 'INSERT', 
-      schema: 'public', 
-      table: 'mensagens', 
-      filter: `aluno_id=eq.${me}` 
-    }, (payload) => {
-      if (payload.new.de === 'treinador') {
-        // Nova mensagem do treinador
-        renderChatAluno();
-        mostrarAviso(`Nova mensagem do treinador`);
-      }
-    })
-    .subscribe();
-
-  // 2. Treino ativo do aluno (para coach ver)
-  const workoutChannel = supabase
-    .channel(`workout:${me}`)
-    .on('postgres_changes', { 
-      event: '*', 
-      schema: 'public', 
-      table: 'treinos_ativos', 
-      filter: `aluno_id=eq.${me}` 
-    }, (payload) => {
-      if (store.get('coachView')) {
-        renderCoachView(); // Atualiza dashboard do coach
-      }
-    })
-    .subscribe();
-
-  // 3. Rotinas/fichas atualizadas
-  const routinesChannel = supabase
-    .channel(`routines:${me}`)
-    .on('postgres_changes', { 
-      event: '*', 
-      schema: 'public', 
-      table: 'rotinas', 
-      filter: `aluno_id=eq.${me}` 
-    }, (payload) => {
-      if (!store.get('coachView')) {
-        view(); // Atualiza view do aluno
-      } else {
-        renderStudentProfile(store.get('open')); // Atualiza perfil no coach
-      }
-    })
-    .subscribe();
-
-  // 4. Avisos do coach
-  const alertsChannel = supabase
-    .channel(`alerts:${me}`)
-    .on('postgres_changes', { 
-      event: 'INSERT', 
-      schema: 'public', 
-      table: 'avisos_coach', 
-      filter: `aluno_id=eq.${me}` 
-    }, (payload) => {
-      // Atualiza badge de aviso
-      view();
-    })
-    .subscribe();
-
-  realtimeChannels = { chatChannel, workoutChannel, routinesChannel, alertsChannel };
+function subscribeRealtime(channel, label){
+  return channel.subscribe((status, error) => {
+    if(status === 'SUBSCRIBED') console.info(`[Realtime] ${label}: conectado`);
+    else if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.error(`[Realtime] ${label}: ${status}`, error || '');
+    else if(status === 'CLOSED') console.info(`[Realtime] ${label}: desconectado`);
+  });
 }
 
-function cleanupRealtime() {
-  Object.values(realtimeChannels).forEach(c => c?.unsubscribe());
+async function refreshRealtimeSections(studentKey, eventType){
+  if(!isLoaded || !studentKey || !['chat','routine'].includes(eventType)) return;
+  const sections = eventType === 'chat' ? ['mensagens','avisosCoach'] : ['rotinas'];
+  realtimeRefreshQueue = realtimeRefreshQueue.catch(()=>{}).then(async()=>{
+    const mensagensAntes = (D.mensagens?.[studentKey] || []).map(m => String(m.id ?? `${m.data||''}|${m.de||''}|${m.texto||''}`));
+    const {data,error} = await supabaseClient.rpc('reis_get_app_data');
+    if(error) throw error;
+    for(const section of sections){
+      if(!D[section]) D[section] = {};
+      if(!D_cloudSnapshot[section]) D_cloudSnapshot[section] = {};
+      if(Object.prototype.hasOwnProperty.call(data?.[section] || {}, studentKey)){
+        const value = JSON.parse(JSON.stringify(data[section][studentKey]));
+        D[section][studentKey] = value;
+        D_cloudSnapshot[section][studentKey] = JSON.parse(JSON.stringify(value));
+      }else{
+        delete D[section][studentKey];
+        delete D_cloudSnapshot[section][studentKey];
+      }
+    }
+    const novaMensagemCoach = eventType === 'chat' && !coachView
+      && (D.mensagens?.[studentKey] || []).some(m => m.de === 'treinador' && !mensagensAntes.includes(String(m.id ?? `${m.data||''}|${m.de||''}|${m.texto||''}`)));
+    if(coachView && (ed || edTpl || planState)) return;
+    view();
+    if(novaMensagemCoach) mostrarAviso('Nova mensagem do treinador.');
+  }).catch(error=>console.error('[Realtime] Falha ao atualizar dados da conversa/ficha',error));
+  return realtimeRefreshQueue;
+}
+
+function applyActiveWorkoutRow(row, renderCoach=true){
+  if(!row?.student_key) return false;
+  if(!coachView && row.aluno_id === currentUser?.id && localStorage.getItem('reis_supabase_treino_ativo_clear_' + me) && row.active) return false;
+  const oldRow = activeWorkoutsRealtime.get(row.student_key);
+  if(oldRow && Date.parse(oldRow.updated_at || 0) > Date.parse(row.updated_at || 0)) return false;
+  activeWorkoutsRealtime.set(row.student_key, row);
+  if(coachView){
+    if(renderCoach && !(ed || edTpl || planState)) view();
+    return true;
+  }
+  if(row.aluno_id !== currentUser?.id) return true;
+  const atualizadoRemoto = Date.parse(row.updated_at || 0) || 0;
+  const atualizadoLocal = Number(W?.ult || W?.ini || 0);
+  if(atualizadoRemoto <= atualizadoLocal) return true;
+  if(row.active && row.payload && Array.isArray(row.payload.ex)){
+    W = JSON.parse(JSON.stringify(row.payload));
+    localStorage.setItem('reis_supabase_treino_ativo_' + me, JSON.stringify(W));
+    iniciarCronometro();
+    retomarDescanso();
+    renderW();
+  }else if(!row.active && W){
+    W = null;
+    pararSessao();
+    localStorage.removeItem('reis_supabase_treino_ativo_' + me);
+    $('w').hidden = true;
+    view();
+  }
+  return true;
+}
+
+async function carregarTreinosAtivosCoach(userId){
+  const {data,error} = await supabaseClient.from('treinos_ativos')
+    .select('aluno_id,student_key,payload,active,updated_at')
+    .eq('trainer_id', userId);
+  if(error) throw error;
+  (data || []).forEach(row=>applyActiveWorkoutRow(row,false));
+  if(!(ed || edTpl || planState)) view();
+}
+
+async function carregarTreinoAtivoAluno(userId){
+  if(localStorage.getItem('reis_supabase_treino_ativo_clear_' + me)){
+    queueActiveWorkoutSave(null, true);
+    return;
+  }
+  const {data,error} = await supabaseClient.from('treinos_ativos')
+    .select('aluno_id,student_key,payload,active,updated_at')
+    .eq('aluno_id', userId)
+    .maybeSingle();
+  if(error) throw error;
+  if(data){
+    if(W && data.active && Number(W.ult || W.ini || 0) > Number(data.payload?.ult || data.payload?.ini || 0)){
+      queueActiveWorkoutSave(W, true);
+      return;
+    }
+    if(W && !data.active && Number(W.ult || W.ini || 0) > (Date.parse(data.updated_at || 0) || 0)){
+      queueActiveWorkoutSave(W, true);
+      return;
+    }
+    applyActiveWorkoutRow(data);
+    return;
+  }
+  if(W) queueActiveWorkoutSave(W, true);
+}
+
+async function initRealtime(){
+  const userId = currentUser?.id;
+  if(!userId || !supabaseClient?.realtime) return;
+  cleanupRealtime();
+  const eventFilter = coachView
+    ? `trainer_auth_id=eq.${userId}`
+    : `student_auth_id=eq.${userId}`;
+  const eventsChannel = supabaseClient.channel(`reis-events:${userId}`)
+    .on('postgres_changes', {
+      event: '*', schema: 'public', table: 'reis_realtime_events', filter: eventFilter
+    }, payload => {
+      const event = payload.new;
+      if(event?.student_key && event?.event_type) refreshRealtimeSections(event.student_key, event.event_type);
+    });
+
+  const workoutFilter = coachView
+    ? `trainer_id=eq.${userId}`
+    : `aluno_id=eq.${userId}`;
+  const workoutChannel = supabaseClient.channel(`reis-active-workout:${userId}`)
+    .on('postgres_changes', {
+      event: '*', schema: 'public', table: 'treinos_ativos', filter: workoutFilter
+    }, payload => applyActiveWorkoutRow(payload.new));
+
+  realtimeChannels = {
+    eventsChannel: subscribeRealtime(eventsChannel, 'eventos de chat/ficha'),
+    workoutChannel: subscribeRealtime(workoutChannel, 'treino ativo')
+  };
+  try{
+    if(coachView) await carregarTreinosAtivosCoach(userId);
+    else await carregarTreinoAtivoAluno(userId);
+  }catch(error){
+    console.error('[Realtime] Não foi possível carregar o treino ativo',error);
+  }
+}
+
+function cleanupRealtime(){
+  Object.values(realtimeChannels).forEach(channel=>{
+    try{
+      if(channel) Promise.resolve(supabaseClient.removeChannel(channel)).catch(error=>console.warn('[Realtime] Falha ao fechar canal',error));
+    }catch(error){ console.warn('[Realtime] Falha ao fechar canal',error); }
+  });
   realtimeChannels = {};
 }
+
+function persistirTreinoAtivoRemoto(payload){
+  activeWorkoutWriteQueue = activeWorkoutWriteQueue.catch(()=>{}).then(async()=>{
+    if(!isLoaded || coachView || !currentUser) return;
+    const {error} = await supabaseClient.rpc('reis_save_active_workout',{p_payload:payload});
+    if(error) throw error;
+    activeWorkoutSyncFailed = false;
+    if(payload === null) localStorage.removeItem('reis_supabase_treino_ativo_clear_' + me);
+  }).catch(error=>{
+    console.error('[Realtime] Falha ao sincronizar treino ativo',error);
+    if(!activeWorkoutSyncFailed) mostrarAviso('O treino continua salvo neste aparelho, mas não sincronizou ao vivo. Confira a conexão.');
+    activeWorkoutSyncFailed = true;
+  });
+  return activeWorkoutWriteQueue;
+}
+
+function queueActiveWorkoutSave(payload, immediate=false){
+  if(!currentUser || coachView || !isLoaded) return;
+  const clearKey = 'reis_supabase_treino_ativo_clear_' + me;
+  if(payload === null) localStorage.setItem(clearKey, '1');
+  else localStorage.removeItem(clearKey);
+  activeWorkoutPendingSnapshot = payload === null ? null : JSON.parse(JSON.stringify(payload));
+  if(activeWorkoutSyncTimer) clearTimeout(activeWorkoutSyncTimer);
+  const send = ()=>{
+    if(activeWorkoutSyncTimer) clearTimeout(activeWorkoutSyncTimer);
+    activeWorkoutSyncTimer = null;
+    const snapshot = activeWorkoutPendingSnapshot;
+    activeWorkoutPendingSnapshot = undefined;
+    persistirTreinoAtivoRemoto(snapshot);
+  };
+  if(immediate) send();
+  else activeWorkoutSyncTimer = setTimeout(send, 350);
+}
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && activeWorkoutPendingSnapshot !== undefined) queueActiveWorkoutSave(activeWorkoutPendingSnapshot,true);
+});
 
 async function save(){
   if(!isLoaded || !coachView) return false;
@@ -846,6 +963,7 @@ function saveActiveWorkout(){
   if(W && me){
     W.ult = Date.now();
     localStorage.setItem('reis_supabase_treino_ativo_' + me, JSON.stringify(W));
+    queueActiveWorkoutSave(W);
   }
 }
 
@@ -874,14 +992,35 @@ async function sincronizarTreinoPendente(){
 
 window.addEventListener('online', () => {
   if(localStorage.getItem('reis_pend_' + me)) sincronizarTreinoPendente().then(ok => { if(ok) view(); });
+  if(currentUser && !coachView && isLoaded){
+    if(localStorage.getItem('reis_supabase_treino_ativo_clear_' + me)) queueActiveWorkoutSave(null,true);
+    else if(W) queueActiveWorkoutSave(W,true);
+  }
 });
 function limparTreinoAtivo(u=me){
   if(!u) return;
   localStorage.removeItem('reis_supabase_treino_ativo_' + u);
   localStorage.removeItem('reis_treino_ativo_' + u);
+  if(u === me && currentUser && !coachView){
+    localStorage.setItem('reis_supabase_treino_ativo_clear_' + me, '1');
+    queueActiveWorkoutSave(null,true);
+  }
 }
 
 const hist=u=>(D.treinos[u]&&D.treinos[u].h)||[],rts=u=>{const all=(D.rotinas[u]&&D.rotinas[u].rt)||[];return coachView?all:all.filter(r=>planAvailableRoutine(r,hoje())).map(r=>planResolveRoutine(r,hoje()));},cms=u=>(D.coment[u]&&D.coment[u].c)||{};
+
+function htmlTreinoAoVivo(studentKey){
+  const row = activeWorkoutsRealtime.get(studentKey);
+  if(!row?.active || !row.payload) return '';
+  const exercises = Array.isArray(row.payload.ex) ? row.payload.ex : [];
+  const series = exercises.flatMap(ex=>Array.isArray(ex.s) ? ex.s : []);
+  const done = series.filter(set=>set.done).length;
+  const names = exercises.slice(0,4).map(ex=>esc(ex.e || ex.n || 'Exercício')).join(' · ');
+  return `<section class="coach-live-workout" aria-live="polite">
+    <div><span class="bd ok">🏋️ Treino ao vivo</span><b>${esc(row.payload.n || 'Treino em andamento')}</b></div>
+    <small>${series.length ? `${done}/${series.length} séries concluídas` : 'Acompanhando treino'}${names ? ` · ${names}` : ''}</small>
+  </section>`;
+}
 
 function abrirModalLoginCoach(){ mostrarTelaLogin(); }
 
@@ -3575,6 +3714,7 @@ function htmlPerfilResumo(u){
         <article><span>Aderência no mês</span><b>${ad.pct}%</b><small>${ad.treinosMes} de ${ad.metaMes} treinos</small></article>
         <article><span>Último treino</span><b>${ult ? dt(ult.d) : '—'}</b><small>${diasSemTreinar === null ? 'Sem histórico' : diasSemTreinar===0 ? 'Hoje' : 'Há '+diasSemTreinar+' dias'}</small></article>
       </div>
+      ${htmlTreinoAoVivo(u)}
       <section class="coach-profile-pending"><h3>Pendências</h3>${pendencias.length ? pendencias.join('') : '<p class="coach-profile-clear">Tudo em dia com este aluno.</p>'}</section>
     </section>
     ${htmlCalendarioFrequenciaAluno(u)}
@@ -3981,6 +4121,7 @@ function viewC(){
       const aviso = D.avisosCoach && D.avisosCoach[u];
       const rank = D.rankingHabilitado && D.rankingHabilitado[u] ? pontuacaoMesRank(u, mesAtual) : null;
       const diasDesdeUlt = ult ? Math.floor((Date.parse(hojeStr) - Date.parse(ult.d)) / 864e5) : null;
+      const treinoAoVivo = activeWorkoutsRealtime.get(u)?.active;
 
       // Status badge
       let statusBadge = '', statusClass = '';
@@ -4004,6 +4145,7 @@ function viewC(){
               <div style="display:flex;align-items:center;gap:8px">
                 <b style="font-size:.95rem">${esc(p.n)}</b>
                 <span class="bd ${statusClass}" style="font-size:.65rem">${statusBadge}</span>
+                ${treinoAoVivo ? '<span class="bd ok" style="font-size:.65rem" aria-label="Treino em andamento">🏋️ Ao vivo</span>' : ''}
               </div>
               <small class="mu">${ult ? `Último: ${esc(dt(ult.d))} · ${esc(ult.n)}` : 'Sem treino registrado'}</small>
             </div>

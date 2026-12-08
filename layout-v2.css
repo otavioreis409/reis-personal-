@@ -258,6 +258,10 @@ body.is-coach #app .coach-profile-stats article{display:grid;gap:5px;min-width:0
 body.is-coach #app .coach-profile-stats article>span,body.is-coach #app .coach-profile-stats article>small{color:var(--mu);font-size:.7rem}
 body.is-coach #app .coach-profile-stats article>b{font-size:1.1rem;font-variant-numeric:tabular-nums}
 body.is-coach #app .coach-profile-stats article>b small{color:var(--mu);font-size:.76rem;font-weight:600}
+body.is-coach #app .coach-live-workout{display:grid;gap:6px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--ok) 42%,var(--ln));border-radius:14px;background:color-mix(in srgb,var(--ok) 7%,var(--card))}
+body.is-coach #app .coach-live-workout>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+body.is-coach #app .coach-live-workout>div>b{font-size:.82rem}
+body.is-coach #app .coach-live-workout>small{color:var(--mu);font-size:.72rem;line-height:1.45}
 body.is-coach #app .coach-profile-pending{padding:14px;border:1px solid var(--ln);border-radius:15px;background:var(--card)}
 body.is-coach #app .coach-profile-pending h3{margin:0 0 8px;font-size:.84rem}
 body.is-coach #app .coach-profile-alert{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--ln)}

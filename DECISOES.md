@@ -2,6 +2,13 @@
 
 Registro do **porquê** das escolhas. Mais recente no topo.
 
+## 2026-12-08 — Realtime sobre o armazenamento atual
+
+- **Motivo:** o app de produção persiste chat e fichas em `reis_state` e mantém o treino ativo apenas no aparelho; as novas tabelas normalizadas não são a fonte usada pelo app.
+- **Escolhas:** manter as RPCs e o formato JSON existentes; emitir eventos mínimos por aluno após mudanças em chat/fichas; persistir o treino ativo em `treinos_ativos`; autorizar eventos e sessões somente ao aluno e ao treinador vinculado.
+- **Segurança:** não transmitir `reis_state` inteiro por Realtime; substituir políticas que davam acesso global ou consultavam `perfis` recursivamente por autorização baseada na relação em `reis_accounts`; manter o helper de autorização no schema interno `private`.
+- **Limite:** o treino ao vivo começa a sincronizar a partir desta versão; sessões antigas em `localStorage` são publicadas ao carregar o app. Remoções pendentes ficam marcadas localmente para repetição após reconexão.
+
 ## 2026-12-08 — Limpeza do repositório e modularização (Sprint 4.1)
 
 - **Motivo:** repositório acumulava arquivos obsoletos (`.hallmark/`, `.impeccable/`, `playwright-report/`, `test-results/`, `training-planner.css`). Estrutura `src/` modular precisava ser completada.

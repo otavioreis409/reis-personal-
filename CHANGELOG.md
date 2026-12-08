@@ -2,6 +2,7 @@
 
 ## 2026-12-08
 
+- **Realtime (chat, fichas e treino ao vivo)**: corrigidos cliente, UUIDs e assinaturas do app monolítico. Chat e rotinas atualizam a partir de eventos mínimos por aluno; treino ativo sincroniza via RPC, mantém rascunho local e aparece no painel do treinador. Policies restringem leitura ao aluno e treinador atualmente vinculado; helper de RLS movido para schema interno. Migrations `20261208073454`, `20261208073718` e `20261208074218` aplicadas no Supabase. Testes: 27/27. Código ainda não publicado; falta teste autenticado em duas sessões.
 - **Limpeza do repositório**: Removidos arquivos obsoletos (`.hallmark/`, `.impeccable/`, `playwright-report/`, `test-results/`, `training-planner.css`). Adicionado `.gitignore` completo. `training-planner.js` restaurado (necessário para testes unitários).
 - **Modularização (Sprint 4.1)**: Estrutura `src/` com ES Modules implementada: `store/`, `planner/`, `features/student/`, `features/coach/`, `supabase/`, `offline/`, `realtime/`, `monitoring/`, `ui/`, `utils/`. Entry point `src/main.js` com importmap.
 - **Sprint 2 (parte 2)**: RPE/RIR por série no treino ativo (2.2), migração renderers aluno/treinador para `src/features/`, planner completo em `src/planner/index.js`, utilitários globais em `src/utils/app-helpers.js`.
