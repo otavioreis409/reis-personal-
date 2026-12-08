@@ -384,6 +384,32 @@ body #app #w .workout-ex-notes>summary span{margin-left:auto;font-size:.7rem}
 body #app #w .workout-ex-notes-fields{display:grid;gap:8px;padding:4px 0 8px}
 body #app #w .workout-ex-notes-fields input{margin:0!important}
 
+/* === Sprint 1: Focus Visible & Touch Targets (Coach) === */
+.coach-nav-tab:focus-visible,
+.coach-student-card .btn:focus-visible,
+.coach-progression-item .btn:focus-visible,
+.coach-priority-row .btn:focus-visible,
+.coach-student-avatar:focus-visible,
+.muscle-chip:focus-visible,
+[role="tab"]:focus-visible,
+.coach-student-profile:focus-visible {
+  outline: 3px solid var(--pri);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* Touch targets ≥ 44×44px */
+.coach-nav-tab,
+.coach-student-card .btn,
+.coach-progression-item .btn,
+.coach-priority-row .btn,
+.coach-student-avatar,
+.muscle-chip,
+.coach-student-profile {
+  min-height: 44px;
+  min-width: 44px;
+}
+
 /* === Sprint 3: Dashboard Treinador - Grade Alunos + Progressão === */
 .coach-students-grid-panel{margin-top:20px}
 .coach-students-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
@@ -434,3 +460,69 @@ body #app #w .workout-ex-notes-fields input{margin:0!important}
 /* === 3.5: Botão de programa completo === */
 .planner-actions .btn[data-plan="apply-program"]{background:linear-gradient(135deg,var(--pri) 0%,#E6B800 100%);color:var(--on-pri);box-shadow:0 4px 16px rgba(255,208,0,.3)}
 .planner-actions .btn[data-plan="apply-program"]:hover{opacity:.92}
+
+/* === Sprint 1: Typography clamp() for Coach Views === */
+.coach-page-heading h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); }
+.coach-page-heading p { font-size: clamp(0.875rem, 2vw, 1rem); }
+.kpi-card b { font-size: clamp(1.5rem, 3.5vw, 2rem); }
+.coach-student-card-stats .stat b { font-size: clamp(1.125rem, 2.5vw, 1.375rem); }
+.coach-progression-item b { font-size: clamp(0.875rem, 2vw, 1rem); }
+.coach-panel-heading h2,
+.coach-panel-heading h3 { font-size: clamp(1rem, 2vw, 1.125rem); }
+
+/* Card Consistency for Coach */
+.coach-priority-panel,
+.coach-rail-panel,
+.coach-progression-card,
+.coach-student-card,
+.kpi-card,
+.coach-finance-summary article {
+  background: var(--card);
+  border: 1px solid var(--ln);
+  border-radius: 16px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.coach-priority-panel:hover,
+.coach-rail-panel:hover,
+.coach-progression-card:hover,
+.coach-student-card:hover,
+.kpi-card:hover,
+.coach-finance-summary article:hover {
+  border-color: var(--pri);
+  box-shadow: var(--sh-md);
+}
+
+/* Empty States Coach */
+.coach-empty,
+.coach-students-grid:empty::after {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  color: var(--mu);
+  text-align: center;
+  gap: 16px;
+}
+.coach-empty svg,
+.coach-students-grid:empty::after svg {
+  width: 64px;
+  height: 64px;
+  color: var(--mu2);
+}
+.coach-empty .btn {
+  margin-top: 8px;
+  max-width: 240px;
+}
+
+/* Sprint 1: Reduce Motion */
+@media (prefers-reduced-motion: reduce) {
+  .coach-student-card,
+  .coach-progression-card,
+  .kpi-card,
+  .coach-priority-row,
+  .coach-nav-tab {
+    animation: none !important;
+    transition: none !important;
+  }
+}
