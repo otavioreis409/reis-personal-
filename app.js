@@ -688,16 +688,16 @@ async function carregarSessaoAtual(){
       else {W=parsed;if(W.ini&&W.ult&&Date.now()-W.ult>3*3600*1000)W.ini=Date.now()-(W.ult-W.ini);iniciarCronometro();retomarDescanso();renderW();}
     }
   }catch(e){console.error('Erro ao restaurar treino ativo',e);}}
-  view(); mostrarBtnInstalar(); return true;
+  view(); mostrarBtnInstalar();
+  if(supabaseClient?.realtime){
+    initRealtime().catch(error=>console.error('[Realtime] Falha ao iniciar após autenticação',error));
+  }
+  return true;
 }
 
 async function loadFromCloud(){
   try{
     await carregarSessaoAtual();
-    // Inicializar Realtime subscriptions
-    if(isLoaded && supabaseClient && supabaseClient.realtime){
-      await initRealtime();
-    }
   }
   catch(e){console.error('Erro ao carregar dados do Supabase',e);alert('Não foi possível abrir sua conta. Confira o login e tente novamente. Nenhum dado foi salvo.');if(!currentUser)mostrarTelaLogin();}
 }
