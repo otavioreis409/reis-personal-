@@ -2025,6 +2025,41 @@ function antSeriesDe(nome){
   return antEx ? antEx.ex.find(e => e.e === nome && e.s && e.s.length).s : [];
 }
 
+function gerarHistoricoExercicioBottomSheet(nome){
+  const historico = hist(me).filter(w => w.ex && w.ex.some(e => e.e === nome && e.s && e.s.some(s => s.done)));
+  if(!historico.length){
+    return `<div class="bottom-sheet-content"><div class="bs-header"><h3>${esc(nome)}</h3><button class="x" onclick="fecharHistoricoExercicio()">✕</button></div><p class="mu">Nenhum histórico para este exercício.</p></div>`;
+  }
+  let h = `<div class="bottom-sheet-content"><div class="bs-header"><h3>${esc(nome)}</h3><button class="x" onclick="fecharHistoricoExercicio()">✕</button></div><div class="bs-list">`;
+  historico.forEach(w => {
+    const ex = w.ex.find(e => e.e === nome);
+    if(!ex || !ex.s) return;
+    const seriesFeitas = ex.s.filter(s => s.done);
+    if(!seriesFeitas.length) return;
+    h += `<details class="bs-session" open><summary>${esc(w.n)} · ${esc(dt(w.d))} · ${mmss(w.dur)}</summary>`;
+    seriesFeitas.forEach(s => {
+      h += `<div class="bs-set"><span>${fmt(s.kg||0)} kg × ${esc(s.rf!==undefined?s.rf:s.r)}</span>`;
+      if(s.rpef!==undefined&&s.rpef!=='') h += ` <span class="mu">RPE ${esc(s.rpef)}</span>`;
+      if(s.rirf!==undefined&&s.rirf!=='') h += ` <span class="mu">RIR ${esc(s.rirf)}</span>`;
+      h += `</div>`;
+    });
+    h += `</details>`;
+  });
+  h += `</div></div>`;
+  return h;
+}
+
+function abrirHistoricoExercicio(nome){
+  const modal = $('modalCheckin');
+  modal.innerHTML = gerarHistoricoExercicioBottomSheet(nome);
+  modal.hidden = false;
+}
+
+function fecharHistoricoExercicio(){
+  const modal = $('modalCheckin');
+  modal.hidden = true;
+}
+
 /* Agrupa exercícios em blocos (liga=true gruda no anterior, máx. 3). Fichas antigas (grupo) continuam funcionando. */
 function montarBlocos(ex){
   const MAX_BLOCO = 3;
@@ -2115,7 +2150,7 @@ function exercicioHTML(xi){
   const antS = antSeriesDe(x.e);
   let h = `<div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center">
-          <h3>${esc(x.e)}</h3>
+          <h3 onclick="abrirHistoricoExercicio('${esc(x.e)}')">${esc(x.e)}</h3>
           ${x.v ? '<a class="vd" href="'+esc(x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}
         </div>
         <div class="mu" style="margin-top:2px">⏱️ ${descansoSeg > 0 ? 'Descanso sugerido: <b>' + descansoSeg + 's</b> após cada série' : '<b>Sem descanso</b> entre as séries'} (💡 Carga e repetições sugeridas baseadas no último treino)</div>

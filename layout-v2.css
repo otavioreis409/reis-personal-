@@ -526,3 +526,64 @@ body #app #w .workout-ex-notes-fields input{margin:0!important}
     transition: none !important;
   }
 }
+
+/* Bottom Sheet para histórico de exercício */
+#modalCheckin .bottom-sheet-content {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.bs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ln);
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 1;
+}
+.bs-header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.bs-header .x {
+  background: none;
+  border: none;
+  color: var(--mu);
+  font-size: 1.5rem;
+  cursor: pointer;
+  padding: 4px;
+  line-height: 1;
+}
+.bs-header .x:hover { color: var(--tx); }
+.bs-list {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bs-session {
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.bs-session summary {
+  padding: 10px 12px;
+  background: var(--bg2);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.bs-session[open] summary { background: var(--bg); }
+.bs-set {
+  padding: 8px 12px;
+  border-top: 1px solid var(--ln);
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bs-set span:first-child { font-weight: 600; color: var(--tx); }
+.bs-set .mu { font-size: 0.75rem; }
