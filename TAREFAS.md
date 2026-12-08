@@ -10,7 +10,7 @@
 ## Próximas
 
 - [ ] Conferir a configuração local do Supabase antes de executar fluxos autenticados.
-- [ ] Publicar e validar a correção Realtime em duas sessões (chat e atualização do treino sem recarga). Preservar a sessão real em andamento; não marcar série nela como teste.
+- [ ] Validar um evento de atualização do treino ao vivo com uma sessão descartável, sem modificar a sessão real que está em andamento.
 - [ ] Confirmar no Supabase remoto os dados projetados para o Ranking antes de ampliar ou alterar migrations.
 - [ ] 2.5: Histórico de Cargas (Bottom Sheet) no treino ativo.
 - [ ] 2.6: Compartilhamento PDF/Link público temporário.
@@ -21,7 +21,8 @@
 
 - [x] Corrigir o reset do painel do coach após enviar chat: atualizar somente mensagens e avisos preserva a lista carregada por `reis_get_students()`. Publicado em `ef4f60d`, Vercel READY; sintaxe e suíte: 27/27. Reteste em produção confirmado pelo usuário.
 - [x] Conferir em produção lista estável, sessão ativa carregada no cartão com selo “Ao vivo”, consulta de `treinos_ativos` HTTP 200 e WebSocket HTTP 101. Um relato posterior esclareceu que chat e treino ainda dependem de recarga; publicação e validação da correção automática seguem pendentes abaixo.
-- [x] Corrigir localmente o fluxo de login manual para iniciar canais Realtime de chat e treino em qualquer sessão autenticada. `node --check app.js`, suíte 27/27 e `git diff --check` passaram; publicação e teste em produção pendentes.
+- [x] Corrigir o fluxo de login manual para iniciar canais Realtime de chat e treino em qualquer sessão autenticada. `node --check app.js`, suíte 27/27 e `git diff --check` passaram; commit `124b702` publicado e Vercel READY.
+- [x] Validar em produção: sessão de aluno autenticada conectou canais de chat/ficha e treino ativo; mensagem do coach apareceu no chat sem recarga. A sessão real permaneceu intacta.
 - [x] **Sprint 4.1**: Modularização ES Modules completa (`src/` com store, planner, features, offline, realtime, monitoring, ui, utils). Entry point `src/main.js` com importmap.
 - [x] **Sprint 2 (parte 2)**: RPE/RIR por série (2.2), renderers aluno/treinador em `src/features/`, planner completo em `src/planner/index.js`, app-helpers em `src/utils/app-helpers.js`. Testes 27/27.
 - [x] **Sprint 1**: Design Tokens (`tokens.json`), WCAG AA (`--mu: #B8B8C0`), Focus Visible completo, Touch Targets ≥44px, `clamp()` tipografia, Empty States ilustrados, Consistência Cards, Reduce Motion, Stylelint configurado.
