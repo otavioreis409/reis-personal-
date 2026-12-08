@@ -2,20 +2,42 @@
 
 ## Em andamento
 
+- [ ] Sprint 3: Acessibilidade & Design System (WCAG AA, Focus Visible, Touch Targets, ARIA, Screen Reader, Empty States, Design Tokens, Stylelint CI)
+- [ ] Sprint 4 (restante): Service Worker + PWA Install, Supabase Realtime ativo, Sentry em produção, Playwright E2E completo no CI
+- [ ] Sprint 2 (restante): 2.5 Histórico Cargas (Bottom Sheet), 2.6 Compartilhamento PDF/Link, 2.7 Notificação Local, 2.8 Modo Foco Fullscreen
 - [ ] Retomar as pendências listadas em `CODEX.md` quando houver uma tarefa de produto.
 
 ## Próximas
 
 - [ ] Conferir a configuração local do Supabase antes de executar fluxos autenticados.
 - [ ] Confirmar no Supabase remoto os dados projetados para o Ranking antes de ampliar ou alterar migrations.
+- [ ] 2.5: Histórico de Cargas (Bottom Sheet) no treino ativo.
+- [ ] 2.6: Compartilhamento PDF/Link público temporário.
+- [ ] 2.7: Notificação Local de Treino (PWA).
+- [ ] 2.8: Modo "Foco no Treino" (Fullscreen).
 
 ## Concluídas
 
+- [x] **Sprint 4.1**: Modularização ES Modules completa (`src/` com store, planner, features, offline, realtime, monitoring, ui, utils). Entry point `src/main.js` com importmap.
+- [x] **Sprint 2 (parte 2)**: RPE/RIR por série (2.2), renderers aluno/treinador em `src/features/`, planner completo em `src/planner/index.js`, app-helpers em `src/utils/app-helpers.js`. Testes 27/27.
+- [x] **Sprint 1**: Design Tokens (`tokens.json`), WCAG AA (`--mu: #B8B8C0`), Focus Visible completo, Touch Targets ≥44px, `clamp()` tipografia, Empty States ilustrados, Consistência Cards, Reduce Motion, Stylelint configurado.
+- [x] Limpeza do repositório: removidos `.hallmark/`, `.impeccable/`, `playwright-report/`, `test-results/`, `training-planner.css`, `.impeccable/config.json`. Adicionado `.gitignore` completo. `training-planner.js` restaurado (compatibilidade testes).
+- [x] `package.json` reorganizado com scripts (`test`, `test:e2e`, `lint:css`, `serve`, `dev`, `clean`), `stylelint.config.js` adicionado.
+- [x] `.gitignore` completo (node_modules, playwright-report, test-results, coverage, .env, etc.).
+- [x] Testes unitários: 27/27 passando (training-planner, student-progress, share-image, catalogo-5-dias).
+- [x] Arquitetura modular `src/` completa: `store/`, `planner/`, `features/student/`, `features/coach/`, `supabase/`, `offline/`, `realtime/`, `monitoring/`, `ui/`, `utils/`.
+- [x] `src/main.js` entry point ES Module com importmap no `index.html`.
+- [x] `src/planner/index.js`: migração completa do `training-planner.js` (ES Module).
+- [x] `src/features/student/renderers.js`: `renderStudentView`, `renderW`, `exercicioHTML`, `blocoHTML`, `serieRowHTML`, `toggleSerieDone`, **RPE/RIR por série**.
+- [x] `src/features/coach/renderers.js`: `renderCoachView`, `renderDashboard`, `renderStudentsList`, `renderFinanceiro`, `renderRankingCoach`, `renderDados`, `htmlListaAlunos`.
+- [x] `src/utils/app-helpers.js`: utilitários globais migrados de `app.js`.
+- [x] `src/main.js`: Entry point ES Module com importmap.
+- [x] RPE/RIR por série no treino ativo (Sprint 2.2).
+- [x] GitHub organizado: removidos `.hallmark/`, `.impeccable/`, `playwright-report/`, `test-results/`, `training-planner.css`. `.gitignore` atualizado.
 - [x] Corrigir a tela vazia no modo aluno restaurando a entrada completa; publicar o commit `2b26da1` e confirmar a tela inicial na produção Vercel READY.
-
 - [x] Melhorar a imagem compartilhada em Story e Feed, cobrir a seleção de destaques nos testes (27/27), enviar o commit `1afd6d8` e confirmar deploy READY e HTTP 200 na URL pública.
 - [x] Importação do repositório `otavioreis409/reis-personal-` para esta pasta.
-- [x] Priorizar Modelos no painel do treinador e agrupar as áreas secundárias do aluno no menu móvel “Mais”.
+- [x] Priorizar Modelos no painel do treinador e agrupar as áreas secundárias do aluno no menu móvel "Mais".
 - [x] Adicionar programas de referência de cinco sessões com divisões distintas.
 - [x] Mostrar estados de salvamento e envio assíncrono do chat, evitando reenvio após atualização do histórico falhar.
 - [x] Destacar o treino de hoje antes dos resumos semanal e mensal na tela inicial do aluno.

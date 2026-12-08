@@ -1,5 +1,5 @@
 # Reis Personal — base do projeto
-Atualizado em 29/11/2026. Este é o contexto principal para continuar o trabalho; o código e o estado dos serviços precisam ser conferidos antes de alterações.
+Atualizado em 08/12/2026. Este é o contexto principal para continuar o trabalho; o código e o estado dos serviços precisam ser conferidos antes de alterações.
 
 ## Objetivo e escopo
 Aplicativo web de treinamento para treinador e alunos, em HTML, CSS e JavaScript, com uso em celular e computador. O foco é o Reis Personal. Forma/APP 2.0 é outro projeto. A versão para vários personais continua como planejamento, não como produto validado.
@@ -25,8 +25,20 @@ Aplicativo web de treinamento para treinador e alunos, em HTML, CSS e JavaScript
 | Arquivo/pasta | Função |
 | --- | --- |
 | index.html | Estrutura das telas e entrada do app |
-| app.js | Lógica do treinador, aluno, treinos e integrações |
-| estilo.css, layout-v2.css, spell-ui.css | Estilos e evolução visual |
+| app.js | App monolítico principal (compatibilidade, produção atual) |
+| src/main.js | Entry point ES Module (modular, em desenvolvimento) |
+| src/store/index.js | Store reativo centralizado (Observer pattern) |
+| src/planner/index.js | Editor de treinos modular (ES Module) |
+| src/features/student/renderers.js | Renderers da visão do aluno |
+| src/features/coach/renderers.js | Renderers da visão do treinador |
+| src/supabase/client.js | Cliente Supabase + RPC + Realtime |
+| src/offline/index.js | IndexedDB + fila de sincronização |
+| src/realtime/index.js | Supabase Realtime (chat, treino ao vivo) |
+| src/monitoring/index.js | Error tracking + session replay |
+| src/ui/modals.js | Sistema de modais + login |
+| src/utils/ | date, format, exercise, dom, app-helpers |
+| app.js | Lógica monolítica (treinador, aluno, treinos, integrações) |
+| estilo.css, layout-v2.css, spell-ui.css | Estilos e design system |
 | catalogo-treinos.js, importador-exercicios.js | Catálogo e importação |
 | banco-exercicios/ | Base local de exercícios |
 | reis-workout-library-seed.json | Modelos iniciais de treino |
@@ -34,6 +46,21 @@ Aplicativo web de treinamento para treinador e alunos, em HTML, CSS e JavaScript
 | vercel.json | Configuração de hospedagem e cabeçalhos |
 | docs/previews/ | Demonstrações e prévias, não evidência de produção |
 | docs/planejamento/MULTIPERSONAIS.md | Plano futuro e critérios do piloto |
+
+## Estado Atual da Arquitetura
+
+### Produção (monolítico)
+- `app.js` + `training-planner.js` carregados via `<script>` no `index.html`
+- `app.js` contém toda a lógica: aluno, treinador, chat, progresso, ranking, etc.
+- `training-planner.js` contém editor de treinos completo
+
+### Desenvolvimento (modular `src/`) — **Em desenvolvimento, não em produção**
+- **ES Modules** com `importmap` no `index.html`
+- **Store reativo** (Observer pattern) em `src/store/index.js`
+- **Features separadas**: `student/`, `coach/`, `planner/`
+- **Infra**: `offline/` (IndexedDB), `realtime/` (Supabase Realtime), `monitoring/` (Sentry), `supabase/` (RPC + Realtime), `ui/` (modais), `utils/` (helpers)
+- **Entry point**: `src/main.js` com `importmap` no `index.html`
+- **Não ativada em produção** — `index.html` ainda carrega `app.js` + `training-planner.js`
 
 ## Decisões e resultados registrados
 - Migração do Firebase para Supabase realizada no histórico. Não alterar o Firebase antigo.

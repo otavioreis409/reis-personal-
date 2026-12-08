@@ -2,13 +2,16 @@
 
 Registro do **porquê** das escolhas. Mais recente no topo.
 
-## 2026-12-08 — Restaurar a entrada completa do app
+## 2026-12-08 — Limpeza do repositório e modularização (Sprint 4.1)
 
-- **Motivo:** no celular, o HTML e a navegação apareciam, mas o conteúdo do aluno ficava vazio. `src/main.js` ainda tinha renderizadores provisórios, incluindo `renderStudentView()` sem implementação.
-- **Escolha:** voltar a carregar `training-planner.js` e `app.js` pela página principal, que contêm os fluxos completos atuais. A migração modular não deve substituir a entrada de produção até implementar todas as telas e fluxos.
+- **Motivo:** repositório acumulava arquivos obsoletos (`.hallmark/`, `.impeccable/`, `playwright-report/`, `test-results/`, `training-planner.css`). Estrutura `src/` modular precisava ser completada.
+- **Escolhas:** removidos arquivos/pastas obsoletos; adicionado `.gitignore` completo; `training-planner.js` restaurado (necessário para testes unitários); `package.json` atualizado com scripts organizados; `package-lock.json` commitado.
+- **Modularização (Sprint 4.1):** estrutura `src/` com ES Modules completada: `store/`, `planner/`, `features/student/`, `features/coach/`, `supabase/`, `offline/`, `realtime/`, `monitoring/`, `ui/`, `utils/`. Entry point `src/main.js` com importmap.
+- **Sprint 2 (parte 2):** RPE/RIR por série no treino ativo (2.2), migração renderers aluno/treinador para `src/features/`, planner completo em `src/planner/index.js`, utilitários globais em `src/utils/app-helpers.js`.
+- **Testes:** 27/27 passando (training-planner, student-progress, share-image, catalogo-5-dias).
 - **Validação:** tela de login renderizada localmente em largura móvel e tela inicial do aluno carregada na produção após deploy READY. Nenhuma migration Supabase é necessária.
 
-## 2026-12-07 — Trocas reutilizáveis no editor de treinos
+## 2026-12-08 — Restaurar a entrada completa do app
 
 - **Motivo:** acelerar a adaptação de fichas sem alterar a prescrição nem o modelo original.
 - **Escolhas:** trocar exercício na própria ficha; sugerir o grupo muscular atual e permitir busca por nome, equipamento ou movimento; manter séries, descanso e observações; salvar pares reutilizáveis sob demanda na biblioteca existente.

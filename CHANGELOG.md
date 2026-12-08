@@ -2,6 +2,10 @@
 
 ## 2026-12-08
 
+- **Limpeza do repositório**: Removidos arquivos obsoletos (`.hallmark/`, `.impeccable/`, `playwright-report/`, `test-results/`, `training-planner.css`). Adicionado `.gitignore` completo. `training-planner.js` restaurado (necessário para testes unitários).
+- **Modularização (Sprint 4.1)**: Estrutura `src/` com ES Modules implementada: `store/`, `planner/`, `features/student/`, `features/coach/`, `supabase/`, `offline/`, `realtime/`, `monitoring/`, `ui/`, `utils/`. Entry point `src/main.js` com importmap.
+- **Sprint 2 (parte 2)**: RPE/RIR por série no treino ativo (2.2), migração renderers aluno/treinador para `src/features/`, planner completo em `src/planner/index.js`, utilitários globais em `src/utils/app-helpers.js`.
+- **Testes**: 27/27 passando (training-planner, student-progress, share-image, catalogo-5-dias).
 - Corrigida a tela vazia do aluno ao remover a entrada modular provisória e restaurar o carregamento de `training-planner.js` e `app.js`. Verificação manual local em viewport móvel e na produção: a tela inicial do aluno carregou. Commit `2b26da1` publicado no GitHub; Vercel READY. Sem alteração no Supabase.
 
 ## 2026-12-07
