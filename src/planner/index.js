@@ -164,6 +164,33 @@ function planSimpleExerciseHTML(x,i,r){
     <label class="simple-note">Observação para o aluno<input class="t" data-plan-scope="exercise" data-plan-field="instrucao" ${attrs} value="${esc(x.instrucao||'')}" placeholder="Opcional"></label>
   </article>`;
 }
+function planLastExecutionHTML(x) {
+  if(!planState.student||!x.e)return '';
+  const previous=hist(planState.student).find(w=>w.ex?.some(e=>norm(e.e)===norm(x.e)&&(e.s||[]).some(serieFeita)));
+  const old=previous?.ex.find(e=>norm(e.e)===norm(x.e)&&(e.s||[]).some(serieFeita));
+  if(!old)return '<p class="mu plan-history-empty">Ainda não há execução registrada deste exercício para este aluno.</p>';
+  return `<details class="plan-note"><summary>Comparar com última execução · ${esc(previous.d||'')}</summary><p class="mu">Prescrição atual à esquerda; registro do aluno à direita. Carga é a registrada no treino.</p><table class="review-series"><thead><tr><th>Série</th><th>Prescrição atual</th><th>Última execução</th></tr></thead><tbody>${Array.from({length:Math.max(x.s?.length||0,old.s.length)},(_,i)=>{const current=x.s?.[i],done=old.s[i];return `<tr><td>${i+1}</td><td>${current?esc(String(current.kg??0))+' kg × '+esc(String(current.r||'—'))+(current.rpe?' · RPE '+esc(String(current.rpe)):''):'—'}</td><td>${done&&serieFeita(done)?esc(String(done.kg??0))+' kg × '+esc(String(done.rf!==undefined&&done.rf!==''?done.rf:'não informado'))+' · RPE '+esc(String(done.rpef||'não informado')):'Não registrada'}</td></tr>`;}).join('')}</tbody></table>${old.nota?'<p>'+esc(old.nota)+'</p>':''}</details>`;
+}
+function planExerciseHTML(x,i,r) {
+  const attrs=`data-x="${i}"`;
+  const exInput=(label,key,value,type='text',extra='')=>planField(label,'exercise',key,value,type,attrs+' '+extra);
+  const previous=planState.student?hist(planState.student).find(w=>w.ex?.some(e=>norm(e.e)===norm(x.e))):null;
+  const old=previous?.ex.find(e=>norm(e.e)===norm(x.e));
+  const prog = planProgression(planState.student, x);
+  const hasProgressionSuggestion = prog.values && prog.values.length > 0;
+  const progBadge = hasProgressionSuggestion ? `<span class="plan-prog-badge" style="background:var(--pri);color:white;padding:2px 8px;border-radius:999px;font-size:0.7rem;margin-left:8px">⬆ +${prog.values[0]-Math.round(prog.values[0]-1)} kg sugerido</span>` : '';
+  return `<details class="plan-ex ${x.liga?'linked':''}" data-plan-ex="${i}" ${planState.openExercise===i || (planState.openExercise===undefined && i===0) || !x.e ? 'open':''}><summary class="plan-ex-summary"><span class="plan-ex-number">${i+1}</span><span><b>${esc(x.e||'Escolher exercício')}</b><small>${x.liga?'Ligado ao anterior · ':''}${r.tipo==='corrida'?esc(x.dist||'Definir distância ou tempo'):(x.s||[]).length+' séries · '+esc(String(x.descanso??90))+' s de descanso'}</small>${progBadge}</span><span class="plan-ex-chevron" aria-hidden="true">⌄</span></summary><div class="plan-ex-body"><details class="plan-tools"><summary>Organizar exercício</summary><div class="planner-header"><label class="plan-check"><input type="checkbox" data-plan-scope="selection" data-x="${i}" ${planState.selected?.includes(i)?'checked':''}>Exercício ${i+1}</label><div class="planner-actions">${planButton('move-up','↑',attrs+' aria-label="Mover exercício para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover exercício para baixo"')}${planButton('duplicate-ex','Duplicar',attrs)}${planButton('copy-block','Copiar bloco para sessão',attrs)}${planButton('remove-ex','Remover',attrs)}</div></div></details>
+    <div class="planner-grid">${planButton('search-ex','Buscar / cadastrar na biblioteca',attrs)}${exInput('Exercício (busque ou digite)','e',x.e,'text','list="planExerciseList"')}${r.tipo==='corrida'?exInput('Distância ou tempo','dist',x.dist)+planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs):exInput('Descanso após este exercício (s)','descanso',x.descanso??90,'number','min="0" step="1"')}</div>
+    ${r.tipo==='corrida'?'':`${planButton('replace-ex','Trocar exercício',attrs)}${planReplacementHTML(i)}`}
+    ${r.tipo==='corrida'?'':`${i?`<label class="plan-check"><input type="checkbox" data-plan-scope="exercise" data-plan-field="liga" ${attrs} ${x.liga?'checked':''}>Ligar ao anterior (bi-set / tri-set)</label>`:''}${x.liga?'<p class="mu">Use 0 s nos primeiros exercícios e o descanso entre rodadas no último exercício do bloco.</p>':''}
+      ${(x.s||[]).map((s,si)=>{const a=attrs+` data-s="${si}"`;return `<div class="plan-series">${planSelect('Série '+(si+1),'series','t',s.t||'',['',['A','Aquecimento'],['T','Trabalho'],['D','Redução']],a)}${planField('Carga (kg)','series','kg',s.kg,'number',a+' min="0" step="0.5"')}${planField('Repetições / tempo','series','r',s.r,'text',a)}${planField('RPE alvo','series','rpe',s.rpe,'number',a+' min="1" max="10" step="0.5"')}${planField('RIR alvo','series','rir',s.rir,'number',a+' min="0" max="10" step="0.5"')}${planButton('remove-series','×',a+' aria-label="Remover série"')}</div>`;}).join('')}
+      <div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${planButton('repeat-series','Repetir primeira série',attrs)}</div>
+      <details class="plan-advanced"><summary>Opções avançadas <small>Vídeo, grupo muscular, progressão e alternativas</small></summary><div class="planner-grid">${exInput('Grupo principal','m',x.m||BANCO_EXER.find(b=>norm(b.n)===norm(x.e))?.m||'')}${exInput('Vídeo','v',x.v||'','url')}</div><details class="plan-note"><summary>Progressão de carga</summary><div class="planner-grid">${planSelect('Modo','progression','mode',x.progressao?.mode||'strict',[['strict','Estrita (topo da faixa + RPE máx)'],['auto','Automática (RPE ≤ 7 ou RIR ≥ 2)']],attrs)}${planSelect('Regra','progression','enabled',x.progressao?.enabled?'yes':'no',[['no','Sem sugestão'],['yes','Sugerir para revisão']],attrs)}${planField('Incremento (kg)','progression','incremento',x.progressao?.incremento??1,'number',attrs+' min="0.5" step="0.5"')}${planField('RPE máx (modo estrito)','progression','rpeMax',x.progressao?.rpeMax??8,'number',attrs+' min="1" max="10" step="0.5"')}</div><p class="mu"><b>Estrita:</b> exige topo da faixa de reps + RPE ≤ RPE máx. <b>Automática:</b> última série RPE ≤ 7 ou RIR ≥ 2. Aprovação por exercício.</p>${hasProgressionSuggestion?`<div class="plan-prog-preview" style="background:var(--pri-t);border:1px solid var(--pri);border-radius:8px;padding:8px;margin-top:8px"><b>Sugestão atual:</b> ${prog.reason} ${prog.values?`<br><b>Novas cargas:</b> ${prog.values.join(' / ')} kg ${planButton('progress-apply','Aplicar sugestão',`data-user="${esc(planState.student)}" data-id="${esc(String(r.id))}" data-x="${i}"`)}`:''}</div>`:''}</details>
+      <details class="plan-note"><summary>Alternativas autorizadas (${x.alternativas?.length||0})</summary><p class="mu">Cada alternativa tem nome e carga próprios. O aluno pode escolher antes de iniciar as séries.</p>${(x.alternativas||[]).map((a,ai)=>`<div class="planner-grid">${planField('Exercício alternativo','alternative','e',a.e,'text',attrs+` data-a="${ai}" list="planExerciseList"`)}${planField('Carga sugerida (kg)','alternative','kg',a.kg??0,'number',attrs+` data-a="${ai}" min="0" step="0.5"`)}${planButton('remove-alternative','Remover alternativa',attrs+` data-a="${ai}"`)}</div>`).join('')}${planButton('add-alternative','＋ Alternativa',attrs)}</details></details>`}
+    <details class="plan-tools"><summary>Orientação técnica${x.instrucao?' · preenchida':''}</summary><label class="sr-only">Orientação técnica</label><textarea aria-label="Orientação técnica" class="t" data-plan-scope="exercise" data-plan-field="instrucao" ${attrs}>${esc(x.instrucao||'')}</textarea></details>
+    ${old?`<details class="plan-note"><summary>Última execução · ${esc(previous.d)}</summary><p>${(old.s||[]).filter(serieFeita).map(s=>`${esc(String(s.kg||0))} kg × ${esc(String(s.rf??s.r))} · RPE ${esc(String(s.rpef||'—'))}`).join('<br>')}</p><p>${esc(old.nota||'Sem observações')}</p></details>`:''}
+  </div></details>`;
+}
 function planEditorHTML(){
   const s=planState;
   if(s.picker)return planPickerHTML();
@@ -339,16 +366,35 @@ function planProgression(u,x) {
   const done=last?.ex.find(e=>norm(e.e)===norm(x.e))?.s?.filter(s=>s.t!=='A')||[];
   const target=(x.s||[]).filter(s=>s.t!=='A');
   if(!target.length||done.length!==target.length||!done.every(serieFeita)) return {reason:'Faltam séries de trabalho concluídas na última sessão.'};
-  const ready=target.every((s,i)=>{
-    const match=String(s.r||'').trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
-    return match && planNum(done[i].rf)>=Number(match[2]||match[1]) && done[i].rpef!=='' && done[i].rpef!=null && planNum(done[i].rpef)>=1 && planNum(done[i].rpef)<=planNum(cfg.rpeMax) && planNum(done[i].kg)>0;
+
+  const mode = cfg.mode || 'strict';
+  const inc = planNum(cfg.incremento) || 1;
+
+  if (mode === 'auto') {
+    // Heurística simples: última série RPE ≤ 7 OU RIR ≥ 2
+    const lastSet = done[done.length - 1];
+    const lastRpe = planNum(lastSet?.rpef);
+    const lastRir = planNum(lastSet?.rirf);
+    const rpeOk = lastRpe >= 1 && lastRpe <= 7;
+    const rirOk = lastRir >= 2;
+    if (!rpeOk && !rirOk) {
+      return {reason:`Última série: RPE ${lastRpe||'—'} / RIR ${lastRir||'—'} → precisa RPE ≤ 7 ou RIR ≥ 2 para progredir.`};
+    }
+    const values = done.map(st => Math.round((planNum(st.kg) + inc) * 100) / 100);
+    if (target.every((st,i) => planNum(st.kg) >= values[i])) return {reason:'A sugestão desta sessão já foi aplicada.'};
+    return {values, reason:`Última série RPE ${lastRpe} / RIR ${lastRir} → pronto para +${inc} kg.`};
+  }
+
+  // Modo strict (original): topo da faixa + RPE ≤ rpeMax
+  const ready = target.every((s,i) => {
+    const match = String(s.r||'').trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    return match && planNum(done[i].rf) >= Number(match[2]||match[1]) && done[i].rpef!=='' && done[i].rpef!=null && planNum(done[i].rpef) >= 1 && planNum(done[i].rpef) <= planNum(cfg.rpeMax) && planNum(done[i].kg) > 0;
   });
-  if(!ready) return {reason:'A última sessão ainda não atingiu todas as metas de repetições e RPE.'};
-  const inc=planNum(cfg.incremento);
-  if(!(inc>0)) return {reason:'Configure um incremento válido.'};
-  const values=done.map(st=>Math.round((planNum(st.kg)+inc)*100)/100);
-  if(target.every((st,i)=>planNum(st.kg)>=values[i])) return {reason:'A sugestão desta sessão já foi aplicada.'};
-  return {values,reason:'Todas as séries concluídas no topo da faixa, com RPE dentro do limite; incremento de '+inc+' kg.'};
+  if (!ready) return {reason:'A última sessão ainda não atingiu todas as metas de repetições e RPE.'};
+  if (!(inc > 0)) return {reason:'Configure um incremento válido.'};
+  const values = done.map(st => Math.round((planNum(st.kg) + inc) * 100) / 100);
+  if (target.every((st,i) => planNum(st.kg) >= values[i])) return {reason:'A sugestão desta sessão já foi aplicada.'};
+  return {values, reason:'Todas as séries concluídas no topo da faixa, com RPE dentro do limite; incremento de ' + inc + ' kg.'};
 }
 function planProgressionHTML(u,r) {
   if(r.tipo==='corrida') return '';
@@ -412,7 +458,12 @@ function planHandleInput(event) {
     if(field==='e'&&event.type==='change'){const found=BANCO_EXER.find(b=>norm(b.n)===norm(value));if(found){x.m=found.m;x.v=found.v||'';}}
   } else if(scope==='series') x.s[Number(el.dataset.s)][field]=value;
   else if(scope==='alternative') x.alternativas[Number(el.dataset.a)][field]=value;
-  else if(scope==='progression'){x.progressao||={incremento:1,rpeMax:8};x.progressao[field]=field==='enabled'?value==='yes':value;}
+  else if(scope==='progression'){
+    x.progressao||={incremento:1,rpeMax:8,mode:'strict'};
+    if(field==='enabled') x.progressao[field]=value==='yes';
+    else if(field==='mode') x.progressao[field]=value;
+    else x.progressao[field]=planNum(value);
+  }
   else if(scope==='selection'){const set=new Set(planState.selected);value?set.add(Number(el.dataset.x)):set.delete(Number(el.dataset.x));planState.selected=[...set];}
   else if(scope==='batch')planState[field==='rest'?'batchRest':'batchRpe']=value;
   planState.review=false;planSaveDraft();
@@ -500,6 +551,15 @@ async function planAction(action,d={}) {
     let i=0;x.s.forEach(st=>{if(st.t!=='A')st.kg=p.values[i++];});next.ex=clone(next.semanas[0].ex);
     const payload={...store.get('rotinas')[d.user],rt:rts(d.user).map(r=>String(r.id)===d.id?planWithVersion(next,old):r)};
     planBusy=true;try{if(await savePartial('rotinas',d.user,payload))store.get('rotinas')[d.user]=payload;}finally{planBusy=false;}planRender();return;
+  }
+  if(action==='progress-apply') {
+    const s=planState; if(!s||!s.student) return;
+    const m=planCurrentModel(), r=planCurrentRoutine(), ex=planExercises();
+    const x=ex[Number(d.x)]; if(!x) return;
+    const p=planProgression(s.student,x); if(!p.values){mostrarAviso(p.reason);return;}
+    let idx=0; x.s.forEach(st=>{if(st.t!=='A')st.kg=p.values[idx++];});
+    planSaveDraft(); planRender();
+    mostrarAviso('Sugestão aplicada ao rascunho. Salve para confirmar.'); return;
   }
   const s=planState;if(!s)return;
   if(action==='prepare-apply') {
