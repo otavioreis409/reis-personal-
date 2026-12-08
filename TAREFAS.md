@@ -3,14 +3,14 @@
 ## Em andamento
 
 - [ ] Sprint 3: Acessibilidade & Design System (WCAG AA, Focus Visible, Touch Targets, ARIA, Screen Reader, Empty States, Design Tokens, Stylelint CI)
-- [ ] Sprint 4 (restante): Service Worker + PWA Install, publicar a correção de Supabase Realtime e validar coach/aluno em duas sessões, Sentry em produção, Playwright E2E completo no CI
+- [ ] Sprint 4 (restante): Service Worker + PWA Install, validar Realtime entre coach/aluno em duas sessões, Sentry em produção, Playwright E2E completo no CI
 - [ ] Sprint 2 (restante): 2.5 Histórico Cargas (Bottom Sheet), 2.6 Compartilhamento PDF/Link, 2.7 Notificação Local, 2.8 Modo Foco Fullscreen
 - [ ] Retomar as pendências listadas em `CODEX.md` quando houver uma tarefa de produto.
 
 ## Próximas
 
 - [ ] Conferir a configuração local do Supabase antes de executar fluxos autenticados.
-- [ ] Publicar o código Realtime corrigido e fazer o teste autenticado em duas sessões (coach + aluno).
+- [ ] Concluir o teste autenticado em duas sessões (coach + aluno), confirmando chat e treino ao vivo.
 - [ ] Confirmar no Supabase remoto os dados projetados para o Ranking antes de ampliar ou alterar migrations.
 - [ ] 2.5: Histórico de Cargas (Bottom Sheet) no treino ativo.
 - [ ] 2.6: Compartilhamento PDF/Link público temporário.
@@ -48,3 +48,4 @@
 - [x] Cobrir troca, preservação do modelo e persistência de substituições reutilizáveis com testes automatizados (25/25).
 - [x] Verificar suíte automatizada (22/22), enviar os polimentos e correção para GitHub (`65ff60f`) e confirmar deploy de produção READY no Vercel.
 - [x] Corrigir as assinaturas Realtime do app monolítico; sincronizar treino ativo com persistência local, recuperação após reconexão e exibição no painel do treinador. Aplicar migrations `20261208073454`, `20261208073718` e `20261208074218` no Supabase, habilitar a publicação do evento mínimo e limitar RLS ao aluno/treinador atualmente vinculado. Suíte: 27/27.
+- [x] Corrigir HTTP 400 do chat causado por variável PL/pgSQL ambígua em `reis_publish_realtime_event`; aplicar migration `20261208113900` e validar envio autenticado em transação revertida, sem persistir mensagem de teste.
