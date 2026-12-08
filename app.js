@@ -1996,8 +1996,12 @@ async function prepararShare(){
     <p class="mu" style="margin-bottom:10px">Imagem pronta para Instagram e WhatsApp</p>
     <div class="seg" style="width:max-content;margin:0 auto 12px"><button class="${on('story')}" onclick="trocarFormatoShare('story')">Story 9:16</button><button class="${on('feed')}" onclick="trocarFormatoShare('feed')">Feed 4:5</button></div>
     <img src="${shareCtx.url}" alt="Prévia do treino" style="max-width:100%;max-height:50vh;border-radius:16px;border:1px solid var(--ln)">
-    <button class="btn t" style="margin-top:14px" onclick="enviarShare()">Compartilhar / Salvar imagem</button>
-    <button class="btn g" style="margin-top:8px" onclick="fecharShare()">Fechar</button>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+      <button class="btn t" onclick="enviarShare()">📸 Compartilhar / Salvar imagem</button>
+      <button class="btn g" onclick="gerarPDFTreino()">📄 Gerar PDF</button>
+      <button class="btn g" onclick="gerarLinkPublico()">🔗 Gerar link público</button>
+      <button class="btn g" style="margin-top:8px" onclick="fecharShare()">Fechar</button>
+    </div>
   </div>`;
   modal.hidden = false;
 }
@@ -2008,6 +2012,117 @@ function abrirCompartilhar(w){
 }
 function trocarFormatoShare(f){ shareCtx.formato = f; prepararShare().catch(() => {}); }
 function fecharShare(){ $('modalCheckin').hidden = true; if(shareCtx.url){ URL.revokeObjectURL(shareCtx.url); shareCtx.url = ''; } }
+
+async function gerarPDFTreino(){
+  const w = shareCtx.w;
+  if(!w) return;
+  const modal = $('modalCheckin');
+  modal.innerHTML = `<div class="modal-box" style="text-align:center">
+    <h3 style="color:var(--pri);margin-bottom:4px">📄 Gerando PDF...</h3>
+    <p class="mu" style="margin-bottom:16px">Aguarde enquanto geramos o PDF do seu treino.</p>
+    <div class="spell-spinner" aria-hidden="true">${Array.from({length:12},(_,i)=>'<i style="--i:'+i+'"></i>').join('')}</div>
+  </div>`;
+  modal.hidden = false;
+  
+  try{
+    const { html2pdf } = await import('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
+    const elemento = document.createElement('div');
+    elemento.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;padding:40px;background:white;color:black;font-family:Arial,sans-serif';
+    elemento.innerHTML = gerarHTMLParaPDF(shareCtx.w);
+    document.body.appendChild(elemento);
+    
+    await html2pdf().set({
+      margin: 20,
+      filename: 'treino-' + (shareCtx.w.d || hoje()) + '.pdf',
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    }).from(elemento).save();
+    
+    document.body.removeChild(elemento);
+    $('modalCheckin').hidden = true;
+    mostrarAviso('PDF gerado com sucesso!');
+  }catch(e){
+    console.error('Erro ao gerar PDF:', e);
+    alert('Erro ao gerar PDF: ' + e.message);
+    $('modalCheckin').hidden = true;
+  }
+}
+
+function gerarHTMLParaPDF(w){
+  const isRun = w.tipo === 'corrida';
+  const hojeStr = w.d || hoje();
+  let html = `<div style="font-family:Arial,sans-serif;max-width:800px;margin:0 auto;padding:20px;color:#333">
+    <div style="text-align:center;border-bottom:3px solid #FFD000;padding-bottom:20px;margin-bottom:30px">
+      <h1 style="margin:0;font-size:2.5rem;color:#111">${esc(w.n)}</h1>
+      <p style="margin:10px 0 0;font-size:1.1rem;color:#666">${esc(w.diaSemana)} · ${dtFull(w.d)}</p>
+      ${w.instrucao ? '<p style="margin:10px 0 0;font-size:0.9rem;color:#888">'+esc(w.instrucao)+'</p>' : ''}
+    </div>`;
+  
+  if(isRun){
+    w.ex.forEach(x => {
+      html += `<div style="margin-bottom:20px;padding:15px;border:1px solid #eee;border-radius:8px">
+        <h3 style="margin:0 0 10px;color:#333">${esc(x.e)}</h3>
+        <p style="margin:5px 0;color:#666"><b>Distância/Tempo:</b> ${esc(x.dist||'—')} · <b>Zona:</b> ${esc(x.zona||'Z2')}</p>
+        <p style="margin:5px 0;color:#666"><b>Realizado:</b> ${esc(x.realizado||'Não informado')}</p>
+      </div>`;
+    });
+  }else{
+    w.ex.forEach(x => {
+      if(!x.s || !x.s.length) return;
+      html += `<div style="margin-bottom:20px;padding:15px;border:1px solid #eee;border-radius:8px">
+        <h3 style="margin:0 0 10px;color:#333">${esc(x.e)}</h3>
+        <p style="margin:5px 0;color:#666"><b>Descanso:</b> ${x.descanso||90}s ${x.liga ? '· Em bloco (Bi-set/Tri-set)' : ''}</p>
+        <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:0.9rem">
+          <thead><tr style="background:#f5f5f5"><th style="padding:8px;border:1px solid #ddd;text-align:left">Série</th><th style="padding:8px;border:1px solid #ddd;text-align:center">Carga (kg)</th><th style="padding:8px;border:1px solid #ddd;text-align:center">Reps</th><th style="padding:8px;border:1px solid #ddd;text-align:center">RPE</th><th style="padding:8px;border:1px solid #ddd;text-align:center">RIR</th></tr></thead>
+          <tbody>`;
+      (x.s || []).forEach((s, si) => {
+        const tipo = s.t === 'A' ? ' (Aquecimento)' : s.t === 'D' ? ' (Drop)' : '';
+        html += `<tr><td style="padding:8px;border:1px solid #ddd">${si+1}${tipo}</td><td style="padding:8px;border:1px solid #ddd;text-align:center">${s.kg||0} kg</td><td style="padding:8px;border:1px solid #ddd;text-align:center">${esc(s.r||'—')}</td><td style="padding:8px;border:1px solid #ddd;text-align:center">${esc(s.rpe||'—')}</td><td style="padding:8px;border:1px solid #ddd;text-align:center">${esc(s.rir||'—')}</td></tr>`;
+      });
+      html += `</tbody></table></div>`;
+    });
+  }
+  
+  html += `<div style="margin-top:30px;padding-top:20px;border-top:1px solid #eee;text-align:center;color:#999;font-size:0.8rem">
+    Gerado por Reis Personal em ${dtFull(hoje())} · ${esc(w.n)}
+  </div></div>`;
+  return html;
+}
+
+async function gerarLinkPublico(){
+  const w = shareCtx.w;
+  if(!w) return;
+  const modal = $('modalCheckin');
+  modal.innerHTML = `<div class="modal-box" style="text-align:center">
+    <h3 style="color:var(--pri);margin-bottom:4px">🔗 Gerando link público...</h3>
+    <p class="mu" style="margin-bottom:16px">Criando link temporário para compartilhar seu treino.</p>
+    <div class="spell-spinner" aria-hidden="true">${Array.from({length:12},(_,i)=>'<i style="--i:'+i+'"></i>').join('')}</div>
+  </div>`;
+  modal.hidden = false;
+  
+  try{
+    const payload = { treino: w, criadoEm: Date.now(), expiraEm: Date.now() + 7*24*60*60*1000 };
+    const { data, error } = await supabase.functions.invoke('criar-link-treino', { body: payload });
+    if(error) throw error;
+    const link = data.link || `${location.origin}/treino.html?id=${data.id}`;
+    
+    modal.innerHTML = `<div class="modal-box" style="text-align:center">
+      <h3 style="color:var(--ok);margin-bottom:4px">✅ Link criado!</h3>
+      <p class="mu" style="margin-bottom:12px">Válido por 7 dias.</p>
+      <input class="t" value="${link}" readonly style="margin-bottom:12px;text-align:center" onclick="this.select()">
+      <div style="display:flex;gap:8px;justify-content:center">
+        <button class="btn t" onclick="navigator.clipboard.writeText('${link}');mostrarAviso('Link copiado!')">📋 Copiar</button>
+        <button class="btn g" onclick="navigator.share({title:'Meu treino',text:'Confira meu treino:',url:'${link}'})">📤 Compartilhar</button>
+        <button class="btn g" onclick="$('modalCheckin').hidden=true">Fechar</button>
+      </div>
+    </div>`;
+  }catch(e){
+    console.error('Erro ao gerar link:', e);
+    alert('Erro ao gerar link: ' + e.message);
+    $('modalCheckin').hidden = true;
+  }
+}
 async function enviarShare(){
   if(!shareCtx.blob) return;
   const nome = 'treino-' + (shareCtx.w.d || hoje()) + '.png';
