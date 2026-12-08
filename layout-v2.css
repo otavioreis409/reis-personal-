@@ -587,3 +587,35 @@ body #app #w .workout-ex-notes-fields input{margin:0!important}
 }
 .bs-set span:first-child { font-weight: 600; color: var(--tx); }
 .bs-set .mu { font-size: 0.75rem; }
+
+/* Modo Foco Fullscreen (Sprint 2.8) */
+#w.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--bg);
+  overflow-y: auto;
+  padding-bottom: 100px;
+}
+body.treino-fullscreen {
+  overflow: hidden;
+}
+#w.fullscreen .wt {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--ln);
+  z-index: 10;
+  box-shadow: var(--sh);
+}
+#w.fullscreen .wt .btn.s.g[onclick*="toggleFullscreenTreino"] {
+  background: var(--pri);
+  color: var(--on-pri);
+}
+#w.fullscreen main {
+  padding-top: 80px;
+}
+@media (max-width: 600px) {
+  #w.fullscreen .wt-title { font-size: 1.2rem; }
+  #w.fullscreen .wt-timer { font-size: 1.5rem; }
+}

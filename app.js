@@ -2175,6 +2175,21 @@ function fecharHistoricoExercicio(){
   modal.hidden = true;
 }
 
+function toggleFullscreenTreino(){
+  const wEl = $('w');
+  if(!wEl) return;
+  
+  if(wEl.classList.contains('fullscreen')){
+    wEl.classList.remove('fullscreen');
+    document.body.classList.remove('treino-fullscreen');
+    document.exitFullscreen?.catch(()=>{});
+  }else{
+    wEl.classList.add('fullscreen');
+    document.body.classList.add('treino-fullscreen');
+    wEl.requestFullscreen?.catch(()=>{});
+  }
+}
+
 /* Agrupa exercícios em blocos (liga=true gruda no anterior, máx. 3). Fichas antigas (grupo) continuam funcionando. */
 function montarBlocos(ex){
   const MAX_BLOCO = 3;
@@ -2306,7 +2321,7 @@ function renderW(){
   const isRun = w.tipo === 'corrida';
   const _tot = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).length,0), _ok = isRun ? 0 : w.ex.reduce((n,x)=>n+(x.s||[]).filter(s=>s.done).length,0);
   const serieTxt = _tot ? ' · ' + _ok + '/' + _tot + ' séries' : '';
-  let h = `<div class="wt"><button class="x" onclick="voltarDoTreino()" aria-label="Voltar para a tela inicial" style="padding:6px 8px 6px 0">‹ Voltar</button><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento${serieTxt}</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
+  let h = `<div class="wt"><button class="x" onclick="voltarDoTreino()" aria-label="Voltar para a tela inicial" style="padding:6px 8px 6px 0">‹ Voltar</button><div style="display:flex; align-items:center; gap:12px"><div><div class="mu" style="font-size:0.75rem">Sessão em Andamento${serieTxt}</div><div class="wt-title">${esc(w.n)}</div></div></div><div class="wt-right"><button class="btn s g" onclick="toggleFullscreenTreino()" aria-label="Modo foco (tela cheia)" title="Modo foco" style="padding:6px 10px;font-size:0.85rem">⛶</button><div class="wt-timer" id="wt-t">${mmss(durAtual())}</div></div></div>`;
 
   h += `<details class="rest-settings"><summary>Alertas do descanso</summary><div><button class="btn s g" id="btnSom" aria-pressed="${somOn}" onclick="alternarSom()">${somOn?'Som ligado':'Som desligado'}</button><button class="btn s g" id="btnVibracao" aria-pressed="${vibracaoOn}" onclick="alternarVibracao()" ${typeof navigator.vibrate!=='function'?'disabled':''}>${vibracaoOn?'Vibração ligada':'Vibração desligada'}</button></div><p class="mu">Som e vibração dependem do aparelho e podem não funcionar com a tela bloqueada.${typeof navigator.vibrate!=='function'?' Este navegador não oferece vibração.':''}</p></details>`;
   if(rest > 0){
