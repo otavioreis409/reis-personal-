@@ -10,7 +10,7 @@
 ## Próximas
 
 - [ ] Conferir a configuração local do Supabase antes de executar fluxos autenticados.
-- [ ] Após publicar a correção do painel, concluir o teste autenticado em duas sessões (coach + aluno), confirmando chat e treino ao vivo.
+- [ ] Retestar o painel do coach após `ef4f60d` e concluir o teste autenticado em duas sessões (coach + aluno), confirmando chat e treino ao vivo.
 - [ ] Confirmar no Supabase remoto os dados projetados para o Ranking antes de ampliar ou alterar migrations.
 - [ ] 2.5: Histórico de Cargas (Bottom Sheet) no treino ativo.
 - [ ] 2.6: Compartilhamento PDF/Link público temporário.
@@ -19,7 +19,7 @@
 
 ## Concluídas
 
-- [x] Corrigir localmente o reset do painel do coach após enviar chat: atualizar somente mensagens e avisos preserva a lista carregada por `reis_get_students()`. Sintaxe e suíte: 27/27; falta publicar e validar em duas sessões.
+- [x] Corrigir o reset do painel do coach após enviar chat: atualizar somente mensagens e avisos preserva a lista carregada por `reis_get_students()`. Publicado em `ef4f60d`, Vercel READY; sintaxe e suíte: 27/27. Falta validar em duas sessões.
 - [x] **Sprint 4.1**: Modularização ES Modules completa (`src/` com store, planner, features, offline, realtime, monitoring, ui, utils). Entry point `src/main.js` com importmap.
 - [x] **Sprint 2 (parte 2)**: RPE/RIR por série (2.2), renderers aluno/treinador em `src/features/`, planner completo em `src/planner/index.js`, app-helpers em `src/utils/app-helpers.js`. Testes 27/27.
 - [x] **Sprint 1**: Design Tokens (`tokens.json`), WCAG AA (`--mu: #B8B8C0`), Focus Visible completo, Touch Targets ≥44px, `clamp()` tipografia, Empty States ilustrados, Consistência Cards, Reduce Motion, Stylelint configurado.

@@ -6,9 +6,9 @@ Aplicativo web de treinamento para treinador e alunos. O código atual veio do r
 
 ## Estado atual
 
-- **Produção (monolítico)**: `app.js` + `training-planner.js` no Vercel no commit `a1b262b` (2026-12-08).
+- **Produção (monolítico)**: `app.js` + `training-planner.js` no Vercel. A correção do estado do chat do coach está publicada no commit `ef4f60d` (2026-12-08).
 - **Modular (`src/`)**: Em desenvolvimento, **não em produção**. ES Modules com importmap, store reativo, features separadas.
-- **Realtime Supabase**: migrations `20261208073454`, `20261208073718`, `20261208074218` e `20261208113900` aplicadas. Corrigidos o HTTP 400 do chat e, localmente, o reset da lista de alunos após envio pelo coach. O ajuste local passou na suíte (27/27) e ainda precisa ser publicado; falta validar chat e treino ao vivo entre duas sessões.
+- **Realtime Supabase**: migrations `20261208073454`, `20261208073718`, `20261208074218` e `20261208113900` aplicadas. Corrigidos o HTTP 400 do chat e o reset da lista após envio pelo coach. A correção está publicada em `ef4f60d`; falta retestar no celular e validar treino ao vivo entre duas sessões.
 - **Testes**: 27/27 passando (training-planner, student-progress, share-image, catalogo-5-dias); `node --check app.js` passa.
 - **Polimentos publicados**: busca no seletor de alunos, prioridade visual para "Adaptar", foco de teclado em "Iniciar treino", remoção de rótulos redundantes, pareamento seguro de sessões e troca reutilizável de exercícios no editor do treinador.
 - **Suíte automatizada**: 27/27. Busca de equipamento/movimento usa texto do nome, pois o catálogo não tem esses campos estruturados.
