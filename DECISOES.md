@@ -2,6 +2,12 @@
 
 Registro do **porquê** das escolhas. Mais recente no topo.
 
+## 2026-12-08 — Restaurar a entrada completa do app
+
+- **Motivo:** no celular, o HTML e a navegação apareciam, mas o conteúdo do aluno ficava vazio. `src/main.js` ainda tinha renderizadores provisórios, incluindo `renderStudentView()` sem implementação.
+- **Escolha:** voltar a carregar `training-planner.js` e `app.js` pela página principal, que contêm os fluxos completos atuais. A migração modular não deve substituir a entrada de produção até implementar todas as telas e fluxos.
+- **Validação:** a tela de login voltou a renderizar em servidor HTTP local com largura móvel; console sem erros. Nenhuma migration Supabase é necessária.
+
 ## 2026-12-07 — Trocas reutilizáveis no editor de treinos
 
 - **Motivo:** acelerar a adaptação de fichas sem alterar a prescrição nem o modelo original.

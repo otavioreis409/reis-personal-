@@ -2,6 +2,7 @@
 
 ## Em andamento
 
+- [ ] Publicar e confirmar o hotfix que restaura a aplicação completa no celular.
 - [ ] Retomar as pendências listadas em `CODEX.md` quando houver uma tarefa de produto.
 
 ## Próximas
@@ -10,6 +11,8 @@
 - [ ] Confirmar no Supabase remoto os dados projetados para o Ranking antes de ampliar ou alterar migrations.
 
 ## Concluídas
+
+- [x] Corrigir a tela vazia no modo aluno restaurando a entrada completa do app; validar manualmente em servidor HTTP local com viewport móvel.
 
 - [x] Melhorar a imagem compartilhada em Story e Feed, cobrir a seleção de destaques nos testes (27/27), enviar o commit `1afd6d8` e confirmar deploy READY e HTTP 200 na URL pública.
 - [x] Importação do repositório `otavioreis409/reis-personal-` para esta pasta.

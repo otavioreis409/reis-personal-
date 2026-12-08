@@ -1,5 +1,9 @@
 # Changelog — App personal trainer
 
+## 2026-12-08
+
+- Corrigida a tela vazia do aluno ao remover a entrada modular provisória e restaurar o carregamento de `training-planner.js` e `app.js`. Verificação manual local em `http://localhost:3000`, viewport móvel: login e navegação renderizados, sem erros no console. Sem alteração no Supabase; publicação pendente.
+
 ## 2026-12-07
 
 - Imagem compartilhada do treino ganhou hierarquia mais clara para volume, duração e métricas, com até três destaques de exercícios ou resultados de corrida registrados; identidade Reis Personal e formatos Story/Feed foram preservados. Suíte: 27/27. Commit `1afd6d8` enviado; deploy Vercel READY e URL pública respondeu HTTP 200.
