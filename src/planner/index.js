@@ -14,7 +14,7 @@ import { mostrarAviso } from '../ui/modals.js';
 import { rts, hist, cms } from '../store/index.js';
 import { savePartial, savePartialDelete, montarBanco, linkDaBiblioteca, salvarNaBiblioteca, sincronizarLinks } from '../supabase/client.js';
 import { idTemplateCatalogo, templateDoCatalogo, obterTemplate, registrarModeloRecente } from '../utils/app-helpers.js';
-import { montarBlocos, antSeriesDe, planStudentExtras, montarFichaHTML, abrirBuscaExercicios } from '../utils/app-helpers.js';
+import { montarBlocos, antSeriesDe, montarFichaHTML, abrirBuscaExercicios } from '../utils/app-helpers.js';
 import { saveActiveWorkout } from '../offline/index.js';
 
 // ============================================
@@ -582,6 +582,6 @@ function planOpenModel(id, duplicate=false) {
 
 export { 
   planLibraryHTML, planEditorHTML, planReviewHTML, planCommit,
-  planOpenRoutine, planOpenModel, planRender, planRender,
+  planOpenRoutine, planOpenModel, planRender,
   planCurrentModel, planCurrentRoutine, planExercises
 };

@@ -5,19 +5,33 @@
   "type": "module",
   "scripts": {
     "test": "node tests/training-planner.test.cjs && node tests/student-progress.test.cjs && node tests/share-image.test.cjs && node tests/catalogo-5-dias.test.cjs",
+    "test:watch": "node --watch tests/training-planner.test.cjs",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:debug": "playwright test --debug",
     "serve": "npx serve . -p 3000",
     "dev": "npx serve . -p 3000",
-    "lint": "echo 'No linter configured'"
+    "lint:css": "stylelint \"**/*.css\"",
+    "lint:css:fix": "stylelint \"**/*.css\" --fix",
+    "lint:js": "echo 'No JS linter configured yet'",
+    "prepare": "playwright install chromium",
+    "clean": "rm -rf node_modules playwright-report test-results && npm cache clean --force"
   },
   "devDependencies": {
     "@playwright/test": "^1.40.0",
-    "playwright": "^1.40.0"
+    "playwright": "^1.40.0",
+    "stylelint": "^16.0.0",
+    "stylelint-config-standard": "^36.0.0",
+    "stylelint-config-recess-order": "^5.0.0"
   },
   "dependencies": {},
   "engines": {
     "node": ">=18.0.0"
-  }
+  },
+  "browserslist": [
+    "last 2 versions",
+    "not dead",
+    "not op_mini all"
+  ]
 }
