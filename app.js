@@ -44,7 +44,7 @@ const hoje=(t=Date.now())=>{const d=new Date(t);return new Date(d-d.getTimezoneO
 const mesAt=()=>hoje().slice(0,7);
 const repsDe=s=>parseFloat(s.rf!==undefined&&s.rf!==''?s.rf:(s.r||0))||0;
 const volW=w=>w.ex.reduce((t,x)=>t+work(x.s).reduce((b,s)=>b+(s.kg||0)*repsDe(s),0),0);
-const novaSerie=()=>({kg:0,r:'10',rpe:''});
+const novaSerie=()=>({kg:0,r:'10',rpe:'',rir:''});
 const novoEx=()=>({e:'',v:'',liga:false,descanso:90,s:[novaSerie(),novaSerie(),novaSerie()]});
 const novoExRun=(e='',dist='',zona='Z2')=>({e,dist,zona});
 const pagou=(u,m)=>Boolean(D.financeiro&&D.financeiro[u]&&D.financeiro[u][m]);
@@ -2090,6 +2090,7 @@ function serieRowHTML(xi, si, descansoSeg, antS){
           <label class="sf"><span>Kg</span><input type="number" inputmode="decimal" step="0.5" value="${kgV}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></label>
           <label class="sf"><span>${ehTempo ? '⏱ Tempo' : 'Reps'}</span><input type="text" inputmode="${ehTempo ? 'text' : 'numeric'}" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
           <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:'')}" placeholder="${esc(s.rpe||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
+          <label class="sf"><span>RIR</span><input type="text" inputmode="numeric" value="${esc(s.rirf!==undefined?s.rirf:'')}" placeholder="${esc(s.rir||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rirf=this.value;saveActiveWorkout()"></label>
           <button class="ck" aria-pressed="${s.done ? 'true' : 'false'}" aria-label="${s.done ? 'Série concluída' : 'Concluir série'}" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
           ${metaTxt ? `<div class="sr-meta">${metaTxt}</div>` : ''}
           ${timerHTML}

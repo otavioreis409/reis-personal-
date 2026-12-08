@@ -9,13 +9,50 @@ import { mostrarAviso, abrirModal, fecharTodosModais, spellSpinnerHTML } from '.
 import { $, delegate, toast } from './utils/dom.js';
 import { esc, norm, slugify } from './utils/format.js';
 import { hoje, mesAt } from './utils/date.js';
-import { planLibraryHTML } from './planner/index.js';
+import { 
+  planLibraryHTML, 
+  renderStudentView, 
+  renderW,
+  toggleSerieDone,
+  toggleSerieTipo,
+  iniciarExTimer,
+  pararExTimer,
+  resetExTimer,
+  serieRowHTML,
+  planStudentExtras,
+  montarBlocos,
+  antSeriesDe,
+  planStudentExtras
+} from './features/student/renderers.js';
+import { 
+  renderCoachView, 
+  renderDashboard, 
+  renderStudentsList, 
+  renderFinanceiro, 
+  renderRankingCoach, 
+  renderDados,
+  renderStudentProfile,
+  filtrarAlunosGrid,
+  filtrarAlunosGridPorStatus
+} from './features/coach/renderers.js';
 import { initOfflineDB, startAutoSync, saveActiveWorkoutOffline, getActiveWorkoutOffline } from './offline/index.js';
 import { initRealtimeSubscriptions, cleanupRealtime } from './realtime/index.js';
 import { initMonitoring } from './monitoring/index.js';
+import { 
+  montarFichaHTML, 
+  abrirBuscaExercicios, 
+  templateDoCatalogo, 
+  idTemplateCatalogo, 
+  obterTemplate, 
+  registrarModeloRecente,
+  atualizarTemplatesBusca,
+  baixarBackup,
+  restaurarBackup,
+  exportarDadosCSV
+} from './utils/app-helpers.js';
 
 // ============================================
-// Variáveis globais necessárias para compatibilidade
+// Variáveis globais para compatibilidade
 // (serão removidas gradualmente)
 // ============================================
 window.esc = esc;
@@ -69,7 +106,6 @@ async function init() {
     console.error('Erro na inicialização:', error);
     mostrarAviso('Erro ao carregar o app. Recarregue a página.');
   }
-  window.initApp = init; // Expor para uso pelo modal de login
 }
 
 // ============================================
@@ -136,7 +172,7 @@ function setupGlobalListeners() {
 }
 
 // ============================================
-// View Renderer (simplified)
+// View Renderer
 // ============================================
 function view() {
   const coachView = store.get('coachView');
@@ -206,54 +242,34 @@ function renderStudentView() {
   const tab = store.get('tab');
   // Render student tabs content
   // This would call specific render functions for each tab
+  renderStudentView();
 }
 
-function renderDashboard() {
-  // Simplified - would use the full dashboard HTML from app.js
-  return '<div>Dashboard do Treinador</div>';
-}
-
-function renderStudentsList() {
-  return '<div>Lista de Alunos</div>';
-}
-
-function renderFinanceiro() {
-  return '<div>Financeiro</div>';
-}
-
-function renderRankingCoach() {
-  return '<div>Ranking</div>';
-}
-
-function renderDados() {
-  return '<div>Dados</div>';
-}
-
-function renderStudentProfile(u) {
-  return '<div>Perfil do Aluno</div>';
-}
-
-function setupPlannerListeners() {
-  // Planner event delegation
-  delegate(document, '[data-plan]', 'click', async (e) => {
-    const action = e.target.dataset.plan;
-    // Handle planner actions
-  });
-}
-
-function setupCoachListeners() {
-  // Coach tab navigation
-  delegate(document, '[data-coach-tab]', 'click', (e) => {
-    actions.setCoachTab(e.target.dataset.coachTab);
-    view();
-  });
-  
-  // Open student profile
-  delegate(document, '[data-c="open"]', 'click', (e) => {
-    actions.setOpen(e.target.dataset.id);
-    view();
-  });
-}
+// ============================================
+// Global Helpers (for onclick handlers)
+// ============================================
+window.renderW = renderW;
+window.toggleSerieDone = toggleSerieDone;
+window.toggleSerieTipo = toggleSerieTipo;
+window.iniciarExTimer = iniciarExTimer;
+window.pararExTimer = pararExTimer;
+window.resetExTimer = resetExTimer;
+window.serieRowHTML = serieRowHTML;
+window.planStudentExtras = planStudentExtras;
+window.montarBlocos = montarBlocos;
+window.antSeriesDe = antSeriesDe;
+window.planStudentExtras = planStudentExtras;
+window.montarFichaHTML = montarFichaHTML;
+window.abrirBuscaExercicios = abrirBuscaExercicios;
+window.templateDoCatalogo = templateDoCatalogo;
+window.idTemplateCatalogo = idTemplateCatalogo;
+window.obterTemplate = obterTemplate;
+window.registrarModeloRecente = registrarModeloRecente;
+window.atualizarTemplatesBusca = atualizarTemplatesBusca;
+window.baixarBackup = baixarBackup;
+window.restaurarBackup = restaurarBackup;
+window.exportarDadosCSV = exportarDadosCSV;
+window.saveActiveWorkout = saveActiveWorkout;
 
 // ============================================
 // Export for debugging
