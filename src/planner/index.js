@@ -77,9 +77,12 @@ function planDraftList(student) {
 // ============================================
 function planLibraryHTML() {
   if(planState && ['model','apply','choose'].includes(planState.kind)) return planState.kind==='choose' ? planChooseHTML() : planEditorHTML();
-  return `<section class="planner"><div class="planner-header"><div><h2>Modelos e programas</h2><p class="mu">Organize suas sessões, adapte para cada aluno e revise antes de liberar.</p></div>${planButton('new-model','＋ Criar modelo ou programa')}</div>${planDraftList()}
-    <nav class="planner-tabs library-tabs" aria-label="Biblioteca de modelos">${[["mine","Meus modelos"],["favorites","Favoritos"],["catalog","Catálogo"]].map(([id,label])=>planButton("library-tab",label,`data-id="${id}" aria-pressed="${planFilters.source===id}"`)).join("")}</nav><p class="mu">${planFilters.source==='catalog'?'Modelos de referência. Salve uma cópia para personalizar na sua biblioteca.':planFilters.source==='favorites'?'Seus modelos marcados com estrela, reunidos aqui.':'Seus modelos salvos, prontos para editar ou adaptar para um aluno.'}</p>
-    <div class="planner-grid">${planField('Buscar nome, exercício ou pasta','filter','text',planFilters.text)}</div><details class="library-filters"><summary>Mais filtros</summary><div class="planner-grid">${planField('Pasta','filter','folder',planFilters.folder)}${planSelect('Objetivo','filter','objective',planFilters.objective,['','Geral','Hipertrofia','Força','Condicionamento'])}${planSelect('Nível','filter','level',planFilters.level,['','Iniciante','Intermediário','Avançado'])}${planSelect('Dias por semana','filter','days',planFilters.days,['',1,2,3,4,5,6,7])}${planSelect('Equipamento','filter','equipment',planFilters.equipment,['','Academia','Casa · peso corporal/elástico'])}</div></details>
+  return `<section class="planner"><div class="planner-header"><div><h2>Modelos e programas</h2><p class="mu">Seus modelos salvos. Catálogo tem referências para copiar.</p></div>${planButton('new-model','＋ Novo modelo',{primary:true})}</div>${planDraftList()}
+    <div class="library-toolbar">
+      <div class="library-tabs" role="tablist">${[["mine","Meus modelos"],["catalog","Catálogo"]].map(([id,label])=>planButton("library-tab",label,`data-id="${id}" aria-pressed="${planFilters.source===id}" role="tab"`)).join("")}</div>
+      <div class="library-search">${planField('Buscar','filter','text',planFilters.text,'search','placeholder="Nome, exercício, pasta..."')}</div>
+      <details class="library-filters"><summary>Filtros</summary><div class="planner-grid">${planSelect('Objetivo','filter','objective',planFilters.objective,['','Hipertrofia','Força','Condicionamento'])}${planSelect('Nível','filter','level',planFilters.level,['','Iniciante','Intermediário','Avançado'])}${planSelect('Dias/sem','filter','days',planFilters.days,['',1,2,3,4,5,6,7])}${planSelect('Equipamento','filter','equipment',planFilters.equipment,['','Academia','Casa'])}</div></details>
+    </div>
     <div id="planLibraryResults">${planLibraryCards()}</div></section>`;
 }
 function planLibraryCards() {
@@ -89,9 +92,9 @@ function planLibraryCards() {
   const entries=[...mine,...catalog].filter(({t,mine})=>{
     const ex=(t.rotinas||[t]).flatMap(r=>(r.semanas||[{ex:r.ex}]).flatMap(w=>w.ex||[]));
     const text=[t.n,t.resumo,t.pasta,t.objetivo,t.nivel,t.equipamentos,...ex.map(x=>x.e)].join(' ');
-    return (!f.text||norm(text).includes(norm(f.text)))&&(!f.folder||norm(t.pasta||'').includes(norm(f.folder)))&&(!f.favorite||t.favorito)&&(!f.objective||t.objetivo===f.objective)&&(!f.level||t.nivel===f.level)&&(!f.days||String(t.dias)===f.days)&&(!f.equipment||t.equipamentos===f.equipment)&&((f.source==='mine'&&mine)||(f.source==='favorites'&&mine&&t.favorito)||(f.source==='catalog'&&!mine));
+    return (!f.text||norm(text).includes(norm(f.text)))&&(!f.favorite||t.favorito)&&(!f.objective||t.objetivo===f.objective)&&(!f.level||t.nivel===f.level)&&(!f.days||String(t.dias)===f.days)&&(!f.equipment||t.equipamentos===f.equipment)&&((f.source==='mine'&&mine)||(f.source==='catalog'&&!mine));
   }).sort((a,b)=>Number(!!b.t.favorito)-Number(!!a.t.favorito));
-  return `<p class="mu">${entries.length} ${entries.length===1?'modelo':'modelos'}</p><div class="plan-list">${entries.map(({id,t,mine})=>`<article class="plan-card"><h3>${t.favorito?'★ ':''}${esc(t.n)}</h3><p class="mu">${esc(t.resumo||'Modelo de treino')}<br>${esc([t.pasta,t.objetivo,t.nivel,t.equipamentos,t.dias?t.dias+' dias/semana':''].filter(Boolean).join(' · '))}</p><p>${t.rotinas?.length||1} sessão(ões)</p><details><summary>Prévia completa</summary>${planPreview(planModel(t))}</details><div class="planner-actions">${planButton('apply-model','Adaptar sessão',`data-id="${esc(id)}"`)}${t.rotinas && t.rotinas.length > 1 ? planButton('apply-program','Aplicar programa completo',`data-id="${esc(id)}"`) : ''}${planButton(mine?'edit-model':'copy-model',mine?'Editar':'Salvar uma cópia',`data-id="${esc(id)}"`)}${mine?planButton('copy-model','Duplicar',`data-id="${esc(id)}"`)+planButton('favorite',t.favorito?'☆ Desfavoritar':'★ Favoritar',`data-id="${esc(id)}"`)+planButton('delete-model','Excluir',`data-id="${esc(id)}"`):''}</div></article>`).join('')||'<p class="plan-note">'+(f.source==='favorites'?'Você ainda não tem favoritos com estes filtros. Use ★ Favoritar em Meus modelos.':f.source==='mine'?'Nenhum modelo encontrado. Crie um modelo ou salve uma cópia do Catálogo.':'Nenhum modelo corresponde aos filtros.')+'</p>'}</div>`;
+  return `<p class="mu">${entries.length} ${entries.length===1?'modelo':'modelos'}</p><div class="plan-list">${entries.map(({id,t,mine})=>`<article class="plan-card"><header><h3>${t.favorito?'★ ':''}${esc(t.n)}</h3><span class="plan-card-meta">${esc([t.objetivo,t.nivel,t.equipamentos,t.dias?t.dias+' dias':''].filter(Boolean).join(' · '))}</span></header>${t.resumo?`<p class="plan-card-desc">${esc(t.resumo)}</p>`:''}<footer class="plan-card-actions">${planButton('apply-model','Adaptar',`data-id="${esc(id)}"`,{primary:true})}${t.rotinas && t.rotinas.length>1?planButton('apply-program','Aplicar programa',`data-id="${esc(id)}"`):''}<details class="plan-card-menu"><summary>Mais</summary>${planButton(mine?'edit-model':'copy-model',mine?'Editar':'Copiar para meus modelos',`data-id="${esc(id)}"`)}${mine?planButton('copy-model','Duplicar',`data-id="${esc(id)}"`)+planButton('favorite',t.favorito?'Desfavoritar':'Favoritar',`data-id="${esc(id)}"`)+planButton('delete-model','Excluir',`data-id="${esc(id)}"`,{danger:true}):''}</details></footer></article>`).join('')||'<p class="plan-empty">'+(f.source==='catalog'?'Nenhum modelo no catálogo com estes filtros.':'Nenhum modelo seu ainda. Crie um ou copie do Catálogo.')+'</p>'}</div>`;
 }
 function planStats(ex) {
   const groups={}; let warmup=0,workSets=0,seconds=0;
@@ -147,6 +150,36 @@ function planPickerHTML(){
 }
 function planSimpleExerciseHTML(x,i,r){
   const attrs=`data-x="${i}"`,series=x.s||[];
+  const hasAdvanced = x.descanso!==90 || x.v || x.m || (x.alternativas?.length||0) || x.instrucao || (x.progressao?.enabled) || (x.s?.some(s=>s.t&&s.t!=='T'));
+  const corridaHTML = `<div class="planner-grid">${planField('Distância/tempo','exercise','dist',x.dist||'','text',attrs)}${planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs)}</div>`;
+  const seriesHead = `<div class="simple-series-head" aria-hidden="true"><span>Série</span><span>kg</span><span>Reps</span><span>RPE</span><span></span></div>`;
+  const seriesRows = series.map((st,si)=>{const a=attrs+` data-s="${si}"`;return `<div class="simple-series-row"><span class="simple-series-number">${si+1}${st.t==='A'?' · A':st.t==='D'?' · D':''}</span>${planField('Carga','series','kg',st.kg,'number',a+' min="0" step="0.5"')}${planField('Reps','series','r',st.r,'text',a)}${planField('RPE','series','rpe',st.rpe,'number',a+' min="1" max="10" step="0.5"')}${planButton('remove-series','×',a+' aria-label="Remover série '+(si+1)+'"')}</div>`;}).join('');
+  const seriesActions = `<div class="simple-series-actions"><div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${series.length>1?planButton('repeat-series','Copiar 1ª',attrs):''}</div></div>`;
+  const musculacaoHTML = seriesHead + seriesRows + seriesActions;
+
+  let extrasHTML = '';
+  if(hasAdvanced){
+    const avancadas = [];
+    if(x.instrucao) avancadas.push(`<label class="full"><span>Instrução</span><textarea class="t" data-plan-scope="exercise" data-plan-field="instrucao" ${attrs} placeholder="Opcional">${esc(x.instrucao||'')}</textarea></label>`);
+    if((x.alternativas?.length||0) || x.progressao?.enabled){
+      let altHTML = '';
+      if(x.alternativas?.length){
+        altHTML += `<details><summary>Alternativas (${x.alternativas.length})</summary>` + x.alternativas.map((a,ai)=>`<div class="planner-grid"><input class="t" data-plan-scope="alternative" data-plan-field="e" ${attrs} data-a="${ai}" value="${esc(a.e)}" list="planExerciseList" placeholder="Exercício"><input class="t" data-plan-scope="alternative" data-plan-field="kg" ${attrs} data-a="${ai}" type="number" min="0" step="0.5" value="${esc(a.kg??0)}" placeholder="kg"><button class="btn s g" data-plan="remove-alternative" ${attrs} data-a="${ai}">Remover</button></div>`).join('') + `${planButton('add-alternative','＋ Alternativa',attrs)}</details>`;
+      }
+      if(x.progressao?.enabled){
+        altHTML += `<details><summary>Progressão</summary><div class="planner-grid">${planSelect('Modo','progression','mode',x.progressao.mode||'strict',[['strict','Estrita'],['auto','Automática (RPE≤7/RIR≥2)']],attrs)}${planSelect('Ativa','progression','enabled',x.progressao.enabled?'yes':'no',[['no','Não'],['yes','Sim']],attrs)}${planField('Incremento (kg)','progression','incremento',x.progressao.incremento??1,'number',attrs+' min="0.5" step="0.5"')}${planField('RPE máx','progression','rpeMax',x.progressao.rpeMax??8,'number',attrs+' min="1" max="10" step="0.5"')}</div></details>`;
+      }
+      if(altHTML) avancadas.push(`<details><summary>Avançadas</summary><div class="simple-extras-grid">${altHTML}</div></details>`);
+    }
+    extrasHTML = `<details class="simple-extras"><summary>Mais opções</summary><div class="simple-extras-grid">
+      ${planField('Descanso (s)','exercise','descanso',x.descanso??90,'number',attrs+' min="0" step="1"')}
+      ${planField('Vídeo','exercise','v',x.v||'','url',attrs)}
+      ${planField('Grupo muscular','exercise','m',x.m||BANCO_EXER.find(b=>norm(b.n)===norm(x.e))?.m||'','text',attrs)}
+      ${planSelect('Tipo padrão','series','t','',['',['T','Trabalho'],['A','Aquecimento'],['D','Redução']],attrs+' data-s="0"')}
+      ${avancadas.length?`<details class="simple-extras-nested"><summary>Avançadas</summary><div class="simple-extras-grid">${avancadas.join('')}</div></details>`:''}
+    </div></details>`;
+  }
+
   return `<article class="simple-ex ${x.liga?'linked':''}">
     <div class="simple-ex-heading"><span class="simple-number">${i+1}</span>
       <label class="simple-ex-name"><span class="sr-only">Exercício ${i+1}</span><input class="t" data-plan-scope="exercise" data-plan-field="e" ${attrs} value="${esc(x.e||'')}" placeholder="Nome do exercício" list="planExerciseList"></label>
@@ -154,14 +187,10 @@ function planSimpleExerciseHTML(x,i,r){
       ${r.tipo==='corrida'?'':planButton('replace-ex','Trocar',attrs+' aria-label="Trocar exercício '+(i+1)+'"')}
     </div>
     ${r.tipo==='corrida'?'':planReplacementHTML(i)}
-    <div class="simple-ex-toolbar"><span class="mu">${x.liga?'Ligado ao exercício anterior · ':''}${r.tipo==='corrida'?'Bloco de corrida':series.length+' séries'}</span><div>${planButton('move-up','↑',attrs+' aria-label="Mover exercício '+(i+1)+' para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover exercício '+(i+1)+' para baixo"')}${planButton('remove-ex','Remover',attrs)}</div></div>
-    ${r.tipo==='corrida'?`<div class="planner-grid">${planField('Distância ou tempo','exercise','dist',x.dist||'','text',attrs)}${planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs)}</div>`:`
-    <details class="plan-note"><summary>Preencher séries rapidamente</summary><p class="mu">Define repetições para todas as séries. Cargas, esforço e tipos existentes são mantidos; novas séries começam sem carga.</p><div class="planner-grid">${planField('Quantidade de séries','quick','count',planState.quick?.[i]?.count??series.length,'number',attrs+' min="1" max="30"')}${planField('Repetições ou tempo','quick','reps',planState.quick?.[i]?.reps??series[0]?.r??'10','text',attrs)}${planField('Descanso em segundos','quick','rest',planState.quick?.[i]?.rest??x.descanso??90,'number',attrs+' min="0"')}</div>${planButton('quick-series','Aplicar às séries',attrs)}</details>
-    <div class="simple-series-head" aria-hidden="true"><span>Série</span><span>Carga · kg</span><span>Reps / tempo</span><span>RPE</span><span></span></div>
-    ${series.map((st,si)=>{const a=attrs+` data-s="${si}"`;return `<div class="simple-series-row"><span class="simple-series-number">${si+1}${st.t==='A'?' · A':st.t==='D'?' · D':''}</span>${planField('Carga da série '+(si+1),'series','kg',st.kg,'number',a+' min="0" step="0.5"')}${planField('Repetições ou tempo da série '+(si+1),'series','r',st.r,'text',a)}${planField('RPE da série '+(si+1),'series','rpe',st.rpe,'number',a+' min="1" max="10" step="0.5"')}${planButton('remove-series','×',a+' aria-label="Remover série '+(si+1)+'"')}</div>`;}).join('')}
-    <div class="simple-series-actions"><div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${series.length>1?planButton('repeat-series','Copiar 1ª para as demais',attrs):''}</div>${planField('Descanso · segundos','exercise','descanso',x.descanso??90,'number',attrs+' min="0" step="1"')}</div>`}
-    <div data-history-x="${i}">${r.tipo==='corrida'?'':planLastExecutionHTML(x)}</div>
-    <label class="simple-note">Observação para o aluno<input class="t" data-plan-scope="exercise" data-plan-field="instrucao" ${attrs} value="${esc(x.instrucao||'')}" placeholder="Opcional"></label>
+    <div class="simple-ex-toolbar"><span class="mu">${x.liga?'Ligado ao anterior · ':''}${series.length} série${series.length>1?'s':''}</span><div>${planButton('move-up','↑',attrs+' aria-label="Mover para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover para baixo"')}${planButton('remove-ex','Remover',attrs)}</div></div>
+    ${r.tipo==='corrida'?corridaHTML:musculacaoHTML}
+    ${extrasHTML}
+    ${r.tipo==='corrida'?'':planLastExecutionHTML(x)}
   </article>`;
 }
 function planLastExecutionHTML(x) {
@@ -178,18 +207,75 @@ function planExerciseHTML(x,i,r) {
   const old=previous?.ex.find(e=>norm(e.e)===norm(x.e));
   const prog = planProgression(planState.student, x);
   const hasProgressionSuggestion = prog.values && prog.values.length > 0;
-  const progBadge = hasProgressionSuggestion ? `<span class="plan-prog-badge" style="background:var(--pri);color:white;padding:2px 8px;border-radius:999px;font-size:0.7rem;margin-left:8px">⬆ +${prog.values[0]-Math.round(prog.values[0]-1)} kg sugerido</span>` : '';
-  return `<details class="plan-ex ${x.liga?'linked':''}" data-plan-ex="${i}" ${planState.openExercise===i || (planState.openExercise===undefined && i===0) || !x.e ? 'open':''}><summary class="plan-ex-summary"><span class="plan-ex-number">${i+1}</span><span><b>${esc(x.e||'Escolher exercício')}</b><small>${x.liga?'Ligado ao anterior · ':''}${r.tipo==='corrida'?esc(x.dist||'Definir distância ou tempo'):(x.s||[]).length+' séries · '+esc(String(x.descanso??90))+' s de descanso'}</small>${progBadge}</span><span class="plan-ex-chevron" aria-hidden="true">⌄</span></summary><div class="plan-ex-body"><details class="plan-tools"><summary>Organizar exercício</summary><div class="planner-header"><label class="plan-check"><input type="checkbox" data-plan-scope="selection" data-x="${i}" ${planState.selected?.includes(i)?'checked':''}>Exercício ${i+1}</label><div class="planner-actions">${planButton('move-up','↑',attrs+' aria-label="Mover exercício para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover exercício para baixo"')}${planButton('duplicate-ex','Duplicar',attrs)}${planButton('copy-block','Copiar bloco para sessão',attrs)}${planButton('remove-ex','Remover',attrs)}</div></div></details>
-    <div class="planner-grid">${planButton('search-ex','Buscar / cadastrar na biblioteca',attrs)}${exInput('Exercício (busque ou digite)','e',x.e,'text','list="planExerciseList"')}${r.tipo==='corrida'?exInput('Distância ou tempo','dist',x.dist)+planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs):exInput('Descanso após este exercício (s)','descanso',x.descanso??90,'number','min="0" step="1"')}</div>
-    ${r.tipo==='corrida'?'':`${planButton('replace-ex','Trocar exercício',attrs)}${planReplacementHTML(i)}`}
-    ${r.tipo==='corrida'?'':`${i?`<label class="plan-check"><input type="checkbox" data-plan-scope="exercise" data-plan-field="liga" ${attrs} ${x.liga?'checked':''}>Ligar ao anterior (bi-set / tri-set)</label>`:''}${x.liga?'<p class="mu">Use 0 s nos primeiros exercícios e o descanso entre rodadas no último exercício do bloco.</p>':''}
-      ${(x.s||[]).map((s,si)=>{const a=attrs+` data-s="${si}"`;return `<div class="plan-series">${planSelect('Série '+(si+1),'series','t',s.t||'',['',['A','Aquecimento'],['T','Trabalho'],['D','Redução']],a)}${planField('Carga (kg)','series','kg',s.kg,'number',a+' min="0" step="0.5"')}${planField('Repetições / tempo','series','r',s.r,'text',a)}${planField('RPE alvo','series','rpe',s.rpe,'number',a+' min="1" max="10" step="0.5"')}${planField('RIR alvo','series','rir',s.rir,'number',a+' min="0" max="10" step="0.5"')}${planButton('remove-series','×',a+' aria-label="Remover série"')}</div>`;}).join('')}
-      <div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${planButton('repeat-series','Repetir primeira série',attrs)}</div>
-      <details class="plan-advanced"><summary>Opções avançadas <small>Vídeo, grupo muscular, progressão e alternativas</small></summary><div class="planner-grid">${exInput('Grupo principal','m',x.m||BANCO_EXER.find(b=>norm(b.n)===norm(x.e))?.m||'')}${exInput('Vídeo','v',x.v||'','url')}</div><details class="plan-note"><summary>Progressão de carga</summary><div class="planner-grid">${planSelect('Modo','progression','mode',x.progressao?.mode||'strict',[['strict','Estrita (topo da faixa + RPE máx)'],['auto','Automática (RPE ≤ 7 ou RIR ≥ 2)']],attrs)}${planSelect('Regra','progression','enabled',x.progressao?.enabled?'yes':'no',[['no','Sem sugestão'],['yes','Sugerir para revisão']],attrs)}${planField('Incremento (kg)','progression','incremento',x.progressao?.incremento??1,'number',attrs+' min="0.5" step="0.5"')}${planField('RPE máx (modo estrito)','progression','rpeMax',x.progressao?.rpeMax??8,'number',attrs+' min="1" max="10" step="0.5"')}</div><p class="mu"><b>Estrita:</b> exige topo da faixa de reps + RPE ≤ RPE máx. <b>Automática:</b> última série RPE ≤ 7 ou RIR ≥ 2. Aprovação por exercício.</p>${hasProgressionSuggestion?`<div class="plan-prog-preview" style="background:var(--pri-t);border:1px solid var(--pri);border-radius:8px;padding:8px;margin-top:8px"><b>Sugestão atual:</b> ${prog.reason} ${prog.values?`<br><b>Novas cargas:</b> ${prog.values.join(' / ')} kg ${planButton('progress-apply','Aplicar sugestão',`data-user="${esc(planState.student)}" data-id="${esc(String(r.id))}" data-x="${i}"`)}`:''}</div>`:''}</details>
-      <details class="plan-note"><summary>Alternativas autorizadas (${x.alternativas?.length||0})</summary><p class="mu">Cada alternativa tem nome e carga próprios. O aluno pode escolher antes de iniciar as séries.</p>${(x.alternativas||[]).map((a,ai)=>`<div class="planner-grid">${planField('Exercício alternativo','alternative','e',a.e,'text',attrs+` data-a="${ai}" list="planExerciseList"`)}${planField('Carga sugerida (kg)','alternative','kg',a.kg??0,'number',attrs+` data-a="${ai}" min="0" step="0.5"`)}${planButton('remove-alternative','Remover alternativa',attrs+` data-a="${ai}"`)}</div>`).join('')}${planButton('add-alternative','＋ Alternativa',attrs)}</details></details>`}
-    <details class="plan-tools"><summary>Orientação técnica${x.instrucao?' · preenchida':''}</summary><label class="sr-only">Orientação técnica</label><textarea aria-label="Orientação técnica" class="t" data-plan-scope="exercise" data-plan-field="instrucao" ${attrs}>${esc(x.instrucao||'')}</textarea></details>
-    ${old?`<details class="plan-note"><summary>Última execução · ${esc(previous.d)}</summary><p>${(old.s||[]).filter(serieFeita).map(s=>`${esc(String(s.kg||0))} kg × ${esc(String(s.rf??s.r))} · RPE ${esc(String(s.rpef||'—'))}`).join('<br>')}</p><p>${esc(old.nota||'Sem observações')}</p></details>`:''}
-  </div></details>`;
+  const progBadge = hasProgressionSuggestion ? '<span class="plan-prog-badge">⬆ +' + (prog.values[0]-Math.round(prog.values[0]-1)) + ' kg</span>' : '';
+
+  const searchBtn = '<button type="button" class="btn s g" data-plan="search-ex" ' + attrs + '>Buscar</button>';
+  const replaceBtn = '<button type="button" class="btn s g" data-plan="replace-ex" ' + attrs + '>Trocar</button>';
+  const ligaLabel = i ? '<label class="plan-check"><input type="checkbox" data-plan-scope="exercise" data-plan-field="liga" ' + attrs + ' ' + (x.liga?'checked':'') + '>Ligar (bi/tri-set)</label>' : '';
+  const addSeriesBtn = '<button type="button" class="btn s g" data-plan="add-series" ' + attrs + '>＋ Série</button>';
+  const repeatSeriesBtn = '<button type="button" class="btn s g" data-plan="repeat-series" ' + attrs + '>Copiar 1ª</button>';
+  const addAltBtn = '<button type="button" class="btn s g" data-plan="add-alternative" ' + attrs + '>＋ Alternativa</button>';
+  const progApplyBtn = hasProgressionSuggestion ? '<button type="button" class="btn s g" data-plan="progress-apply" data-user="' + esc(planState.student) + '" data-id="' + esc(String(r.id)) + '" data-x="' + i + '">Aplicar</button>' : '';
+
+  const seriesRows = (x.s||[]).map((s,si)=>{
+    const a=attrs+' data-s="' + si + '"';
+    return '<div class="plan-series-row"><span class="series-num">' + (si+1) + (s.t==='A'?'A':s.t==='D'?'D':'') + '</span>' +
+      planField('kg','series','kg',s.kg,'number',a+' min="0" step="0.5"') +
+      planField('Reps','series','r',s.r,'text',a) +
+      planField('RPE','series','rpe',s.rpe,'number',a+' min="1" max="10" step="0.5"') +
+      planField('RIR','series','rir',s.rir,'number',a+' min="0" max="10" step="0.5"') +
+      '<button type="button" class="btn s g" data-plan="remove-series" ' + a + ' aria-label="Remover">×</button></div>';
+  }).join('');
+
+  const altRows = (x.alternativas||[]).map((a,ai)=>
+    '<div class="planner-grid"><input class="t" data-plan-scope="alternative" data-plan-field="e" ' + attrs + ' data-a="' + ai + '" value="' + esc(a.e) + '" list="planExerciseList" placeholder="Exercício">' +
+    '<input class="t" data-plan-scope="alternative" data-plan-field="kg" ' + attrs + ' data-a="' + ai + '" type="number" min="0" step="0.5" value="' + esc(a.kg??0) + '" placeholder="kg">' +
+    '<button type="button" class="btn s g" data-plan="remove-alternative" ' + attrs + ' data-a="' + ai + '">Remover</button></div>'
+  ).join('');
+
+  let html = '<details class="plan-ex ' + (x.liga?'linked':'') + '" data-plan-ex="' + i + '" ' + (planState.openExercise===i || (planState.openExercise===undefined && i===0) || !x.e ? 'open':'') + '>';
+  html += '<summary class="plan-ex-summary"><span class="plan-ex-number">' + (i+1) + '</span><span><b>' + esc(x.e||'Escolher exercício') + '</b><small>' + (x.liga?'Ligado · ':'') + (x.s||[]).length + ' séries · ' + esc(String(x.descanso??90)) + 's' + progBadge + '</small></span></summary>';
+  html += '<div class="plan-ex-body"><div class="plan-ex-main">';
+  html += '<div class="planner-grid">' + searchBtn + exInput('Exercício','e',x.e,'text','list="planExerciseList"');
+  if(r.tipo==='corrida'){
+    html += exInput('Distância/tempo','dist',x.dist) + planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs);
+  } else {
+    html += exInput('Descanso (s)','descanso',x.descanso??90,'number','min="0" step="1"');
+  }
+  html += '</div>';
+  if(r.tipo!=='corrida'){
+    html += replaceBtn + planReplacementHTML(i) + ligaLabel;
+  }
+  html += '<div class="plan-series-grid">' + seriesRows + '</div>';
+  html += '<div class="planner-actions">' + addSeriesBtn + repeatSeriesBtn + '</div>';
+  html += '</div>';
+
+  html += '<details class="plan-ex-extras"><summary>Mais opções</summary><div class="plan-extras-grid">';
+  html += '<details><summary>Séries</summary><div class="planner-grid">' + exInput('Tipo padrão','series','t','',['',['T','Trabalho'],['A','Aquecimento'],['D','Redução']],attrs+' data-s="0"') + '</div></details>';
+  html += '<details><summary>Vídeo & Grupo</summary><div class="planner-grid">' + exInput('Grupo','m',x.m||BANCO_EXER.find(b=>norm(b.n)===norm(x.e))?.m||'') + exInput('Vídeo','v',x.v||'','url') + '</div></details>';
+  html += '<details><summary>Progressão</summary><div class="planner-grid">' +
+    planSelect('Modo','progression','mode',x.progressao?.mode||'strict',[['strict','Estrita'],['auto','Automática (RPE≤7/RIR≥2)']],attrs) +
+    planSelect('Ativa','progression','enabled',x.progressao?.enabled?'yes':'no',[['no','Não'],['yes','Sim']],attrs) +
+    planField('Incremento (kg)','progression','incremento',x.progressao?.incremento??1,'number',attrs+' min="0.5" step="0.5"') +
+    planField('RPE máx','progression','rpeMax',x.progressao?.rpeMax??8,'number',attrs+' min="1" max="10" step="0.5"') + '</div>';
+  if(hasProgressionSuggestion){
+    html += '<div class="plan-prog-preview"><b>Sugestão:</b> ' + prog.reason + (prog.values?'<br><b>Cargas:</b> ' + prog.values.join(' / ') + ' kg ' + progApplyBtn:'') + '</div>';
+  }
+  html += '</details>';
+  html += '<details><summary>Alternativas (' + (x.alternativas?.length||0) + ')</summary>' + altRows + addAltBtn + '</details>';
+  html += '<details><summary>Instrução para o aluno</summary><textarea class="t" data-plan-scope="exercise" data-plan-field="instrucao" ' + attrs + ' placeholder="Opcional">' + esc(x.instrucao||'') + '</textarea></details>';
+  html += '</div></details>';
+
+  if(old){
+    const histRows = Array.from({length:Math.max(x.s?.length||0,old.s.length)},(_,i)=>{
+      const c=x.s?.[i],d=old.s[i];
+      return '<tr><td>' + (i+1) + '</td><td>' + (c?esc(String(c.kg??0))+'kg × '+esc(String(c.r||'—'))+(c.rpe?' RPE '+esc(String(c.rpe)):''):'—') + '</td><td>' + (d&&serieFeita(d)?esc(String(d.kg??0))+'kg × '+esc(String(d.rf!==undefined&&d.rf!==''?d.rf:'?'))+(d.rpef?' RPE '+esc(String(d.rpef)):''):'Não registrado') + '</td></tr>';
+    }).join('');
+    html += '<details class="plan-ex-history"><summary>Última execução · ' + esc(previous.d) + '</summary><table class="review-series"><thead><tr><th>Série</th><th>Prescrito</th><th>Registrado</th></tr></thead><tbody>' + histRows + '</tbody></table>' + (old.nota?'<p>'+esc(old.nota)+'</p>':'') + '</details>';
+  }
+
+  html += '</div></details>';
+  return html;
 }
 function planEditorHTML(){
   const s=planState;
