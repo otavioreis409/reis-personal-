@@ -11,7 +11,10 @@ import { hoje } from '../utils/date.js';
 // ============================================
 // Configuração
 // ============================================
-const SENTRY_DSN = null; // Configure via env: 'https://key@sentry.io/project'
+// SENTRY_DSN pode ser definido via: meta tag <meta name="sentry-dsn" content="..."> ou global SENTRY_DSN
+const SENTRY_DSN = (typeof window !== 'undefined' && window.SENTRY_DSN) || 
+  (document.querySelector('meta[name="sentry-dsn"]')?.content) || 
+  null;
 const MAX_BREADCRUMBS = 50;
 const MAX_LOCALSTORAGE_LOGS = 100;
 

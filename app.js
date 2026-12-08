@@ -587,9 +587,9 @@ function mostrarTelaLogin(){
   ov.innerHTML = `<div style="width:100%;max-width:360px">
     <h1 style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--pri);text-align:center;margin-bottom:4px">Reis <span style="color:var(--tx)">Personal</span></h1>
     <p style="text-align:center;color:var(--mu);margin-bottom:24px;font-size:.9rem">Entre com seu e-mail e senha. Alunos precisam ser cadastrados pelo treinador.</p>
-    <input class="t" id="loginEmail" type="email" autocomplete="email" placeholder="Seu e-mail" style="margin-bottom:8px">
-    <input class="t" id="loginSenha" type="password" autocomplete="current-password" placeholder="Senha" style="margin-bottom:8px">
-    <input class="t" id="loginNome" type="text" autocomplete="name" placeholder="Seu nome" style="margin-bottom:8px;display:none">
+    <input class="t" id="loginEmail" type="email" autocomplete="email" placeholder="Seu e-mail" aria-label="Seu e-mail" style="margin-bottom:8px">
+    <input class="t" id="loginSenha" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha" style="margin-bottom:8px">
+    <input class="t" id="loginNome" type="text" autocomplete="name" placeholder="Seu nome" aria-label="Seu nome" style="margin-bottom:8px;display:none">
     <div id="loginErro" role="alert" style="color:var(--danger);font-size:.82rem;margin-bottom:10px;display:none"></div>
     <button class="btn t" id="btnEntrar" style="margin:10px 0;width:100%">Entrar</button>
     <button class="btn g" id="btnAlternarCriar" style="width:100%">Primeiro acesso / criar conta</button>
@@ -802,8 +802,8 @@ function abrirModalTrocarSenhaCoach(){ alert('Use a opção “Esqueci minha sen
 function abrirModalNovaSenha(){
   const modal=$('modalCheckin');
   modal.innerHTML=`<div class="modal-box" style="max-width:360px"><h3 style="color:var(--pri);margin-bottom:8px">Criar nova senha</h3>
-    <input class="t" id="novaSenhaSupabase" type="password" autocomplete="new-password" placeholder="Nova senha (mínimo 8 caracteres)" style="margin-bottom:8px">
-    <input class="t" id="confirmarNovaSenhaSupabase" type="password" autocomplete="new-password" placeholder="Repita a nova senha" style="margin-bottom:8px">
+    <input class="t" id="novaSenhaSupabase" type="password" autocomplete="new-password" placeholder="Nova senha (mínimo 8 caracteres)" aria-label="Nova senha (mínimo 8 caracteres)" style="margin-bottom:8px">
+    <input class="t" id="confirmarNovaSenhaSupabase" type="password" autocomplete="new-password" placeholder="Repita a nova senha" aria-label="Repita a nova senha" style="margin-bottom:8px">
     <div id="erroNovaSenhaSupabase" role="alert" style="color:var(--danger);margin-bottom:10px;display:none"></div>
     <button class="btn t" id="salvarNovaSenhaSupabase">Salvar senha</button></div>`;
   modal.hidden=false;
@@ -1353,7 +1353,7 @@ function renderRankingAluno(){
     + `<div class="card rank-create-card">
          <h3>Criar grupo</h3>
          <p class="mu">Monte um grupo e convide seus colegas para competir.</p>
-         <input class="t" id="grupoNomeInput" placeholder="Nome do grupo (ex: Gym rats do bairro)">
+         <input class="t" id="grupoNomeInput" placeholder="Nome do grupo (ex: Gym rats do bairro)" aria-label="Nome do grupo">
          <button class="btn t" onclick="criarGrupoAluno()">Criar grupo</button>
          <div class="mu rank-group-hint">Você pode convidar de ${GRUPO_MIN - 1} a ${GRUPO_MAX - 1} colegas.</div>
        </div></section>`;
@@ -1754,7 +1754,7 @@ function iniciarComCheckin(r){
       </select>
 
       <label class="mu" style="font-size:0.75rem">⚠️ Sente alguma dor articular ou incômodo?</label>
-      <input class="t" id="chkDor" placeholder="Ex: Nenhuma (ou especifique local e intensidade)" style="margin-bottom:20px">
+      <input class="t" id="chkDor" placeholder="Ex: Nenhuma (ou especifique local e intensidade)" aria-label="Dor ou incômodo" style="margin-bottom:20px">
 
       <div style="display:flex; gap:10px"><button class="btn g" style="flex:1" onclick="fecharCheckin()">Voltar</button><button class="btn t" style="flex:2" onclick="confirmarCheckinEStart()">Prosseguir para o Treino</button></div>
     </div>
@@ -2349,7 +2349,7 @@ function renderW(){
     w.ex.forEach((x, i)=>{
       const paceSugeridoText = pacesAluno && /^Z[1-5]$/.test(x.zona) ? ` (Ritmo ideal: ${pacesAluno[x.zona]})` : '';
 
-      h += `<div style="margin-top:12px"><label class="mu" style="font-size:0.75rem"><b>${esc(x.e)}</b> (Alvo: ${esc(x.dist||'-')} · Zona: <b style="color:var(--pri)">${esc(x.zona||'Z2')}</b>)${paceSugeridoText}</label><input class="t" id="run_res_${i}" placeholder="Ex: Feito 5.2 km em 28 min" style="margin-top:4px" value="${esc(x.realizado||'')}" oninput="W.ex[${i}].realizado=this.value;saveActiveWorkout()"></div>`;
+      h += `<div style="margin-top:12px"><label class="mu" style="font-size:0.75rem"><b>${esc(x.e)}</b> (Alvo: ${esc(x.dist||'-')} · Zona: <b style="color:var(--pri)">${esc(x.zona||'Z2')}</b>)${paceSugeridoText}</label><input class="t" id="run_res_${i}" placeholder="Ex: Feito 5.2 km em 28 min" aria-label="Resultado da corrida" style="margin-top:4px" value="${esc(x.realizado||'')}" oninput="W.ex[${i}].realizado=this.value;saveActiveWorkout()"></div>`;
     });
     h += `</div>`;
   } else {
@@ -2517,7 +2517,7 @@ function abrirBuscaExercicios(exerIdx, isTemplate = false){
       <div style="margin-top:10px">
         <button class="btn s t" id="btnAddExBib" style="width:100%; margin-bottom:10px" onclick="cadastrarExercicioDireto($('filtroExInput').value.trim())"></button>
       </div>
-      <input class="t" id="filtroExInput" placeholder="Digite para filtrar exercício..." autocomplete="off" oninput="atualizarListaBusca()">
+      <input class="t" id="filtroExInput" placeholder="Digite para filtrar exercício..." autocomplete="off" aria-label="Filtrar exercícios" oninput="atualizarListaBusca()">
       <div class="muscle-chips-container">
         ${GRUPOS_EX.map(g => `<button class="muscle-chip" data-g="${g}" onclick="selecionarMusculoFiltro('${g}')">${g}</button>`).join('')}
       </div>
@@ -3417,7 +3417,7 @@ function abrirModalChatTemplates(u){
       <div id="chatTemplatesList">${atuais || '<p class="mu">Nenhum template personalizado ainda.</p>'}</div>
       
       <div style="display:flex;gap:8px;margin-top:16px">
-        <input class="t" id="novoChatTemplate" placeholder="Nova resposta rápida..." style="flex:1">
+        <input class="t" id="novoChatTemplate" placeholder="Nova resposta rápida..." aria-label="Nova resposta rápida" style="flex:1">
         <button class="btn s t" onclick="adicionarChatTemplate('${esc(u)}')">Adicionar</button>
       </div>
       
@@ -3964,7 +3964,7 @@ function viewC(){
       <div class="coach-panel-heading">
         <div><span class="coach-section-kicker">EQUIPE</span><h2>Meus Alunos · ${mesAtual.replace('-','/')}</h2><p>Aderência, fichas e ranking num relance.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input class="t" id="coachStudentsSearch" type="search" placeholder="Filtrar por nome..." style="width:auto;min-width:180px;flex:1" oninput="filtrarAlunosGrid(this.value)">
+          <input class="t" id="coachStudentsSearch" type="search" placeholder="Filtrar por nome..." aria-label="Filtrar alunos por nome" style="width:auto;min-width:180px;flex:1" oninput="filtrarAlunosGrid(this.value)">
           <select class="t" id="coachStudentsFilter" style="width:auto;min-width:140px" onchange="filtrarAlunosGridPorStatus(this.value)">
             <option value="todos">Todos</option>
             <option value="atencao">Precisam atenção</option>
