@@ -5000,7 +5000,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     definirStatusChat(u,'Mensagem enviada ao aluno.');
     const {data,error:refreshError}=await supabaseClient.rpc('reis_get_app_data');
     if(refreshError){console.error('Mensagem enviada, mas a conversa não atualizou',refreshError);definirStatusChat(u,'Mensagem enviada; não foi possível atualizar a conversa.');return;}
-    Object.keys(D).forEach(k=>D[k]={...(data?.[k]||{})});
+    D.mensagens=data?.mensagens||{}; D.avisosCoach=data?.avisosCoach||{};
     open=u; view();
   }catch(error){
     console.error('Não foi possível confirmar o envio da mensagem',error);

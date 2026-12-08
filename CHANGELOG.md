@@ -2,6 +2,7 @@
 
 ## 2026-12-08
 
+- **Painel do coach após envio de chat**: o retorno de `reis_get_app_data` substituía o estado inteiro e podia apagar da tela a lista carregada separadamente por `reis_get_students()`. O envio agora atualiza apenas mensagens e avisos. Sintaxe e suíte: 27/27; validação em produção e entre duas sessões pendente.
 - **Realtime (chat, fichas e treino ao vivo)**: corrigidos cliente, UUIDs e assinaturas do app monolítico. Chat e rotinas atualizam a partir de eventos mínimos por aluno; treino ativo sincroniza via RPC, mantém rascunho local e aparece no painel do treinador. Policies restringem leitura ao aluno e treinador atualmente vinculado; helper de RLS movido para schema interno. Migrations `20261208073454`, `20261208073718` e `20261208074218` aplicadas no Supabase. Código publicado no Vercel no commit `a1b262b`; suíte: 27/27.
 - **Correção do envio de chat**: HTTP 400 vinha de uma ambiguidade PL/pgSQL entre variáveis locais e colunas em `ON CONFLICT` no publisher Realtime. Variáveis renomeadas e migration `20261208113900` aplicada. RPC autenticado validado dentro de transação revertida, sem gravar mensagem. Falta confirmar entrega ao vivo em duas sessões.
 - **Limpeza do repositório**: Removidos arquivos obsoletos (`.hallmark/`, `.impeccable/`, `playwright-report/`, `test-results/`, `training-planner.css`). Adicionado `.gitignore` completo. `training-planner.js` restaurado (necessário para testes unitários).
