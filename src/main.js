@@ -69,6 +69,7 @@ async function init() {
     console.error('Erro na inicialização:', error);
     mostrarAviso('Erro ao carregar o app. Recarregue a página.');
   }
+  window.initApp = init; // Expor para uso pelo modal de login
 }
 
 // ============================================

@@ -179,24 +179,26 @@ export function abrirModalLoginCoach() {
 export function mostrarTelaLogin() {
   if (document.getElementById('loginOverlay')) { 
     document.getElementById('loginOverlay').style.display = 'flex'; 
+    hideSegmentedControl();
     return; 
   }
   
   const ov = document.createElement('div');
   ov.id = 'loginOverlay';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:10000;overflow:auto;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;padding-top:max(24px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))';
   ov.innerHTML = `<div style="width:100%;max-width:360px">
-    <h1 style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--pri);text-align:center;margin-bottom:4px">Reis <span style="color:var(--tx)">Personal</span></h1>
+    <h1 style="font-family:var(--fd);font-size:clamp(1.75rem,5vw,2rem);font-weight:800;color:var(--pri);text-align:center;margin-bottom:4px">Reis <span style="color:var(--tx)">Personal</span></h1>
     <p style="text-align:center;color:var(--mu);margin-bottom:24px;font-size:.9rem">Entre com seu e-mail e senha. Alunos precisam ser cadastrados pelo treinador.</p>
-    <input class="t" id="loginEmail" type="email" autocomplete="email" placeholder="Seu e-mail" style="margin-bottom:8px">
-    <input class="t" id="loginSenha" type="password" autocomplete="current-password" placeholder="Senha" style="margin-bottom:8px">
-    <input class="t" id="loginNome" type="text" autocomplete="name" placeholder="Seu nome" style="margin-bottom:8px;display:none">
+    <input class="t" id="loginEmail" type="email" autocomplete="email" placeholder="Seu e-mail" style="margin-bottom:8px;font-size:16px">
+    <input class="t" id="loginSenha" type="password" autocomplete="current-password" placeholder="Senha" style="margin-bottom:8px;font-size:16px">
+    <input class="t" id="loginNome" type="text" autocomplete="name" placeholder="Seu nome" style="margin-bottom:8px;display:none;font-size:16px">
     <div id="loginErro" role="alert" style="color:var(--danger);font-size:.82rem;margin-bottom:10px;display:none"></div>
-    <button class="btn t" id="btnEntrar" style="margin:10px 0;width:100%">Entrar</button>
-    <button class="btn g" id="btnAlternarCriar" style="width:100%">Primeiro acesso / criar conta</button>
-    <button class="btn g" id="btnRecuperarSenha" style="width:100%;margin-top:8px">Esqueci minha senha</button>
+    <button class="btn t" id="btnEntrar" style="margin:10px 0;width:100%;min-height:48px">Entrar</button>
+    <button class="btn g" id="btnAlternarCriar" style="width:100%;min-height:48px">Primeiro acesso / criar conta</button>
+    <button class="btn g" id="btnRecuperarSenha" style="width:100%;margin-top:8px;min-height:48px">Esqueci minha senha</button>
   </div>`;
   document.body.appendChild(ov);
+  hideSegmentedControl();
   
   const erro = document.getElementById('loginErro');
   const mostrarErro = msg => { erro.textContent = msg; erro.style.display = 'block'; };
@@ -235,8 +237,14 @@ export function mostrarTelaLogin() {
         if (result.error) throw result.error;
       }
       
-      // Recarregar app após login bem-sucedido
-      location.reload();
+      // Fechar overlay e reinicializar app
+      fecharLoginOverlay();
+      // Trigger app re-initialization
+      if (window.initApp) {
+        window.initApp();
+      } else {
+        location.reload();
+      }
     } catch (e) {
       console.error('Erro de autenticação Supabase', e);
       const msg = String(e.message || '');
@@ -273,4 +281,20 @@ export function mostrarTelaLogin() {
     if (error) mostrarErro(error.message); else mostrarErro('Se a conta existir, enviaremos um link para redefinir a senha.');
   };
   ov.addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+}
+
+function hideSegmentedControl() {
+  const seg = document.getElementById('seg');
+  if (seg) seg.style.display = 'none';
+}
+
+function showSegmentedControl() {
+  const seg = document.getElementById('seg');
+  if (seg) seg.style.display = 'flex';
+}
+
+function fecharLoginOverlay() {
+  const ov = document.getElementById('loginOverlay');
+  if (ov) ov.style.display = 'none';
+  showSegmentedControl();
 }
