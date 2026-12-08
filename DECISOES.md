@@ -6,7 +6,7 @@ Registro do **porquê** das escolhas. Mais recente no topo.
 
 - **Motivo:** no celular, o HTML e a navegação apareciam, mas o conteúdo do aluno ficava vazio. `src/main.js` ainda tinha renderizadores provisórios, incluindo `renderStudentView()` sem implementação.
 - **Escolha:** voltar a carregar `training-planner.js` e `app.js` pela página principal, que contêm os fluxos completos atuais. A migração modular não deve substituir a entrada de produção até implementar todas as telas e fluxos.
-- **Validação:** a tela de login voltou a renderizar em servidor HTTP local com largura móvel; console sem erros. Nenhuma migration Supabase é necessária.
+- **Validação:** tela de login renderizada localmente em largura móvel e tela inicial do aluno carregada na produção após deploy READY. Nenhuma migration Supabase é necessária.
 
 ## 2026-12-07 — Trocas reutilizáveis no editor de treinos
 

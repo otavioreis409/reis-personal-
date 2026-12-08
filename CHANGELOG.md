@@ -2,7 +2,7 @@
 
 ## 2026-12-08
 
-- Corrigida a tela vazia do aluno ao remover a entrada modular provisória e restaurar o carregamento de `training-planner.js` e `app.js`. Verificação manual local em `http://localhost:3000`, viewport móvel: login e navegação renderizados, sem erros no console. Sem alteração no Supabase; publicação pendente.
+- Corrigida a tela vazia do aluno ao remover a entrada modular provisória e restaurar o carregamento de `training-planner.js` e `app.js`. Verificação manual local em viewport móvel e na produção: a tela inicial do aluno carregou. Commit `2b26da1` publicado no GitHub; Vercel READY. Sem alteração no Supabase.
 
 ## 2026-12-07
 

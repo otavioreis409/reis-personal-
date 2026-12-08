@@ -6,7 +6,7 @@ Aplicativo web de treinamento para treinador e alunos. O código atual veio do r
 
 ## Estado atual
 
-- Em produção pelo Vercel; último commit publicado antes do hotfix local: `d01e812` (2026-12-08). O acesso pelo celular apresentou tela vazia; correção local pronta, aguardando publicação.
+- Em produção pelo Vercel até o commit `2b26da1` (2026-12-08). A entrada completa voltou a carregar e a tela inicial do aluno foi confirmada na URL pública.
 - Polimentos publicados: busca no seletor de alunos, prioridade visual para “Adaptar”, foco de teclado em “Iniciar treino”, remoção de rótulos redundantes, pareamento seguro de sessões e troca reutilizável de exercícios no editor do treinador.
 - Suíte automatizada: 27/27. Busca de equipamento/movimento usa texto do nome, pois o catálogo não tem esses campos estruturados.
 - Compartilhamento publicado: imagem do treino preserva a identidade preta e amarela, com até três destaques apoiados nos dados registrados; Story e Feed continuam disponíveis.
