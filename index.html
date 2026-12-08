@@ -46,8 +46,28 @@
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "html2pdf.js": "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js",
+    "canvas-confetti": "https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js",
+    "idb": "https://cdn.jsdelivr.net/npm/idb@8.0.0/build/index.js",
+    "./config.js": "./src/config.js",
+    "./store/index.js": "./src/store/index.js",
+    "./supabase/client.js": "./src/supabase/client.js",
+    "./ui/modals.js": "./src/ui/modals.js",
+    "./utils/format.js": "./src/utils/format.js",
+    "./utils/date.js": "./src/utils/date.js",
+    "./utils/exercise.js": "./src/utils/exercise.js",
+    "./utils/dom.js": "./src/utils/dom.js",
+    "./planner/index.js": "./src/planner/index.js",
+    "./offline/index.js": "./src/offline/index.js",
+    "./realtime/index.js": "./src/realtime/index.js",
+    "./monitoring/index.js": "./src/monitoring/index.js"
+  }
+}
+</script>
+<script type="module" src="src/main.js"></script>
 </head>
 <body>
 <div id="prBanner">🎉 Novo Recorde Pessoal Batido!</div>
@@ -179,8 +199,6 @@
 <div id="modalBuscaEx" hidden></div>
 <div id="modalResumo" hidden></div>
 <script src="catalogo-treinos.js"></script>
-<script src="training-planner.js?v=20261207a"></script>
-<script src="app.js?v=20261207a"></script>
 <script src="importador-exercicios.js"></script>
 </body>
 </html>

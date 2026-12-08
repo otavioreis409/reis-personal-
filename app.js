@@ -3038,6 +3038,101 @@ function htmlListaAlunos(){
 }
 function atualizarListaAlunos(){ $('listaAlunos').innerHTML = htmlListaAlunos(); }
 
+// === 3.1 & 3.2: Helpers para Dashboard "Meus Alunos" ===
+function renderCoachProgressionPanel(){
+  const mesAtual = mesAt();
+  const progressoes = Object.keys(D.perfis || {}).map(u => {
+    const rank = D.rankingHabilitado && D.rankingHabilitado[u] ? pontuacaoMesRank(u, mesAtual) : null;
+    if(!rank || !rank.exerciciosComProgresso) return null;
+    const p = D.perfis[u];
+    const exs = [];
+    const ant = mesAnterior(mesAtual);
+    exerciciosDoMes(u, mesAtual).forEach(nome => {
+      const atual = melhorRmMes(u, mesAtual, nome);
+      const antes = melhorRmMes(u, ant, nome);
+      if(atual > 0 && antes > 0) {
+        const pct = Math.min(10, Math.max(0, (atual - antes) / antes * 100));
+        if(pct > 0) exs.push({nome, pct: Math.round(pct * 10) / 10, antes, atual});
+      }
+    });
+    if(!exs.length) return null;
+    return {u, nome: p.n, exs, score: rank.score, adesao: rank.adesaoPct};
+  }).filter(Boolean);
+
+  if(!progressoes.length) {
+    return `<div class="coach-empty" style="padding:20px"><b>Nenhuma progressão para aprovar</b><span class="mu">Os alunos estão no ponto ou sem dados de carga.</span></div>`;
+  }
+
+  return progressoes.map(({u, nome, exs, score, adesao}) => `
+    <div class="coach-progression-card" data-u="${esc(u)}">
+      <div class="coach-progression-header">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="coach-student-avatar">${esc(nome.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())}</div>
+          <div><b>${esc(nome)}</b><small class="mu">Score: ${score} · Aderência: ${adesao}%</small></div>
+        </div>
+        <span class="bd pri" style="font-size:.65rem">${exs.length} exercício(s)</span>
+      </div>
+      <div class="coach-progression-list">
+        ${exs.map(ex => `<div class="coach-progression-item">
+          <div><b>${esc(ex.nome)}</b><small class="mu">+${ex.pct}% (${ex.antes} → ${ex.atual} kg)</small></div>
+          <button class="btn s t" data-c="approveProgression" data-u="${esc(u)}" data-ex="${esc(ex.nome)}" data-nova="${ex.atual}">Aprovar +${ex.pct}%</button>
+        </div>`).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function filtrarAlunosGrid(query){
+  const grid = $('coachStudentsGrid');
+  if(!grid) return;
+  const q = norm(query);
+  grid.querySelectorAll('.coach-student-card').forEach(card => {
+    const nome = card.querySelector('b')?.textContent || '';
+    card.style.display = norm(nome).includes(q) ? '' : 'none';
+  });
+}
+
+function filtrarAlunosGridPorStatus(status){
+  const grid = $('coachStudentsGrid');
+  if(!grid) return;
+  grid.querySelectorAll('.coach-student-card').forEach(card => {
+    const cardStatus = card.dataset.status;
+    const cardRanking = card.dataset.ranking;
+    let show = true;
+    if(status === 'atencao') show = ['msg', 'semFicha', 'inativo'].includes(cardStatus);
+    else if(status === 'semFicha') show = cardStatus === 'semFicha';
+    else if(status === 'inativo') show = cardStatus === 'inativo';
+    else if(status === 'ranking') show = cardRanking === 'sim';
+    card.style.display = show ? '' : 'none';
+  });
+}
+
+// === 3.3: Aprovar progressão (aplica nova carga na ficha do aluno) ===
+async function aprovarProgressao(u, nomeEx, novaCarga){
+  const rotinas = rts(u);
+  let alterado = false;
+  rotinas.forEach(r => {
+    (r.semanas || [{ex: r.ex}]).forEach(w => {
+      (w.ex || []).forEach(ex => {
+        if(norm(ex.e) === norm(nomeEx)){
+          (ex.s || []).forEach(s => { if(s.t !== 'A' && s.kg > 0) s.kg = novaCarga; });
+          alterado = true;
+        }
+      });
+    });
+  });
+  if(alterado){
+    const payload = {...(D.rotinas[u] || {}), rt: rotinas};
+    if(await savePartial('rotinas', u, payload)){
+      D.rotinas[u] = payload;
+      mostrarAviso('Progressão aplicada para ' + (D.perfis[u]?.n || u));
+      viewC();
+    } else {
+      mostrarAviso('Não foi possível salvar. Verifique a conexão.');
+    }
+  }
+}
+
 let coachPriorityFilter = 'todos';
 const coachPriorityDeferred = new Map();
 const priorityKey = u => 'reis:acompanhamento:' + currentUser?.id + ':' + u;
@@ -3123,6 +3218,79 @@ async function enviarChatAluno(){
     delete chatSending[me];
     inp.disabled=false;
     if(btn) btn.disabled=false;
+  }
+}
+
+/* === 3.4: Chat Templates === */
+// Inicializar templates padrão se não existirem
+if(!D.chatTemplates){
+  D.chatTemplates = {coach: [], global: []};
+}
+
+function inserirChatTemplate(btn, u){
+  const texto = btn.dataset.template;
+  const inp = $('chatCoachInput');
+  if(inp && texto){
+    inp.value = (inp.value ? inp.value + ' ' : '') + texto;
+    inp.focus();
+  }
+}
+
+function abrirModalChatTemplates(u){
+  const modal = $('modalCheckin');
+  const atuais = (D.chatTemplates?.coach || []).map((t,i) => `<div style="display:flex;gap:8px;margin-bottom:8px">
+    <input class="t" value="${esc(t)}" style="flex:1" data-template-idx="${i}">
+    <button class="btn s g" onclick="removerChatTemplate(${i}, '${esc(u)}')">Remover</button>
+  </div>`).join('');
+  
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:480px">
+      <h3 style="color:var(--pri);margin-bottom:8px">💬 Gerenciar Respostas Rápidas</h3>
+      <p class="mu" style="margin-bottom:16px">Adicione frases que você usa com frequência no chat.</p>
+      
+      <div id="chatTemplatesList">${atuais || '<p class="mu">Nenhum template personalizado ainda.</p>'}</div>
+      
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <input class="t" id="novoChatTemplate" placeholder="Nova resposta rápida..." style="flex:1">
+        <button class="btn s t" onclick="adicionarChatTemplate('${esc(u)}')">Adicionar</button>
+      </div>
+      
+      <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
+        <button class="btn g" onclick="$('modalCheckin').hidden=true">Fechar</button>
+      </div>
+    </div>`;
+  modal.hidden = false;
+}
+
+async function adicionarChatTemplate(u){
+  const inp = $('novoChatTemplate');
+  const texto = inp?.value?.trim();
+  if(!texto) return;
+  
+  if(!D.chatTemplates) D.chatTemplates = {coach: [], global: []};
+  if(!D.chatTemplates.coach) D.chatTemplates.coach = [];
+  D.chatTemplates.coach.push(texto);
+  inp.value = '';
+  
+  const ok = await savePartial('chatTemplates', 'coach', D.chatTemplates.coach);
+  if(ok){
+    abrirModalChatTemplates(u);
+    mostrarAviso('Template adicionado!');
+  } else {
+    D.chatTemplates.coach.pop();
+    mostrarAviso('Não foi possível salvar.');
+  }
+}
+
+async function removerChatTemplate(idx, u){
+  if(!D.chatTemplates?.coach) return;
+  D.chatTemplates.coach.splice(idx, 1);
+  const ok = await savePartial('chatTemplates', 'coach', D.chatTemplates.coach);
+  if(ok){
+    abrirModalChatTemplates(u);
+    mostrarAviso('Template removido.');
+  } else {
+    mostrarAviso('Não foi possível remover.');
   }
 }
 
@@ -3309,17 +3477,133 @@ function htmlPerfilAvaliacoes(u, anamList, cooperList){
 
 function htmlPerfilChat(u){
   const msgs = (D.mensagens && D.mensagens[u]) || [];
+  const templates = (D.chatTemplates && D.chatTemplates[coachView ? 'coach' : 'global']) || [];
+  const defaultTemplates = [
+    'Lembre de hidratar bem durante o treino!',
+    'Alongue após a sessão para evitar dores.',
+    'Vamos ajustar a carga na próxima ficha.',
+    'Bom treino! Qualquer dúvida me avisa.',
+    'Não esqueça do pós-treino (proteína + carbo).',
+    'Se sentir dor, pare o exercício e me avise.'
+  ];
+  const allTemplates = [...defaultTemplates, ...templates];
+
   return `<h2>Chat com o aluno</h2>
     <div class="card">
       <p class="chat-async-note">Chat assíncrono · sem confirmação de leitura</p>
       <div class="chat-lista" style="max-height:50vh">${msgs.length
         ? msgs.map(m => `<div class="chat-b ${m.de==='coach'?'eu':'coach'}"><div>${esc(m.texto)}</div><span class="mu" style="font-size:.7rem">${m.de==='coach'?'Você':esc(D.perfis[u].n)} · ${dtFull(hoje(m.data))}</span></div>`).join('')
         : '<p class="mu">Nenhuma mensagem ainda.</p>'}</div>
+      
+      <!-- 3.4: Chat Templates -->
+      <div class="chat-templates" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <span class="mu" style="font-size:.7rem;font-weight:700">Respostas rápidas</span>
+          <button class="btn s g" style="padding:4px 8px;font-size:.65rem" onclick="abrirModalChatTemplates('${esc(u)}')">Gerenciar</button>
+        </div>
+        <div class="chat-templates-list" style="display:flex;flex-wrap:wrap;gap:6px">
+          ${allTemplates.map((t, i) => `<button type="button" class="btn s g chat-template-btn" data-template="${esc(t)}" style="padding:6px 10px;font-size:.7rem;white-space:nowrap" onclick="inserirChatTemplate(this, '${esc(u)}')">${esc(t.length > 30 ? t.slice(0,30)+'…' : t)}</button>`).join('')}
+        </div>
+      </div>
+      
       <textarea class="t" id="chatCoachInput" rows="2" placeholder="Escreva para o aluno..." style="margin-top:10px" ${chatSending[u]?'disabled':''}></textarea>
       <p id="chatCoachStatus" class="chat-status" role="status" aria-live="polite">${esc(chatStatus[u]||'')}</p>
       <button class="btn t" style="margin-top:8px" data-c="enviarCoach" ${chatSending[u]?'disabled':''}>Enviar</button>
     </div>`;
 }
+
+function htmlPerfilComparativo(u, rotinas){
+  if(!rotinas.length) return '<div class="card"><p class="mu">Nenhuma ficha cadastrada para comparar.</p></div>';
+
+  const mesAtual = mesAt();
+  const historico = hist(u).filter(w => w.tipo !== 'corrida' && w.d && w.d.startsWith(mesAtual));
+
+  // Agrupar execuções por exercício no mês
+  const execucoesPorEx = {};
+  historico.forEach(w => {
+    (w.ex || []).forEach(ex => {
+      if(!ex.s) return;
+      const trabalho = ex.s.filter(s => s.t !== 'A' && serieFeita(s));
+      if(!trabalho.length) return;
+      if(!execucoesPorEx[ex.e]) execucoesPorEx[ex.e] = [];
+      trabalho.forEach(s => {
+        execucoesPorEx[ex.e].push({
+          kg: s.kg || 0,
+          reps: repsDe(s),
+          rpe: s.rpef !== undefined && s.rpef !== '' ? s.rpef : s.rpe,
+          data: w.d,
+          treino: w.n
+        });
+      });
+    });
+  });
+
+  // Para cada exercício na rotina atual, buscar prescrição e comparar
+  let linhas = '';
+  rotinas.forEach(r => {
+    (r.semanas || [{ex: r.ex}]).forEach(w => {
+      (w.ex || []).forEach(ex => {
+        if(!ex.s || !ex.s.length) return;
+        const prescricoes = ex.s.filter(s => s.t !== 'A').map(s => ({
+          kg: s.kg || 0,
+          reps: s.r || '',
+          rpe: s.rpe || ''
+        }));
+        if(!prescricoes.length) return;
+
+        const execs = execucoesPorEx[ex.e] || [];
+        const mediaKg = execs.length ? (execs.reduce((a,b) => a + b.kg, 0) / execs.length).toFixed(1) : '—';
+        const mediaReps = execs.length ? (execs.reduce((a,b) => a + b.reps, 0) / execs.length).toFixed(1) : '—';
+        const maxKg = execs.length ? Math.max(...execs.map(e => e.kg)) : '—';
+        const sessObs = execs.length ? execs.length : 0;
+
+        const prescKg = prescricoes.map(p => p.kg).join(' / ');
+        const prescReps = prescricoes.map(p => p.reps).join(' / ');
+        const delta = (maxKg !== '—' && prescricoes[0].kg > 0) ? (((maxKg - prescricoes[0].kg) / prescricoes[0].kg) * 100).toFixed(0) + '%' : '—';
+
+        linhas += `<tr>
+          <td>${esc(ex.e)}</td>
+          <td>${prescKg} kg</td>
+          <td>${prescReps}</td>
+          <td>${prescricoes[0].rpe || '—'}</td>
+          <td>${mediaKg} kg</td>
+          <td>${mediaReps}</td>
+          <td>${maxKg} kg</td>
+          <td>${sessObs}</td>
+          <td class="${delta !== '—' && delta.replace('%','') > 10 ? 'warn' : delta !== '—' && delta.replace('%','') < -10 ? 'danger' : ''}">${delta}</td>
+        </tr>`;
+      });
+    });
+  });
+
+  if(!linhas) return '<div class="card"><p class="mu">Nenhum exercício com séries de trabalho para comparar.</p></div>';
+
+  return `
+    <div class="card" style="overflow-x:auto">
+      <h3>Prescrição vs Execução — ${mesAtual.replace('-','/')}</h3>
+      <p class="mu">Comparativo médio das cargas executadas vs prescritas no mês. Verde = no alvo, Amarelo = acima, Vermelho = muito abaixo.</p>
+      <table style="width:100%;border-collapse:collapse;font-size:.8rem">
+        <thead>
+          <tr style="background:var(--bg2);border-bottom:2px solid var(--ln)">
+            <th style="padding:10px;text-align:left">Exercício</th>
+            <th style="padding:10px;text-align:center">Carga Prescrita</th>
+            <th style="padding:10px;text-align:center">Reps Prescritas</th>
+            <th style="padding:10px;text-align:center">RPE Alvo</th>
+            <th style="padding:10px;text-align:center">Carga Média</th>
+            <th style="padding:10px;text-align:center">Reps Médias</th>
+            <th style="padding:10px;text-align:center">Carga Máx</th>
+            <th style="padding:10px;text-align:center">Sessões</th>
+            <th style="padding:10px;text-align:center">Δ Carga</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${linhas}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
 
 function htmlPerfilHistorico(u){
   const todos = hist(u), mais = todos.length - profHistLim;
@@ -3414,21 +3698,90 @@ function viewC(){
     <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>${cloudStatusHTML('coach-mobile-sync')}`;
 
  if(coachTab === 'inicio' && !open){
-   const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['semFicha','Sem ficha'],['inativo','Frequência'],['avaliacao','Avaliações']];
-   const filtros = tiposPrioridade.map(([tipo,nome]) => `<button class="btn s g" data-c="filterPriority" data-id="${tipo}" aria-pressed="${coachPriorityFilter === tipo}">${nome}</button>`).join('');
-   const prioridadeHTML = prioridades.filter(item => coachPriorityFilter === 'todos' || item.tipo === coachPriorityFilter).map(item => `<div class="coach-priority-row">
-       <span class="coach-priority-icon ${item.tipo}" aria-hidden="true">${item.tipo==='mensagem'?'<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>':item.tipo==='avaliacao'?'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'}</span>
-       <span class="coach-priority-main"><b>${esc(D.perfis[item.u].n)}</b><small>${esc(item.texto)}</small></span>
-       <span class="coach-priority-kind">${item.detalhe}</span>
-       ${item.tipo==='inativo'?`<button class="btn s g coach-contact" aria-label="Chamar ${esc(D.perfis[item.u].n)} pelo WhatsApp" onclick="abrirWhats('${esc(item.u)}','sumiu')">Chamar</button>`:''}
-       <div class="coach-priority-actions">${item.tipo === 'semFicha' ? montarFichaHTML(item.u) : ''}
-       ${item.tipo==='avaliacao'?`<button class="btn s t coach-contact" data-toggle-anamnese="${esc(item.u)}" data-toggle-anamnese-value="true">Liberar avaliação</button>`:''}
-       ${item.tipo === 'inativo' ? `<button class="btn s g" data-c="deferPriority" data-id="${esc(item.u)}">Lembrar amanhã</button>` : ''}
-       ${item.tipo === 'mensagem' ? `<button class="btn s g" data-c="readPriority" data-id="${esc(item.u)}">Marcar lida</button>` : ''}
-       <button class="btn s g coach-open" aria-label="Abrir cadastro de ${esc(D.perfis[item.u].n)}" data-c="open" data-id="${esc(item.u)}" data-profile-tab="${item.aba}">Abrir</button>
-       </div>
-     </div>`).join('');
-   h += `<div class="coach-page-heading coach-dashboard-heading"><div><span class="coach-eyebrow">PAINEL DO TREINADOR · ${dtFull(hojeStr)}</span><h1>Visão do dia</h1><p>Veja quem precisa de atenção e acompanhe a rotina da equipe.</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Adicionar aluno</button></div>
+    const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['semFicha','Sem ficha'],['inativo','Frequência'],['avaliacao','Avaliações']];
+    const filtros = tiposPrioridade.map(([tipo,nome]) => `<button class="btn s g" data-c="filterPriority" data-id="${tipo}" aria-pressed="${coachPriorityFilter === tipo}">${nome}</button>`).join('');
+    const prioridadeHTML = prioridades.filter(item => coachPriorityFilter === 'todos' || item.tipo === coachPriorityFilter).map(item => `<div class="coach-priority-row">
+        <span class="coach-priority-icon ${item.tipo}" aria-hidden="true">${item.tipo==='mensagem'?'<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>':item.tipo==='avaliacao'?'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'}</span>
+        <span class="coach-priority-main"><b>${esc(D.perfis[item.u].n)}</b><small>${esc(item.texto)}</small></span>
+        <span class="coach-priority-kind">${item.detalhe}</span>
+        ${item.tipo==='inativo'?`<button class="btn s g coach-contact" aria-label="Chamar ${esc(D.perfis[item.u].n)} pelo WhatsApp" onclick="abrirWhats('${esc(item.u)}','sumiu')">Chamar</button>`:''}
+        <div class="coach-priority-actions">${item.tipo === 'semFicha' ? montarFichaHTML(item.u) : ''}
+        ${item.tipo==='avaliacao'?`<button class="btn s t coach-contact" data-toggle-anamnese="${esc(item.u)}" data-toggle-anamnese-value="true">Liberar avaliação</button>`:''}
+        ${item.tipo === 'inativo' ? `<button class="btn s g" data-c="deferPriority" data-id="${esc(item.u)}">Lembrar amanhã</button>` : ''}
+        ${item.tipo === 'mensagem' ? `<button class="btn s g" data-c="readPriority" data-id="${esc(item.u)}">Marcar lida</button>` : ''}
+        <button class="btn s g coach-open" aria-label="Abrir cadastro de ${esc(D.perfis[item.u].n)}" data-c="open" data-id="${esc(item.u)}" data-profile-tab="${item.aba}">Abrir</button>
+        </div>
+      </div>`).join('');
+
+    // === 3.1: Grade "Meus Alunos" com Score de Aderência ===
+    const mesAtual = mesAt();
+    const hojeStr = hoje();
+    const alunosGrid = ids.map(u => {
+      const p = D.perfis[u];
+      const ad = aderenciaAluno(u, mesAtual);
+      const ult = hist(u)[0];
+      const fezHoje = ult && ult.d === hojeStr;
+      const totalRotinas = rts(u).length;
+      const anam = getAnamneseList(u)[0];
+      const sessoesSemanais = anam && parseInt(anam.dias) ? parseInt(anam.dias) : 3;
+      const aviso = D.avisosCoach && D.avisosCoach[u];
+      const rank = D.rankingHabilitado && D.rankingHabilitado[u] ? pontuacaoMesRank(u, mesAtual) : null;
+      const diasDesdeUlt = ult ? Math.floor((Date.parse(hojeStr) - Date.parse(ult.d)) / 864e5) : null;
+
+      // Status badge
+      let statusBadge = '', statusClass = '';
+      if(aviso) { statusBadge = '💬 Nova msg'; statusClass = 'pri'; }
+      else if(fezHoje) { statusBadge = '✅ Treinou hoje'; statusClass = 'ok'; }
+      else if(!totalRotinas) { statusBadge = '⚠️ Sem ficha'; statusClass = 'warn'; }
+      else if(diasDesdeUlt === null || diasDesdeUlt >= 7) { statusBadge = '😴 Inativo'; statusClass = 'warn'; }
+      else { statusBadge = '🟢 Em dia'; statusClass = 'ok'; }
+
+      // Progressão badge
+      let progBadge = '';
+      if(rank && rank.exerciciosComProgresso > 0) {
+        progBadge = `<span class="bd pri" style="font-size:.65rem">📈 +${rank.progressaoPct}% (${rank.exerciciosComProgresso} ex)</span>`;
+      }
+
+      return `
+        <article class="coach-student-card" data-u="${esc(u)}" data-status="${aviso ? 'msg' : fezHoje ? 'fezHoje' : !totalRotinas ? 'semFicha' : diasDesdeUlt >= 7 ? 'inativo' : 'emDia'}" data-ranking="${rank ? 'sim' : 'nao'}">
+          <div class="coach-student-card-header">
+            <div class="coach-student-avatar">${esc(p.n.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())}</div>
+            <div class="coach-student-card-info">
+              <div style="display:flex;align-items:center;gap:8px">
+                <b style="font-size:.95rem">${esc(p.n)}</b>
+                <span class="bd ${statusClass}" style="font-size:.65rem">${statusBadge}</span>
+              </div>
+              <small class="mu">${ult ? `Último: ${esc(dt(ult.d))} · ${esc(ult.n)}` : 'Sem treino registrado'}</small>
+            </div>
+          </div>
+          <div class="coach-student-card-stats">
+            <div class="stat">
+              <b style="color:${ad.pct >= 80 ? 'var(--ok)' : ad.pct >= 50 ? 'var(--wn-tx)' : 'var(--danger)'}">${ad.pct}%</b>
+              <span class="mu">Aderência</span>
+              <small class="mu">${ad.treinosMes}/${ad.metaMes} treinos</small>
+            </div>
+            <div class="stat">
+              <b>${totalRotinas}</b>
+              <span class="mu">Fichas</span>
+              <small class="mu">${totalRotinas < sessoesSemanais ? `Faltam ${sessoesSemanais - totalRotinas}` : 'Adequado'}</small>
+            </div>
+            ${rank ? `<div class="stat">
+              <b style="color:var(--pri)">${rank.score}</b>
+              <span class="mu">Ranking</span>
+              <small class="mu">${rank.adesaoPct}% adesão · ${rank.progressaoPct}% carga</small>
+            </div>` : `<div class="stat"><span class="mu">Ranking desativado</span></div>`}
+          </div>
+          <div class="coach-student-card-actions">
+            <button class="btn s g" data-c="open" data-id="${esc(u)}" data-profile-tab="resumo">Abrir</button>
+            ${!totalRotinas ? `<button class="btn s t" data-c="modelForStudent" data-id="${esc(u)}">Montar ficha</button>` : ''}
+            ${aviso ? `<button class="btn s g" data-c="readPriority" data-id="${esc(u)}">Marcar lida</button>` : ''}
+          </div>
+          ${progBadge ? `<div class="coach-student-card-prog">${progBadge}</div>` : ''}
+        </article>
+      `;
+    }).join('');
+
+    h += `<div class="coach-page-heading coach-dashboard-heading"><div><span class="coach-eyebrow">PAINEL DO TREINADOR · ${dtFull(hojeStr)}</span><h1>Visão do dia</h1><p>Veja quem precisa de atenção e acompanhe a rotina da equipe.</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Adicionar aluno</button></div>
       <section class="coach-priority-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Precisa de atenção</h2><p>Mensagens, frequência e avaliações pendentes</p></div><button class="btn s g" onclick="setCoachTab('alunos')">Ver todos</button></div>
         <div class="coach-priority-filters" role="group" aria-label="Filtrar pendências">${filtros}</div>
         ${prioridadeHTML || '<div class="coach-empty"><b>Nenhuma pendência neste filtro</b></div>'}
@@ -3439,8 +3792,29 @@ function viewC(){
       <div class="kpi-card"><span class="mu">Adesão média</span><b style="color:var(--ok)">${mediaAderencia}%</b></div>
       <div class="kpi-card"><span class="mu">Para acompanhar</span><b>${new Set(prioridades.map(item => item.u)).size}</b></div>
     </div>
-   `;
- }
+
+    <!-- 3.1: Grade de alunos com aderência -->
+    <section class="coach-students-grid-panel">
+      <div class="coach-panel-heading">
+        <div><span class="coach-section-kicker">EQUIPE</span><h2>Meus Alunos · ${mesAtual.replace('-','/')}</h2><p>Aderência, fichas e ranking num relance.</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input class="t" id="coachStudentsSearch" type="search" placeholder="Filtrar por nome..." style="width:auto;min-width:180px;flex:1" oninput="filtrarAlunosGrid(this.value)">
+          <select class="t" id="coachStudentsFilter" style="width:auto;min-width:140px" onchange="filtrarAlunosGridPorStatus(this.value)">
+            <option value="todos">Todos</option>
+            <option value="atencao">Precisam atenção</option>
+            <option value="semFicha">Sem ficha</option>
+            <option value="inativo">Inativos 7+ dias</option>
+            <option value="ranking">No ranking</option>
+          </select>
+        </div>
+      </div>
+      <div class="coach-students-grid" id="coachStudentsGrid">${alunosGrid}</div>
+    </section>
+
+    <!-- 3.2: Progressão pronta para aprovar -->
+    <section class="coach-progression-panel" id="coachProgressionPanel">${renderCoachProgressionPanel()}</section>
+    `;
+  }
 
  if(coachTab === 'financeiro'){
    h+=`
@@ -3505,7 +3879,7 @@ if(open && D.perfis[open]){
   const anamList = getAnamneseList(u);
   const cooperList = (D.cooper && D.cooper[u]) || [];
 
-  const abas = [['resumo','Acompanhamento'],['treinos','Treinos'],['avaliacoes','Avaliações'],['chat','Chat']];
+  const abas = [['resumo','Acompanhamento'],['treinos','Treinos'],['avaliacoes','Avaliações'],['chat','Chat'],['comparativo','Comparativo']];
   h = `<div class="coach-app-layout"><aside class="coach-sidebar" aria-label="Navegação do treinador"><div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}</aside><div class="coach-content coach-profile">
        <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>${cloudStatusHTML('coach-mobile-sync')}
        <button class="x" data-c="back">← Todos os alunos</button>
@@ -3537,6 +3911,7 @@ if(open && D.perfis[open]){
  $('vt').querySelectorAll('[data-valor-aluno]').forEach(b => b.onchange = () => atualizarValorAluno(b.dataset.valorAluno,b.value));
  $('vt').querySelectorAll('[data-toggle-pagamento]').forEach(b => b.onclick = () => togglePagamentoPin(b.dataset.togglePagamento,b.dataset.statusPagamento==='true'));
  $('vt').querySelectorAll('[data-cobrar-aluno]').forEach(b => b.onclick = () => abrirWhats(b.dataset.cobrarAluno,'cobrar'));
+  $('vt').querySelectorAll('[data-c="approveProgression"]').forEach(b => b.onclick = () => aprovarProgressao(b.dataset.u, b.dataset.ex, Number(b.dataset.nova)));
 }
 
 async function toggleCheck(u, status){

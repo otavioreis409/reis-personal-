@@ -1,0 +1,50 @@
+# Decisões — App personal trainer
+
+Registro do **porquê** das escolhas. Mais recente no topo.
+
+## 2026-12-07 — Trocas reutilizáveis no editor de treinos
+
+- **Motivo:** acelerar a adaptação de fichas sem alterar a prescrição nem o modelo original.
+- **Escolhas:** trocar exercício na própria ficha; sugerir o grupo muscular atual e permitir busca por nome, equipamento ou movimento; manter séries, descanso e observações; salvar pares reutilizáveis sob demanda na biblioteca existente.
+- **Persistência:** guardar os pares no registro do exercício em `D.biblioteca`, usando o salvamento Supabase já permitido para `biblioteca`; sem nova seção, migration ou mudança de schema.
+- **Limite do catálogo:** equipamento e padrão de movimento não têm campos próprios. A busca usa os nomes e informa essa limitação; o grupo muscular vem do catálogo.
+- **Visual:** cartões mais compactos no computador e cartões legíveis no celular; modelos continuam alterados somente no fluxo explícito de edição.
+
+## 2026-12-07 — Imagem de treino compartilhada
+
+- **Motivo:** fazer o resumo compartilhado valorizar o esforço e os resultados da sessão, com leitura rápida em Story e Feed.
+- **Escolhas:** manter a identidade preta e amarela; destacar volume e métricas da sessão; incluir até três exercícios com carga/séries registradas ou resultados de corrida informados pelo aluno.
+- **Limite:** a imagem não calcula distância, ritmo nem resultado de corrida ausente no registro.
+
+## 2026-12-07 — Parear sessões atualizadas pelo nome
+
+- **Motivo:** a posição de uma sessão pode mudar entre versões do modelo e substituir a ficha errada do aluno.
+- **Escolha:** ao preparar atualização, substituir automaticamente apenas quando o nome normalizado da sessão corresponder de forma única a uma ficha do mesmo modelo. Sem correspondência única, adicionar como nova ficha e deixar a decisão explícita para o treinador.
+- **Limite:** renomear sessão não é inferido como continuidade; associação por ID estável exigiria mudança de formato e migração dos dados existentes.
+
+## 2026-12-07 — Busca e prioridade ao adaptar modelos
+
+- **Motivo:** reduzir o tempo do treinador para localizar alunos e reaproveitar fichas com menos atrito.
+- **Escolhas:** filtrar a lista de alunos pelo nome sem descartar seleções já feitas; exibir quantidade selecionada; destacar “Adaptar para aluno(s)” como ação principal da biblioteca.
+- **Limite:** cada cópia continua exigindo revisão antes de liberar o treino.
+
+## 2026-12-07 — Melhorias de adesão, prescrição e estados
+
+- **Motivo:** aplicar as melhorias aprovadas pelo treinador para o uso diário de alunos e treinador.
+- **Escolhas:** priorizar Modelos ao abrir o painel do treinador; destacar Treino e Chat no menu inferior do aluno; manter histórico, progresso, hábitos e ranking no menu “Mais”; mostrar estados reais de salvamento e envio assíncrono; adicionar dois programas de referência de cinco sessões, com divisões distintas, para revisão antes de aplicar.
+- **Hierarquia do aluno:** mostrar a ficha do treino de hoje logo após a saudação; deixar o resumo semanal e mensal abaixo como apoio, conforme aprovado pelo usuário.
+- **Limites:** manter rascunhos locais; não alterar nem publicar migrations do Supabase sem conferir o schema remoto; revisar apenas o risco do ranking no código e registrar a validação remota como pendência.
+- **Alternativas descartadas:** sincronizar rascunhos entre dispositivos; adicionar confirmação de leitura ao chat; redesenhar a identidade visual.
+
+## 2026-12-07 — Criação do projeto
+
+- **Motivo:** iniciar o projeto.
+- **Escolhas:** stack não informado.
+- **Alternativas descartadas:** (preencher)
+
+## 2026-12-07 — Usar o repositório Reis Personal nesta pasta
+
+- **Motivo:** o usuário identificou otavioreis409/reis-personal- como seu app e pediu para baixá-lo nesta pasta.
+- **Escolhas:** manter o caminho registrado App personal trainer, trazer o conteúdo do remoto para a raiz e preservar os arquivos locais de contexto.
+- **Alternativas descartadas:** criar uma segunda pasta para o mesmo projeto.
+

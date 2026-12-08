@@ -1,0 +1,23 @@
+{
+  "name": "reis-personal",
+  "version": "2.0.0",
+  "description": "App personal trainer - Reis Personal",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/training-planner.test.cjs && node tests/student-progress.test.cjs && node tests/share-image.test.cjs && node tests/catalogo-5-dias.test.cjs",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:ui": "playwright test --ui",
+    "serve": "npx serve . -p 3000",
+    "dev": "npx serve . -p 3000",
+    "lint": "echo 'No linter configured'"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.40.0",
+    "playwright": "^1.40.0"
+  },
+  "dependencies": {},
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

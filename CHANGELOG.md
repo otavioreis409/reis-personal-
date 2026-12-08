@@ -1,0 +1,18 @@
+# Changelog — App personal trainer
+
+## 2026-12-07
+
+- Imagem compartilhada do treino ganhou hierarquia mais clara para volume, duração e métricas, com até três destaques de exercícios ou resultados de corrida registrados; identidade Reis Personal e formatos Story/Feed foram preservados. Suíte: 27/27. Commit `1afd6d8` enviado; deploy Vercel READY e URL pública respondeu HTTP 200.
+- Editor do treinador ganhou troca inline de exercícios, filtro por grupo muscular e busca por nome/equipamento/movimento; séries, descanso e observações permanecem. Trocas podem ser salvas e reutilizadas na biblioteca sincronizada. Cartões ficaram mais compactos no computador e mantêm espaço de toque no celular. Suíte: 25/25. Produção Vercel READY no commit `c695a43`; página e recursos retornaram HTTP 200.
+- Criação do projeto.
+- Checkout do repositório `otavioreis409/reis-personal-` integrado nesta pasta; arquivos locais de contexto preservados.
+- Painel do treinador agora abre em Modelos; navegação móvel do aluno destaca Treino e Chat.
+- Catálogo ganhou dois programas de referência de cinco sessões, com divisões distintas.
+- Indicadores de salvamento e envio do chat mostram estados reais; o chat informa que não confirma leitura.
+- Suíte automatizada passou (19/19); commit `1d8b8fb` enviado ao GitHub e deploy de produção Vercel concluído.
+- Tela inicial do aluno agora põe a ficha e a ação “Iniciar treino” antes do resumo semanal/mensal.
+- Botão “Iniciar treino” recebeu foco visível para navegação por teclado; mudança local, ainda sem publicação.
+- Biblioteca de modelos destaca “Adaptar para aluno(s)”; seletor de destinatários agora busca por nome sem apagar as seleções. Suíte automatizada: 20/20.
+- Removidos dois rótulos redundantes nas telas do aluno e da biblioteca do treinador para simplificar a hierarquia visual.
+- Atualização em lote de modelos agora associa fichas pela correspondência única do nome da sessão; reordenações não direcionam a substituição para outro dia e nomes ambíguos não são substituídos automaticamente. Testes: 22/22.
+- Commit `65ff60f` publicado no GitHub; deploy de produção Vercel READY e resposta HTTP 200.
