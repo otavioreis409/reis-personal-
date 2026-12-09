@@ -6,11 +6,12 @@ Aplicativo web de treinamento para treinador e alunos. O código atual veio do r
 
 ## Estado atual
 
-- **Modo treinador (local)**: é possível aplicar modelos pela biblioteca, enviar o modelo em edição para seleção de alunos e, ao montar/editar ficha individual do zero, usar “Aplicar treino ao aluno” para revisar e liberar. Ainda não publicado.
+- **Modo treinador**: é possível aplicar modelos pela biblioteca, enviar o modelo em edição para seleção de alunos e, ao montar/editar ficha individual do zero, usar “Aplicar treino ao aluno” para revisar e liberar. Commit `6d81ab1` publicado no Vercel.
+- **Finalização do treino (local)**: a ação foi movida para uma barra fixa e a confirmação agora fica no app. Regressão coberta pela suíte; publicação pendente.
 - **Produção (monolítico)**: `app.js` + `training-planner.js` no Vercel. A correção do estado do chat do coach está publicada no commit `ef4f60d` (2026-12-08).
 - **Modular (`src/`)**: Em desenvolvimento, **não em produção**. ES Modules com importmap, store reativo, features separadas.
 - **Realtime Supabase**: migrations `20261208073454`, `20261208073718`, `20261208074218` e `20261208113900` aplicadas. Corrigida e publicada a inicialização dos canais após login manual no commit `124b702` (Vercel READY). Em produção, os canais de chat/ficha e treino ativo registraram `conectado`; uma mensagem do coach chegou ao aluno sem recarga. A sessão real do aluno permaneceu intacta; falta validar um evento de treino usando uma sessão descartável.
-- **Testes**: 27/27 passando (training-planner, student-progress, share-image, catalogo-5-dias); `node --check app.js` passa.
+- **Testes**: 29/29 passando (training-planner, student-progress, share-image, catalogo-5-dias); `node --check app.js` passa.
 - **Polimentos publicados**: busca no seletor de alunos, prioridade visual para "Adaptar", foco de teclado em "Iniciar treino", remoção de rótulos redundantes, pareamento seguro de sessões e troca reutilizável de exercícios no editor do treinador.
 - **Suíte automatizada**: 27/27. Busca de equipamento/movimento usa texto do nome, pois o catálogo não tem esses campos estruturados.
 - **Compartilhamento publicado**: imagem do treino preserva a identidade preta e amarela, com até três destaques apoiados nos dados registrados; Story e Feed continuam disponíveis.

@@ -197,7 +197,7 @@ function acharAlunoPorEmail(email, perfis){
   return Object.keys(perfis).find(k => String((perfis[k] || {}).email || '').trim().toLowerCase() === email) || null;
 }
 
-let coachView = false, coachTab = 'treinos', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null, cooperFormAberto = false;
+let coachView = false, coachTab = 'treinos', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null, cooperFormAberto = false, finalizacaoEmAndamento = false;
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos';
@@ -2585,15 +2585,33 @@ function renderW(){
     montarBlocos(w.ex).forEach(b => { h += b.label ? blocoHTML(b) : exercicioHTML(b.xis[0]); });
   }
 
-  h += `<button class="btn t" style="margin-top:20px" onclick="solicitarPseFinalizacao()">Finalizar Treino</button>
-        <button class="btn g" style="margin-top:10px" onclick="if(confirm('Cancelar treino atual?')){pararSessao();W=null;limparTreinoAtivo();$('w').hidden=true;view()}">Cancelar Treino</button>
-        </main>`;
+  h += `</main><div class="workout-actionbar" role="group" aria-label="Ações do treino">
+        <button type="button" class="btn t" data-workout-action="finish">Finalizar treino</button>
+        <button type="button" class="btn g" data-workout-action="cancel">Cancelar treino</button>
+        </div>`;
 
   const sc = $('w').scrollTop;
   $('w').innerHTML = h;
   $('w').hidden = false;
   $('w').scrollTop = sc;
 }
+
+async function handleWorkoutActionClick(event){
+  const button = event.target.closest('[data-workout-action]');
+  if(!button || !W) return;
+  event.preventDefault();
+  if(button.dataset.workoutAction === 'finish') solicitarPseFinalizacao();
+  else if(button.dataset.workoutAction === 'cancel' && confirm('Cancelar treino atual?')){
+    pararSessao();W=null;limparTreinoAtivo();$('w').hidden=true;view();
+  } else if(button.dataset.workoutAction === 'confirm-finish'){
+    if(finalizacaoEmAndamento)return;
+    finalizacaoEmAndamento=true;button.disabled=true;button.textContent='Salvando treino…';
+    try{await concluirFinalizacaoTreino();}
+    catch(error){mostrarAviso(error.message||'Não foi possível salvar o treino.');}
+    finally{finalizacaoEmAndamento=false;}
+  } else if(button.dataset.workoutAction === 'cancel-finish') $('modalCheckin').hidden=true;
+}
+document.addEventListener('click',handleWorkoutActionClick);
 
 // Voltar do treino: sem séries concluídas descarta a sessão; com progresso, pausa e mantém tudo salvo
 function voltarDoTreino(){
@@ -2634,11 +2652,13 @@ function toggleSerieDone(xi, si, tempoDescanso){
 }
 
 function solicitarPseFinalizacao(){
-  if(W.tipo !== 'corrida' && !W.ex.some(x => (x.s || []).some(s => s.done)) && !confirm('Você não marcou nenhuma série como feita. Finalizar mesmo assim?')) return;
+  if(!W)return;
+  const semSeriesFeitas=W.tipo !== 'corrida' && !W.ex.some(x => (x.s || []).some(s => s.done));
   const modal = $('modalCheckin');
   modal.innerHTML = `
     <div class="modal-box">
       <h3 style="color:var(--pri); margin-bottom:6px">🔥 Avaliação Pós-Treino (PSE)</h3>
+      ${semSeriesFeitas?'<p class="plan-warning" role="alert">Nenhuma série foi marcada como feita. Você ainda pode finalizar este treino.</p>':''}
       <p class="mu" style="margin-bottom:16px">De 1 a 10, qual foi o nível de esforço e cansaço geral deste treino?</p>
 
       <select class="t" id="selectPseFinal" style="margin-bottom:20px">
@@ -2652,7 +2672,7 @@ function solicitarPseFinalizacao(){
         <option value="1">1 a 3 - Muito leve / Regenerativo</option>
       </select>
 
-      <button class="btn t" onclick="concluirFinalizacaoTreino()">Concluir e Salvar Treino</button>
+      <div class="planner-actions"><button type="button" class="btn g" data-workout-action="cancel-finish">Voltar ao treino</button><button type="button" class="btn t" data-workout-action="confirm-finish">${semSeriesFeitas?'Finalizar mesmo assim':'Concluir e salvar treino'}</button></div>
     </div>
   `;
   modal.hidden = false;

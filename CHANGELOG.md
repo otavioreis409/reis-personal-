@@ -2,7 +2,8 @@
 
 ## 2026-12-09
 
-- No perfil do aluno, mantido o acesso à biblioteca com ele pré-selecionado; nos editores simples e avançado, modelos podem seguir para seleção de alunos e fichas individuais têm “Aplicar treino ao aluno”, encaminhando o rascunho para revisão e liberação. Regressão do fluxo do zero coberta; suíte 28/28. Alteração local; não publicada nem testada em sessão autenticada.
+- Publicado o acesso para aplicar modelos pela biblioteca, pelo editor e pelo perfil do aluno; fichas montadas do zero também seguem para revisão e liberação. Commit `6d81ab1`, Vercel READY; suíte 28/28.
+- **Finalização do treino**: ação fixa durante a sessão, confirmação dentro do app, rótulo “Salvando treino…” e proteção contra duplo envio. Regressão coberta; suíte 29/29. Publicação pendente; fluxo não foi testado com sessão autenticada real.
 
 ## 2026-12-08
 
