@@ -6,6 +6,7 @@ Aplicativo web de treinamento para treinador e alunos. O código atual veio do r
 
 ## Estado atual
 
+- **Modo treinador (local)**: é possível aplicar modelos pela biblioteca, enviar o modelo em edição para seleção de alunos e, ao montar/editar ficha individual do zero, usar “Aplicar treino ao aluno” para revisar e liberar. Ainda não publicado.
 - **Produção (monolítico)**: `app.js` + `training-planner.js` no Vercel. A correção do estado do chat do coach está publicada no commit `ef4f60d` (2026-12-08).
 - **Modular (`src/`)**: Em desenvolvimento, **não em produção**. ES Modules com importmap, store reativo, features separadas.
 - **Realtime Supabase**: migrations `20261208073454`, `20261208073718`, `20261208074218` e `20261208113900` aplicadas. Corrigida e publicada a inicialização dos canais após login manual no commit `124b702` (Vercel READY). Em produção, os canais de chat/ficha e treino ativo registraram `conectado`; uma mensagem do coach chegou ao aluno sem recarga. A sessão real do aluno permaneceu intacta; falta validar um evento de treino usando uma sessão descartável.

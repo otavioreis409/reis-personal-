@@ -3834,8 +3834,10 @@ function htmlPerfilTreinos(u, R){
       </div>
     </details>`;
   }).join('');
-  return `<h2>Rotinas de Treino</h2>${planDraftList(u)}
-    ${lista || '<p class="mu">Nenhuma ficha cadastrada ainda.</p>'+montarFichaHTML(u)}
+  return `<h2>Rotinas de Treino</h2>
+    <button class="btn t" style="width:100%;margin:0 0 12px" data-c="modelForStudent" data-id="${esc(u)}">＋ Aplicar modelo a este aluno</button>
+    ${planDraftList(u)}
+    ${lista || '<p class="mu">Nenhuma ficha cadastrada ainda.</p>'}
     <div style="display:flex; gap:8px; margin:10px 0"><button class="btn t" style="flex:1" data-c="newR">+ Musculação</button><button class="btn g" style="flex:1; border-color:var(--acc); color:var(--acc)" data-c="newRRun">+ Corrida</button></div>
     <button class="btn g" style="width:100%" data-plan="save-program" data-user="${esc(u)}">💾 Salvar programa completo como modelo</button>`;
 }

@@ -1,5 +1,9 @@
 # Changelog — App personal trainer
 
+## 2026-12-09
+
+- No perfil do aluno, mantido o acesso à biblioteca com ele pré-selecionado; nos editores simples e avançado, modelos podem seguir para seleção de alunos e fichas individuais têm “Aplicar treino ao aluno”, encaminhando o rascunho para revisão e liberação. Regressão do fluxo do zero coberta; suíte 28/28. Alteração local; não publicada nem testada em sessão autenticada.
+
 ## 2026-12-08
 
 - **Correção e teste de inicialização do Realtime**: o login manual carregava chat/treino sem iniciar os canais; a inscrição agora parte do carregamento comum da sessão autenticada e não bloqueia a entrada em caso de falha. Commit `124b702` publicado no GitHub e Vercel READY. Em produção, os canais de chat/ficha e treino ativo registraram `conectado`; o coach enviou “Teste Realtime 124b702” e o aluno recebeu sem recarregar. Sintaxe e suíte 27/27 passaram; o treino real permaneceu intacto. Falta testar uma atualização de treino em sessão descartável.

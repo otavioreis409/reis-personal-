@@ -66,6 +66,16 @@ test('replacement preserves version and other routines',async()=>{
   assert.equal(e.run('D.rotinas.a.rt[0].versoes[0].ficha.n'),'Treino A');
   assert.equal(e.run('D.rotinas.a.rt[0].n'),'Novo nome');
 });
+test('from-scratch routine can be reviewed and applied to its student',async()=>{
+  const e=environment();e.run("ed=fixture();planOpenRoutine('a',ed)");
+  assert.ok(e.run('planEditorHTML()').includes('Aplicar treino ao aluno'));
+  await e.run("planAction('apply-current-routine')");
+  assert.equal(e.run('planState.review'),true);
+  assert.ok(e.run('planEditorHTML()').includes('Salvar e liberar treino'));
+  await e.run('planCommit()');
+  assert.equal(e.run('D.rotinas.a.rt.length'),1);
+  assert.equal(e.run('D.rotinas.a.rt[0].n'),'Treino A');
+});
 test('same replacement destination twice is rejected without partial write',async()=>{
   const e=environment();e.run("D.templates.t={...fixture(),rotinas:[fixture(),fixture()]};D.rotinas.a={rt:[{...fixture(),id:'old'}]}");
   await e.run("planAction('apply-model',{id:'t',user:'a'})");await e.run("planAction('prepare-apply')");
