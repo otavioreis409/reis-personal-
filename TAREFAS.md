@@ -19,7 +19,7 @@
 
 ## Concluídas
 
-- [x] Corrigir a finalização do treino no aluno: ação fixa e clicável durante a sessão, confirmação dentro do app, estado “Salvando treino…” e proteção contra envio duplo. Teste de regressão incluído; suíte 29/29. Publicação pendente.
+- [x] Corrigir a finalização do treino no aluno: ação fixa e clicável durante a sessão, confirmação dentro do app, estado “Salvando treino…” e proteção contra envio duplo. Teste de regressão incluído; suíte 29/29; commit `1a9a576` publicado no Vercel READY.
 - [x] Publicar acesso para aplicar modelos pelo editor e pelo perfil do aluno, incluindo fichas montadas do zero. Commit `6d81ab1`, Vercel READY; suíte 28/28.
 - [x] Corrigir o reset do painel do coach após enviar chat: atualizar somente mensagens e avisos preserva a lista carregada por `reis_get_students()`. Publicado em `ef4f60d`, Vercel READY; sintaxe e suíte: 27/27. Reteste em produção confirmado pelo usuário.
 - [x] Conferir em produção lista estável, sessão ativa carregada no cartão com selo “Ao vivo”, consulta de `treinos_ativos` HTTP 200 e WebSocket HTTP 101. Um relato posterior esclareceu que chat e treino ainda dependem de recarga; publicação e validação da correção automática seguem pendentes abaixo.

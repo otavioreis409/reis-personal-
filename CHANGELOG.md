@@ -3,7 +3,7 @@
 ## 2026-12-09
 
 - Publicado o acesso para aplicar modelos pela biblioteca, pelo editor e pelo perfil do aluno; fichas montadas do zero também seguem para revisão e liberação. Commit `6d81ab1`, Vercel READY; suíte 28/28.
-- **Finalização do treino**: ação fixa durante a sessão, confirmação dentro do app, rótulo “Salvando treino…” e proteção contra duplo envio. Regressão coberta; suíte 29/29. Publicação pendente; fluxo não foi testado com sessão autenticada real.
+- **Finalização do treino**: ação fixa durante a sessão, confirmação dentro do app, rótulo “Salvando treino…” e proteção contra duplo envio. Regressão coberta; suíte 29/29. Commit `1a9a576` publicado no Vercel READY; assets públicos responderam HTTP 200. O salvamento autenticado não foi executado com uma sessão real.
 
 ## 2026-12-08
 
