@@ -4166,6 +4166,133 @@ async function toggleRankingAluno(u, status){
   }
   viewC();
 }
+
+function renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, coachPriorityFilter, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje) {
+  const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['semFicha','Sem ficha'],['inativo','Frequencia'],['avaliacao','Avaliacoes']];
+  const filtros = tiposPrioridade.map(([tipo,nome]) => '<button class="btn s g" data-c="filterPriority" data-id="' + tipo + '" aria-pressed="' + (coachPriorityFilter === tipo) + '">' + nome + '</button>').join('');
+  const prioridadeHTML = prioridades.filter(item => coachPriorityFilter === 'todos' || item.tipo === coachPriorityFilter).map(item => {
+    let iconSvg = '';
+    if (item.tipo === 'mensagem') {
+      iconSvg = '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>';
+    } else if (item.tipo === 'avaliacao') {
+      iconSvg = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>';
+    } else {
+      iconSvg = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
+    }
+    return '<div class="coach-priority-row">' +
+      '<span class="coach-priority-icon ' + item.tipo + '" aria-hidden="true">' + iconSvg + '</span>' +
+      '<span class="coach-priority-main"><b>' + esc(D.perfis[item.u].n) + '</b><small>' + esc(item.texto) + '</small></span>' +
+      '<span class="coach-priority-kind">' + item.detalhe + '</span>' +
+      (item.tipo === 'inativo' ? '<button class="btn s g coach-contact" aria-label="Chamar ' + esc(D.perfis[item.u].n) + ' pelo WhatsApp" onclick="abrirWhats(\'' + esc(item.u) + '\',\'sumiu\')">Chamar</button>' : '') +
+      '<div class="coach-priority-actions">' + (item.tipo === 'semFicha' ? montarFichaHTML(item.u) : '') +
+      (item.tipo === 'avaliacao' ? '<button class="btn s t coach-contact" data-toggle-anamnese="' + esc(item.u) + '" data-toggle-anamnese-value="true">Liberar avaliacao</button>' : '') +
+      (item.tipo === 'inativo' ? '<button class="btn s g" data-c="deferPriority" data-id="' + esc(item.u) + '">Lembrar amanha</button>' : '') +
+      (item.tipo === 'mensagem' ? '<button class="btn s g" data-c="readPriority" data-id="' + esc(item.u) + '">Marcar lida</button>' : '') +
+      '<button class="btn s g coach-open" aria-label="Abrir cadastro de ' + esc(D.perfis[item.u].n) + '" data-c="open" data-id="' + esc(item.u) + '" data-profile-tab="' + item.aba + '">Abrir</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  const alunosGrid = ids.map(u => {
+    const p = D.perfis[u];
+    const ad = aderenciaAluno(u, mesAtual);
+    const ult = hist(u)[0];
+    const fezHoje = ult && ult.d === hojeStr;
+    const totalRotinas = rts(u).length;
+    const anam = getAnamneseList(u)[0];
+    const sessoesSemanais = anam && parseInt(anam.dias) ? parseInt(anam.dias) : 3;
+    const aviso = D.avisosCoach && D.avisosCoach[u];
+    const rank = D.rankingHabilitado && D.rankingHabilitado[u] ? pontuacaoMesRank(u, mesAtual) : null;
+    const diasDesdeUlt = ult ? Math.floor((Date.parse(hojeStr) - Date.parse(ult.d)) / 864e5) : null;
+    const treinoAoVivo = activeWorkoutsRealtime.get(u)?.active;
+
+    let statusBadge = '', statusClass = '';
+    if (aviso) { statusBadge = '💬 Nova msg'; statusClass = 'pri'; }
+    else if (fezHoje) { statusBadge = '✅ Treinou hoje'; statusClass = 'ok'; }
+    else if (!totalRotinas) { statusBadge = '⚠️ Sem ficha'; statusClass = 'warn'; }
+    else if (diasDesdeUlt === null || diasDesdeUlt >= 7) { statusBadge = '😴 Inativo'; statusClass = 'warn'; }
+    else { statusBadge = '🟢 Em dia'; statusClass = 'ok'; }
+
+    let progBadge = '';
+    if (rank && rank.exerciciosComProgresso > 0) {
+      progBadge = '<span class="bd pri" style="font-size:.65rem">📈 +' + rank.progressaoPct + '% (' + rank.exerciciosComProgresso + ' ex)</span>';
+    }
+
+    const inicias = p.n.trim().split(/\s+/).slice(0,2).map(x => x[0]).join('').toUpperCase();
+    const ultDisplay = ult ? 'Último: ' + esc(dt(ult.d)) + ' · ' + esc(ult.n) : 'Sem treino registrado';
+    const adColor = ad.pct >= 80 ? 'var(--ok)' : ad.pct >= 50 ? 'var(--wn-tx)' : 'var(--danger)';
+    const fichasDisplay = totalRotinas < sessoesSemanais ? 'Faltam ' + (sessoesSemanais - totalRotinas) : 'Adequado';
+    const rankDisplay = rank ? '<div class="stat"><b style="color:var(--pri)">' + rank.score + '</b><span class="mu">Ranking</span><small class="mu">' + rank.adesaoPct + '% adesao · ' + rank.progressaoPct + '% carga</small></div>' : '<div class="stat"><span class="mu">Ranking desativado</span></div>';
+    const montarFichaBtn = !totalRotinas ? '<button class="btn s t" data-c="modelForStudent" data-id="' + esc(u) + '">Montar ficha</button>' : '';
+    const avisoBtn = aviso ? '<button class="btn s g" data-c="readPriority" data-id="' + esc(u) + '">Marcar lida</button>' : '';
+    const progDisplay = progBadge ? '<div class="coach-student-card-prog">' + progBadge + '</div>' : '';
+    const treinoAoVivoBadge = treinoAoVivo ? '<span class="bd ok" style="font-size:.65rem" aria-label="Treino em andamento">🏋️ Ao vivo</span>' : '';
+
+    return '<article class="coach-student-card" data-u="' + esc(u) + '" data-status="' + (aviso ? 'msg' : fezHoje ? 'fezHoje' : !totalRotinas ? 'semFicha' : diasDesdeUlt >= 7 ? 'inativo' : 'emDia') + '" data-ranking="' + (rank ? 'sim' : 'nao') + '">' +
+      '<div class="coach-student-card-header">' +
+        '<div class="coach-student-avatar">' + esc(inicias) + '</div>' +
+        '<div class="coach-student-card-info">' +
+          '<div style="display:flex;align-items:center;gap:8px">' +
+            '<b style="font-size:.95rem">' + esc(p.n) + '</b>' +
+            '<span class="bd ' + statusClass + '" style="font-size:.65rem">' + statusBadge + '</span>' +
+            treinoAoVivoBadge +
+          '</div>' +
+          '<small class="mu">' + ultDisplay + '</small>' +
+        '</div>' +
+      '</div>' +
+      '<div class="coach-student-card-stats">' +
+        '<div class="stat">' +
+          '<b style="color:' + adColor + '">' + ad.pct + '%</b>' +
+          '<span class="mu">Aderencia</span>' +
+          '<small class="mu">' + ad.treinosMes + '/' + ad.metaMes + ' treinos</small>' +
+        '</div>' +
+        '<div class="stat">' +
+          '<b>' + totalRotinas + '</b>' +
+          '<span class="mu">Fichas</span>' +
+          '<small class="mu">' + fichasDisplay + '</small>' +
+        '</div>' +
+        rankDisplay +
+      '</div>' +
+      '<div class="coach-student-card-actions">' +
+        '<button class="btn s g" data-c="open" data-id="' + esc(u) + '" data-profile-tab="resumo">Abrir</button>' +
+        montarFichaBtn + avisoBtn +
+      '</div>' +
+      progDisplay +
+    '</article>';
+  }).join('');
+
+  const busca = filtroAlunosBusca;
+  const statusFilter = filtroAlunosStatus;
+
+  return '<div class="coach-page-heading coach-students-heading"><div><span class="coach-eyebrow">ACOMPANHAMENTO</span><h1>Equipe</h1><p>' + totalAlunos + ' aluno' + (totalAlunos === 1 ? '' : 's') + ' na sua equipe · ' + new Set(prioridades.map(item => item.u)).size + ' precisam de atencao</p></div><button class="btn t coach-add-student" data-c="novoAluno">⊕ Adicionar aluno</button></div>' +
+    '<section class="coach-priority-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Precisa de atencao</h2><p>Mensagens, frequencia e avaliacoes pendentes</p></div><button class="btn s g" onclick="setCoachTab(\'equipe\')">Ver todos</button></div>' +
+      '<div class="coach-priority-filters" role="group" aria-label="Filtrar pendencias">' + filtros + '</div>' +
+      (prioridadeHTML || '<div class="coach-empty"><b>Nenhuma pendencia neste filtro</b></div>') +
+    '</section>' +
+    '<div class="dashboard-kpi-grid">' +
+      '<div class="kpi-card"><span class="mu">Alunos ativos</span><b>' + totalAlunos + '</b></div>' +
+      '<div class="kpi-card"><span class="mu">Treinou hoje</span><b style="color:var(--pri)">' + treinouHoje + '</b></div>' +
+      '<div class="kpi-card"><span class="mu">Adesao media</span><b style="color:var(--ok)">' + mediaAderencia + '%</b></div>' +
+      '<div class="kpi-card"><span class="mu">Para acompanhar</span><b>' + new Set(prioridades.map(item => item.u)).size + '</b></div>' +
+    '</div>' +
+    '<section class="coach-students-grid-panel">' +
+      '<div class="coach-panel-heading">' +
+        '<div><span class="coach-section-kicker">EQUIPE</span><h2>Meus Alunos · ' + mesAtual.replace('-','/') + '</h2><p>Aderencia, fichas e ranking num relance.</p></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<input class="t" id="coachStudentsSearch" type="search" placeholder="Filtrar por nome..." aria-label="Filtrar alunos por nome" style="width:auto;min-width:180px;flex:1" value="' + esc(busca) + '" oninput="filtrarAlunosGrid(this.value)">' +
+          '<select class="t" id="coachStudentsFilter" style="width:auto;min-width:140px" onchange="filtrarAlunosGridPorStatus(this.value)" value="' + esc(statusFilter) + '">' +
+            '<option value="todos">Todos</option>' +
+            '<option value="atencao">Precisam atencao</option>' +
+            '<option value="semFicha">Sem ficha</option>' +
+            '<option value="inativo">Inativos 7+ dias</option>' +
+            '<option value="ranking">No ranking</option>' +
+          '</select>' +
+        '</div>' +
+      '</div>' +
+      '<div class="coach-students-grid" id="coachStudentsGrid">' + alunosGrid + '</div>' +
+    '</section>';
+}
+
 function viewC(){
  const ids = Object.keys(D.perfis||{});
  const mesAtual = mesAt();
@@ -4367,20 +4494,9 @@ function viewC(){
 
  if(coachTab === 'treinos'){ h += planLibraryHTML(); }
 
- if(coachTab === 'alunos'){
-   const alunosAtencao = new Set(prioridades.map(item => item.u)).size;
-   h += `
-    <div class="coach-page-heading coach-students-heading"><div><span class="coach-eyebrow">ACOMPANHAMENTO</span><h1>Alunos</h1><p>${totalAlunos} aluno${totalAlunos===1?'':'s'} na sua equipe · ${alunosAtencao} precisam de atenção</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Adicionar aluno</button></div>
-    <div class="coach-student-filters">
-      <input class="t" id="buscaAlunosInput" aria-label="Buscar aluno por nome" autocomplete="off" placeholder="🔍 Pesquisar aluno por nome..." value="${esc(filtroAlunosBusca)}" oninput="filtroAlunosBusca=this.value; atualizarListaAlunos()">
-      <div class="coach-student-filter-chips">
-        ${[['todos','Todos'],['atencao','Precisam de atenção'],['semFicha','Sem ficha']].map(([k, t]) =>
-          `<button class="muscle-chip ${filtroAlunosStatus===k?'on':''}" onclick="filtroAlunosStatus='${k}'; viewC()">${t}</button>`).join('')}
-      </div>
-    </div>
-    <div class="coach-student-list" id="listaAlunos">${htmlListaAlunos()}</div>
-   `;
- }
+ if(coachTab === 'equipe'){
+    h += renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, coachPriorityFilter, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje);
+  }
 
 if(coachTab === 'ranking' && !open){ h += htmlRankingCoach(); } 
 if(open && D.perfis[open]){
