@@ -287,7 +287,7 @@ function acharAlunoPorEmail(email, perfis){
   return Object.keys(perfis).find(k => String((perfis[k] || {}).email || '').trim().toLowerCase() === email) || null;
 }
 
-let coachView = false, coachTab = 'treinos', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null, cooperFormAberto = false, finalizacaoEmAndamento = false;
+let coachView = false, coachTab = 'equipe', tab = 0, W = null, tk = null, rest = 0, ed = null, edTpl = null, open = null, cooperFormAberto = false, finalizacaoEmAndamento = false;
 let filtroMusculoAtual = 'Todos', exBuscaIdx = 0, exBuscaTpl = false;
 let filtroAlunosBusca = '';
 let filtroAlunosStatus = 'todos';
@@ -4189,13 +4189,13 @@ function viewC(){
  const ultBkGlobal = localStorage.getItem('reis_ultimo_backup') || '';
  const treinouHoje = ids.filter(u => { const x = hist(u)[0]; return x && x.d === hojeStr; }).length;
  const prioridades = ids.flatMap(u => pendenciasAluno(u, hojeStr));
- const navCoach = [['inicio','Início'],['alunos','Alunos'],['treinos','Modelos'],['financeiro','Financeiro'],['ranking','Ranking'],['dados','Dados']];
+ const navCoach = [['equipe','Equipe'],['prescricao','Prescrição'],['acompanha','Acompanha'],['gestao','Gestão']];
  const navAtiva = open ? 'alunos' : coachTab;
  const desenharNav = itens => itens.map(([key,label]) =>
    `<button class="coach-nav-tab ${navAtiva===key?'on':''}" data-coach-tab="${key}" ${navAtiva===key?'aria-current="page"':''}>${label}</button>`
  ).join('');
- const navCoachHTML = desenharNav(navCoach.slice(0,4)) + '<div class="coach-nav-divider">Outras opções</div>' + desenharNav(navCoach.slice(4));
- const navMobileHTML = desenharNav(navCoach.slice(0,3)) + `<details class="coach-quick-menu coach-mobile-more"><summary>Mais${navCoach.slice(3).some(([key])=>key===navAtiva) ? ' · '+navCoach.find(([key])=>key===navAtiva)[1] : ''}</summary><div>${desenharNav(navCoach.slice(3))}</div></details>`;
+ const navCoachHTML = desenharNav(navCoach);
+ const navMobileHTML = desenharNav(navCoach);
  let h = `<div class="coach-app-layout">
   <aside class="coach-sidebar" aria-label="Navegação do treinador">
     <div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}
