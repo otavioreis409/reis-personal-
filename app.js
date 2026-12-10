@@ -2904,22 +2904,26 @@ function atualizarListaBusca(){
   if(!BANCO_EXER || BANCO_EXER.length === 0) montarBanco();
   const termo = $('filtroExInput')?.value?.trim() || '';
   const t = norm(termo);
+  console.log('[DEBUG] Search term:', termo, 'normalized:', t, 'BANCO_EXER length:', BANCO_EXER?.length);
   const btnAdd = $('btnAddExBib');
   if(btnAdd) btnAdd.textContent = '+ Adicionar "' + (termo || 'Novo Exercício') + '" à Biblioteca';
   document.querySelectorAll('#modalBuscaEx .muscle-chip').forEach(b => b.classList.toggle('on', b.dataset.g === filtroMusculoAtual));
 
   const itens = BANCO_EXER.map((it, i) => ({it, i})).filter(({it}) =>
     (filtroMusculoAtual === 'Todos' || norm(it.m) === norm(filtroMusculoAtual)) && (norm(it.n).includes(t) || norm(it.m).includes(t)));
+  console.log('[DEBUG] Filtered items:', itens.length, itens.map(x => x.it.n).slice(0,5));
   const btnCatalog = $('btnAddCatalogEx');
   if(btnCatalog) btnCatalog.hidden = Boolean(t);
 
   const listaEl = $('listaModalEx');
+  console.log('[DEBUG] listaModalEx element:', listaEl);
   if(listaEl) listaEl.innerHTML = itens.length ? itens.map(({it, i}) => 
     '<div class="ex-item-card" onclick="selecionarExercicioModal(' + i + ')">' +
       '<b>' + esc(it.n) + '</b>' +
       '<div class="mu">' + esc(it.m || 'Sem grupo muscular') + '</div>' +
     '</div>'
   ).join('') : '<p class="mu" style="text-align:center; padding:20px;">Nenhum exercício encontrado. Clique no botão acima para adicioná-lo!</p>';
+  else console.log('[DEBUG] listaModalEx NOT FOUND!');
 }
 
 function abrirCatalogoExercicios(){
