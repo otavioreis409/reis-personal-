@@ -685,10 +685,6 @@ body.is-coach .planner [data-plan="apply-model"],body.is-coach .planner [data-pl
 body.is-coach .planner-grid,body.is-coach .simple-basics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;margin-block:16px}
 body.is-coach .planner label{display:grid;gap:6px;font-size:.88rem}
 body.is-coach .planner .t{width:100%;box-sizing:border-box}
-body.is-coach .simple-ex{padding-block:24px;border-bottom:1px solid var(--ln)}
-body.is-coach .simple-ex-heading,body.is-coach .simple-ex-toolbar,body.is-coach .simple-section-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}
-body.is-coach .simple-ex-name{flex:1;min-width:180px}
-body.is-coach .simple-series-row{display:grid;grid-template-columns:32px repeat(3,minmax(0,1fr)) 44px;gap:12px;align-items:end;margin-block:12px}
 body.is-coach .simple-save,body.is-coach .plan-savebar{position:sticky;bottom:0;z-index:6;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;background:var(--bg2);border-top:1px solid var(--ln);padding:16px;margin-top:24px}
 body.is-coach .plan-check{display:flex!important;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--ln)}
 body.is-coach .plan-check input{width:20px;height:20px;accent-color:var(--pri)}
@@ -864,7 +860,7 @@ body.is-coach .plan-ex-heading { display: flex; align-items: center; justify-con
 }
 
 /* ===== PLANNER: Exercise Card (Simple) ===== */
-body.is-coach .simple-ex { padding-block: 20px; border-bottom: 1px solid var(--ln); background: var(--bg2); margin-bottom: 12px; border-radius: 12px; padding: 20px; }
+body.is-coach .simple-ex { background: var(--bg2); margin-bottom: 12px; border-radius: 12px; padding: 20px; }
 body.is-coach .simple-ex:last-of-type { border-bottom: none; margin-bottom: 0; }
 body.is-coach .simple-ex.linked { border-left: 3px solid var(--pri); border-radius: 8px 0 0 8px; }
 
