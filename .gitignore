@@ -43,3 +43,9 @@ yarn-error.log*
 # Temp files
 *.tmp
 *.temp
+
+# Superpowers workspace (per-plan artifacts, ledger survives compaction)
+.superpowers/sdd/
+
+# Visual companion / mockups (local only)
+docs/superpowers/mockups/

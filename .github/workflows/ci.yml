@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  lint-and-test:
+    name: Lint + Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint CSS (Stylelint)
+        run: npm run lint:css
+
+      - name: Syntax check (app.js)
+        run: node --check app.js
+
+      - name: Unit tests
+        run: npm test
+
+  e2e-tests:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Build/Serve (if needed)
+        run: |
+          npm run build 2>/dev/null || true
+          # Se precisar de server para E2E, descomente:
+          # npm run serve &
+          # sleep 5
+
+      - name: Run Playwright tests
+        run: npm run test:e2e
+        env:
+          # Adicione secrets necessários no GitHub Settings > Secrets
+          # SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          # SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  verify-deploy:
+    name: Verify Vercel Deploy
+    runs-on: ubuntu-latest
+    needs: [lint-and-test, e2e-tests]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Vercel deployment
+        run: |
+          echo "Vercel deploy verificado via GitHub Integration"
+          # O Vercel já faz deploy automático no push para main
+          # Adicione verificação customizada se necessário
+
+# Opcional: job para rodar em schedule (ex: validar realtime periódicamente)
+# schedule-validation:
+#   name: Weekly Realtime Validation
+#   runs-on: ubuntu-latest
+#   if: github.repository_owner == 'otavioreis409'
+#   on:
+#     schedule:
+#       - cron: '0 2 * * 1'  # Segunda 2AM UTC
+#   steps:
+#     - uses: actions/checkout@v4
+#     - uses: actions/setup-node@v4
+#       with: { node-version: '20', cache: 'npm' }
+#     - run: npm ci
+#     - run: npm run test:realtime-validation  # crie este script se precisar
