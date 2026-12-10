@@ -1059,6 +1059,8 @@ async function savePartial(key,subKey,data){
   }catch(e){console.error('Erro ao '+(isDelete?'excluir':'salvar')+' registro no Supabase',e);finishCloudSave(false);avisarFalhaAoSalvar();return false;}
 }
 
+const savePartialDelete = (key, subKey) => savePartial(key, subKey, null);
+
 async function salvarExclusaoAluno(u){
   if(!isLoaded||!coachView)return false;
   beginCloudSave();
@@ -2904,26 +2906,23 @@ function atualizarListaBusca(){
   if(!BANCO_EXER || BANCO_EXER.length === 0) montarBanco();
   const termo = $('filtroExInput')?.value?.trim() || '';
   const t = norm(termo);
-  console.log('[DEBUG] Search term:', termo, 'normalized:', t, 'BANCO_EXER length:', BANCO_EXER?.length);
   const btnAdd = $('btnAddExBib');
   if(btnAdd) btnAdd.textContent = '+ Adicionar "' + (termo || 'Novo Exercício') + '" à Biblioteca';
   document.querySelectorAll('#modalBuscaEx .muscle-chip').forEach(b => b.classList.toggle('on', b.dataset.g === filtroMusculoAtual));
 
   const itens = BANCO_EXER.map((it, i) => ({it, i})).filter(({it}) =>
     (filtroMusculoAtual === 'Todos' || norm(it.m) === norm(filtroMusculoAtual)) && (norm(it.n).includes(t) || norm(it.m).includes(t)));
-  console.log('[DEBUG] Filtered items:', itens.length, itens.map(x => x.it.n).slice(0,5));
   const btnCatalog = $('btnAddCatalogEx');
   if(btnCatalog) btnCatalog.hidden = Boolean(t);
 
   const listaEl = $('listaModalEx');
-  console.log('[DEBUG] listaModalEx element:', listaEl);
   if(listaEl) listaEl.innerHTML = itens.length ? itens.map(({it, i}) => 
     '<div class="ex-item-card" onclick="selecionarExercicioModal(' + i + ')">' +
       '<b>' + esc(it.n) + '</b>' +
       '<div class="mu">' + esc(it.m || 'Sem grupo muscular') + '</div>' +
     '</div>'
   ).join('') : '<p class="mu" style="text-align:center; padding:20px;">Nenhum exercício encontrado. Clique no botão acima para adicioná-lo!</p>';
-  else console.log('[DEBUG] listaModalEx NOT FOUND!');
+
 }
 
 function abrirCatalogoExercicios(){
@@ -3577,6 +3576,15 @@ function montarFichaHTML(u){
 }
 
 // === 3.1 & 3.2: Helpers para Dashboard "Meus Alunos" ===
+function progressaoDecididaKey(u, nomeEx){ return 'reis:progressao:' + currentUser?.id + ':' + u + ':' + norm(nomeEx) + ':' + mesAt(); }
+function progressaoDecidida(u, nomeEx){ try { return localStorage.getItem(progressaoDecididaKey(u, nomeEx)) === '1'; } catch { return false; } }
+function marcarProgressaoDecidida(u, nomeEx){ try { localStorage.setItem(progressaoDecididaKey(u, nomeEx), '1'); } catch {} }
+function dispensarProgressao(u, nomeEx){
+  marcarProgressaoDecidida(u, nomeEx);
+  mostrarAviso('Sugestão dispensada. As cargas de ' + nomeEx + ' não foram alteradas.');
+  viewC();
+}
+
 function renderCoachProgressionPanel(){
   const mesAtual = mesAt();
   const progressoes = Object.keys(D.perfis || {}).map(u => {
@@ -3586,11 +3594,12 @@ function renderCoachProgressionPanel(){
     const exs = [];
     const ant = mesAnterior(mesAtual);
     exerciciosDoMes(u, mesAtual).forEach(nome => {
+      if(progressaoDecidida(u, nome)) return;
       const atual = melhorRmMes(u, mesAtual, nome);
       const antes = melhorRmMes(u, ant, nome);
       if(atual > 0 && antes > 0) {
         const pct = Math.min(10, Math.max(0, (atual - antes) / antes * 100));
-        if(pct > 0) exs.push({nome, pct: Math.round(pct * 10) / 10, antes, atual});
+        if(pct > 0) exs.push({nome, pct: Math.round(pct * 10) / 10, antes: Math.round(antes*10)/10, atual: Math.round(atual*10)/10});
       }
     });
     if(!exs.length) return null;
@@ -3613,7 +3622,10 @@ function renderCoachProgressionPanel(){
       <div class="coach-progression-list">
         ${exs.map(ex => `<div class="coach-progression-item">
           <div><b>${esc(ex.nome)}</b><small class="mu">+${ex.pct}% (${ex.antes} → ${ex.atual} kg)</small></div>
-          <button class="btn s t" data-c="approveProgression" data-u="${esc(u)}" data-ex="${esc(ex.nome)}" data-nova="${ex.atual}">Aprovar +${ex.pct}%</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn s t" data-c="approveProgression" data-u="${esc(u)}" data-ex="${esc(ex.nome)}" data-pct="${ex.pct}">Aprovar +${ex.pct}%</button>
+            <button class="btn s g" data-c="skipProgression" data-u="${esc(u)}" data-ex="${esc(ex.nome)}">Não aumentar</button>
+          </div>
         </div>`).join('')}
       </div>
     </div>
@@ -3662,28 +3674,34 @@ function filtrarAlunosGridPorStatus(status){
 }
 
 // === 3.3: Aprovar progressão (aplica nova carga na ficha do aluno) ===
-async function aprovarProgressao(u, nomeEx, novaCarga){
+async function aprovarProgressao(u, nomeEx, pct){
+  const fator = 1 + (Number(pct) || 0) / 100;
   const rotinas = rts(u);
   let alterado = false;
   rotinas.forEach(r => {
     (r.semanas || [{ex: r.ex}]).forEach(w => {
       (w.ex || []).forEach(ex => {
         if(norm(ex.e) === norm(nomeEx)){
-          (ex.s || []).forEach(s => { if(s.t !== 'A' && s.kg > 0) s.kg = novaCarga; });
+          (ex.s || []).forEach(s => { if(s.t !== 'A' && s.kg > 0) s.kg = Math.round(s.kg * fator * 2) / 2; });
           alterado = true;
         }
       });
     });
   });
-  if(alterado){
-    const payload = {...(D.rotinas[u] || {}), rt: rotinas};
-    if(await savePartial('rotinas', u, payload)){
-      D.rotinas[u] = payload;
-      mostrarAviso('Progressão aplicada para ' + (D.perfis[u]?.n || u));
-      viewC();
-    } else {
-      mostrarAviso('Não foi possível salvar. Verifique a conexão.');
-    }
+  if(!alterado){
+    marcarProgressaoDecidida(u, nomeEx);
+    mostrarAviso(nomeEx + ' não está na ficha atual de ' + (D.perfis[u]?.n || u) + '. Sugestão removida.');
+    viewC();
+    return;
+  }
+  const payload = {...(D.rotinas[u] || {}), rt: rotinas};
+  if(await savePartial('rotinas', u, payload)){
+    D.rotinas[u] = payload;
+    marcarProgressaoDecidida(u, nomeEx);
+    mostrarAviso('Carga de ' + nomeEx + ' aumentada em ' + pct + '% para ' + (D.perfis[u]?.n || u) + '.');
+    viewC();
+  } else {
+    mostrarAviso('Não foi possível salvar. Verifique a conexão.');
   }
 }
 
@@ -4517,7 +4535,8 @@ if(open && D.perfis[open]){
  $('vt').querySelectorAll('[data-valor-aluno]').forEach(b => b.onchange = () => atualizarValorAluno(b.dataset.valorAluno,b.value));
  $('vt').querySelectorAll('[data-toggle-pagamento]').forEach(b => b.onclick = () => togglePagamentoPin(b.dataset.togglePagamento,b.dataset.statusPagamento==='true'));
  $('vt').querySelectorAll('[data-cobrar-aluno]').forEach(b => b.onclick = () => abrirWhats(b.dataset.cobrarAluno,'cobrar'));
-  $('vt').querySelectorAll('[data-c="approveProgression"]').forEach(b => b.onclick = () => aprovarProgressao(b.dataset.u, b.dataset.ex, Number(b.dataset.nova)));
+  $('vt').querySelectorAll('[data-c="approveProgression"]').forEach(b => b.onclick = () => aprovarProgressao(b.dataset.u, b.dataset.ex, Number(b.dataset.pct)));
+  $('vt').querySelectorAll('[data-c="skipProgression"]').forEach(b => b.onclick = () => dispensarProgressao(b.dataset.u, b.dataset.ex));
 }
 
 async function toggleCheck(u, status){
@@ -5122,7 +5141,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   abrirModalConfirmarExclusaoAluno(id);
  }
  else if(c==='openRecentModel'){ abrirModalAplicarTemplate(b.dataset.tid); return; }
- else if(c==='filterPriority') coachPriorityFilter = id;
+ else if(c==='filterPriority'){ coachPriorityFilter = id; saveFiltros(); viewC(); return; }
  else if(c==='readPriority'){ await limparAvisoCoach(id); return; }
  else if(c==='deferPriority'){
   const amanha = new Date();

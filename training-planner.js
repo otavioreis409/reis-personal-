@@ -109,93 +109,6 @@ function planVolumePanelHTML() {
   </details>`;
 }
 
-// ============================================
-// Planner Exercise Search Modal
-// ============================================
-let planExSearchIdx = null;
-
-function openPlanExerciseSearch(index) {
-  planExSearchIdx = index;
-  const modal = document.getElementById('modalPlanExSearch');
-  if (!modal) return;
-  
-  const musculos = [...new Set(BANCO_EXER.map(x => x.m).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
-  const chips = musculos.map(m => `<button class="muscle-chip" data-musculo="${esc(m)}">${esc(m)}</button>`).join('');
-  
-  modal.innerHTML = `
-    <div class="modal-box" style="max-width:480px;">
-      <h3 style="color:var(--pri); margin-bottom:6px">🔎 Buscar Exercício</h3>
-      <p class="mu" style="margin-bottom:12px">Selecione o grupo muscular ou busque pelo nome.</p>
-      
-      <div class="muscle-chips-container" role="group" aria-label="Grupos musculares" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;max-height:120px;overflow:auto;">
-        <button class="muscle-chip on" data-musculo="Todos">Todos</button>
-        ${chips}
-      </div>
-      
-      <input class="t" id="planExSearchInput" type="search" placeholder="Buscar exercício..." style="margin-bottom:12px" oninput="filterPlanExSearch(this.value)">
-      
-      <div id="planExSearchResults" style="max-height:300px; overflow:auto;">
-        ${renderPlanExSearchResults('')}
-      </div>
-      
-      <div style="display:flex; gap:8px; margin-top:12px; justify-content:flex-end">
-        <button class="btn g" onclick="closePlanExSearch()">Cancelar</button>
-      </div>
-    </div>`;
-  
-  modal.hidden = false;
-  document.getElementById('planExSearchInput').focus();
-  
-  // Chips filter
-  document.querySelectorAll('#modalPlanExSearch .muscle-chip').forEach(chip => {
-    chip.onclick = () => {
-      document.querySelectorAll('#modalPlanExSearch .muscle-chip').forEach(c => c.classList.remove('on'));
-      chip.classList.add('on');
-      filterPlanExSearch(document.getElementById('planExSearchInput').value);
-    };
-  });
-}
-
-function renderPlanExSearchResults(filtro) {
-  const q = norm(filtro);
-  const selectedMuscle = document.querySelector('#modalPlanExSearch .muscle-chip.on')?.dataset.musculo || 'Todos';
-  let lista = BANCO_EXER.filter(x => {
-    const matchesText = !q || norm(x.n).includes(q) || norm(x.m || '').includes(q);
-    const matchesMuscle = selectedMuscle === 'Todos' || norm(x.m || '') === norm(selectedMuscle);
-    return matchesText && matchesMuscle;
-  });
-  return lista.map(x => `<button class="btn s g" style="width:100%;text-align:left;padding:12px;margin:4px 0" onclick="selectPlanExSearch('${esc(x.n)}','${esc(x.m)}','${esc(x.v||'')}')">
-    <b>${esc(x.n)}</b><br><small class="mu">${esc(x.m||'Sem grupo')}</small>
-  </button>`).join('') || '<p class="mu" style="padding:12px;text-align:center;">Nenhum exercício encontrado.</p>';
-}
-
-window.filterPlanExSearch = function(filtro) {
-  const lista = document.getElementById('planExSearchResults');
-  if (lista) lista.innerHTML = renderPlanExSearchResults(filtro);
-};
-
-window.selectPlanExSearch = function(nome, musculo, video) {
-  if (planExSearchIdx === null || !planState) return;
-  const r = planCurrentRoutine();
-  const x = r.semanas[planState.wi].ex[planExSearchIdx];
-  if (!x) return;
-  x.e = nome;
-  x.m = musculo;
-  x.v = video || '';
-  // Auto-fill muscle from BANCO_EXER if not set
-  const found = BANCO_EXER.find(b => norm(b.n) === norm(nome));
-  if (found && !x.m) x.m = found.m || '';
-  planExSearchIdx = null;
-  closePlanExSearch();
-  planSaveDraft();
-  planRender();
-};
-
-window.closePlanExSearch = function() {
-  const modal = document.getElementById('modalPlanExSearch');
-  if (modal) modal.hidden = true;
-  planExSearchIdx = null;
-};
 function planDraftList(student) {
   const entries=Object.entries(planReadDrafts()).filter(([,s])=>!student || s.student===student);
   return entries.length ? `<details class="plan-note"><summary>Rascunhos neste navegador (${entries.length})</summary>${entries.map(([id,s])=>`<div class="planner-actions"><span>${esc(s.model?.n || s.copies?.[s.student]?.n || 'Montagem')} · ${esc(s.savedAt?.slice(0,16).replace('T',' ') || '')}</span>${planButton('restore','Retomar',`data-id="${esc(id)}"`)}${planButton('discard','Descartar',`data-id="${esc(id)}"`)}</div>`).join('')}</details>` : '';
@@ -214,7 +127,7 @@ function planOpenModel(id, duplicate=false) {
   if(!raw) return;
   planState={kind:'model',id:duplicate?null:id,model:planModel(raw),ri:0,wi:0,selected:[],review:false};
   if(duplicate){planState.model.n+=' (cópia)'; delete planState.model.origemCatalogo;}
-  open=null; ed=null; edTpl=null; coachTab='treinos'; viewC();
+  open=null; ed=null; edTpl=null; coachTab='prescricao'; viewC();
 }
 function planLibraryHTML() {
   if(planState && ['model','apply','choose'].includes(planState.kind)) return planState.kind==='choose' ? planChooseHTML() : planEditorHTML();
@@ -513,7 +426,7 @@ function planSimpleExerciseHTML(x,i,r){
     <header class="simple-ex-header">
       <div class="ex-identity">
         <span class="ex-number">${i+1}</span>
-        <label class="simple-ex-name"><span class="sr-only">Exercício ${i+1}</span><input class="t" data-plan-scope="exercise" data-plan-field="e" ${attrs} value="${esc(x.e||'')}" placeholder="Nome do exercício" list="planExerciseList"></label>
+        <label class="simple-ex-name"><span class="sr-only">Exercício ${i+1}</span><input class="t" data-plan-scope="exercise" data-plan-field="e" ${attrs} value="${esc(x.e||'')}" placeholder="Nome do exercício" list="planExerciseList"><div class="exercise-suggestion" data-exercise-suggestion hidden></div></label>
       </div>
       <div class="ex-primary-actions">
         ${planButton('search-ex','Buscar',attrs+' aria-label="Buscar exercício '+(i+1)+' na biblioteca"')}
@@ -581,7 +494,7 @@ function planEditorHTML(){
     </footer>
   </fieldset></section>
   <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>
-  <div id="modalPlanExSearch" hidden></div>`;
+`;
 }
 function planAdvancedEditorHTML() {
   const s=planState,m=planCurrentModel(),r=planCurrentRoutine();
@@ -857,6 +770,7 @@ document.addEventListener('click',event=>{
   const input=button.closest('.simple-ex-name')?.querySelector('[data-plan-field="e"]');
   if(!input)return;
   input.value=button.dataset.name;
+  button.closest('[data-exercise-suggestion]').hidden=true;
   input.dispatchEvent(new Event('change',{bubbles:true}));
 });
 window.addEventListener('beforeunload',()=>{if(planState)planSaveDraft();});
@@ -883,7 +797,7 @@ async function planAction(action,d={}) {
     if(!planState||planState.kind!=='model')return;
     planState.kind='choose';planState.students=alunoParaModelo?[alunoParaModelo]:[];planState.update=false;
     planState.isProgram=planState.model.rotinas.length>1;planState.review=false;
-    open=null;coachTab='treinos';planRender();return;
+    open=null;coachTab='prescricao';planRender();return;
   }
   if(action==='open-picker'){planState.picker={query:'',ids:[]};planRender();return;}
   if(action==='replace-ex'){
@@ -994,20 +908,20 @@ async function planAction(action,d={}) {
   if(action==='apply-model'||action==='update-model') {
     if(planState)planSaveDraft();
     const t=obterTemplate(d.id);if(!t)return;
-    planState={kind:'choose',id:d.id,model:planModel(t),update:action==='update-model',students:d.user?[d.user]:alunoParaModelo?[alunoParaModelo]:[]};open=null;coachTab='treinos';planRender();return;
+    planState={kind:'choose',id:d.id,model:planModel(t),update:action==='update-model',students:d.user?[d.user]:alunoParaModelo?[alunoParaModelo]:[]};open=null;coachTab='prescricao';planRender();return;
   }
   if(action==='apply-program') {
     // Aplicar programa completo (todas as sessões) para um aluno
     if(planState)planSaveDraft();
     const t=obterTemplate(d.id);if(!t)return;
     if(!t.rotinas || t.rotinas.length < 2){ mostrarAviso('Este modelo tem apenas uma sessão. Use "Adaptar sessão".'); return; }
-    planState={kind:'choose',id:d.id,model:planModel(t),update:false,isProgram:true,students:d.user?[d.user]:alunoParaModelo?[alunoParaModelo]:[]};open=null;coachTab='treinos';planRender();return;
+    planState={kind:'choose',id:d.id,model:planModel(t),update:false,isProgram:true,students:d.user?[d.user]:alunoParaModelo?[alunoParaModelo]:[]};open=null;coachTab='prescricao';planRender();return;
   }
   if(action==='restore') {
     const saved=planReadDrafts()[d.id];if(!saved)return;
     if(planState)planSaveDraft();planState=saved;
-    if(saved.kind==='routine'){open=saved.student;ed=saved.model.rotinas[0];saved.editor=ed;coachTab='alunos';profTab='treinos';}
-    else {open=null;ed=null;coachTab='treinos';}
+    if(saved.kind==='routine'){open=saved.student;ed=saved.model.rotinas[0];saved.editor=ed;coachTab='equipe';profTab='treinos';}
+    else {open=null;ed=null;coachTab='prescricao';}
     planRender();return;
   }
   if(action==='discard') {if(!confirm('Descartar este rascunho local?'))return;const drafts=planReadDrafts();delete drafts[d.id];localStorage.setItem(planDraftKey(),JSON.stringify(drafts));planRender();return;}
@@ -1029,21 +943,16 @@ async function planAction(action,d={}) {
     mostrarAviso('Sugestão aplicada ao rascunho. Salve para confirmar.'); return;
   }
   const s=planState;if(!s)return;
-  if(action==='search-ex'){openPlanExerciseSearch(i);return;}
-  if(action==='picker-tab'){
-    planState.picker.tab=d.tab;
-    planRender();return;
-  }
+  if(action==='search-ex'){abrirBuscaExercicios(Number(d.x),false);return;}
   if(action==='open-presets'){
-    const menu=document.getElementById('presetMenu'+i);
+    const menu=document.getElementById('presetMenu'+Number(d.x));
     if(menu)menu.classList.toggle('open');
-    const btn=event.target.closest('[data-plan="open-presets"]');
-    if(btn)btn.setAttribute('aria-expanded', menu?.classList.contains('open') || 'false');
+    document.querySelector('[data-plan="open-presets"][data-x="'+Number(d.x)+'"]')?.setAttribute('aria-expanded', String(menu?.classList.contains('open')||false));
     return;
   }
   if(action==='apply-preset'){
-    const presetKey=d.preset, preset=SERIES_PRESETS[presetKey];
-    if(!preset) return;
+    const x=planExercises()[Number(d.x)], preset=SERIES_PRESETS[d.preset];
+    if(!x||!preset) return;
     const count = preset.count;
     const reps = Array.isArray(preset.reps) ? preset.reps : [preset.reps];
     const rest = preset.rest;
@@ -1060,7 +969,7 @@ async function planAction(action,d={}) {
     });
     x.s = newSeries;
     x.descanso = rest;
-    showToast(`Preset "${presetKey}" aplicado: ${count} séries`, 'saved', 2000);
+    showToast(`Preset "${d.preset}" aplicado: ${count} séries`, 'saved', 2000);
   }
   if(action==='picker-tab'){
     planState.picker.tab=d.tab;
@@ -1089,8 +998,7 @@ async function planAction(action,d={}) {
   else if(action==='back-edit'){s.review=false;if(s.kind==='apply'&&s.done.includes(s.student)){s.student=s.students.find(u=>!s.done.includes(u));s.ri=s.wi=0;}}
   else {
     const m=planCurrentModel(),r=planCurrentRoutine(),ex=planExercises(),i=Number(d.x),x=ex[i];
-    if(action==='search-ex'){abrirBuscaExercicios(i,false);return;}
-    else if(action==='student'){s.student=d.id;s.ri=s.wi=0;s.selected=[];delete s.replacement;}
+    if(action==='student'){s.student=d.id;s.ri=s.wi=0;s.selected=[];delete s.replacement;}
     else if(action==='session'){s.ri=Number(d.i);s.wi=0;s.selected=[];delete s.replacement;}
     else if(action==='week'){s.wi=Number(d.i);s.selected=[];delete s.replacement;}
     else if(action==='add-session'){delete s.replacement;m.rotinas.push(planRoutine({n:'Sessão '+(m.rotinas.length+1),ex:[]}));s.ri=m.rotinas.length-1;s.wi=0;s.selected=[];}

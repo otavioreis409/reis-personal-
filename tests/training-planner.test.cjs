@@ -194,3 +194,24 @@ test('comparison skips unperformed sessions and never presents target reps as ac
   const html=e.run('planLastExecutionHTML(planExercises()[0])');
   assert.match(html,/older/);assert.doesNotMatch(html,/recent/);assert.match(html,/25 kg × 8/);assert.match(html,/não informado/);assert.doesNotMatch(html,/<script>/);
 });
+
+test('buscar in the simple editor opens the exercise library instead of throwing',async()=>{
+  const e=environment();
+  e.run("D.templates.t=fixture();planOpenModel('t');var opened=[];function abrirBuscaExercicios(i,tpl){opened.push([i,tpl])}");
+  await e.run("planAction('search-ex',{x:'0'})");
+  assert.deepEqual(e.json('opened'),[[0,false]]);
+});
+test('series preset applies to the chosen exercise',async()=>{
+  const e=environment();
+  e.run("D.templates.t=fixture();planOpenModel('t')");
+  await e.run("planAction('apply-preset',{x:'0',preset:'hipertrofia'})");
+  assert.equal(e.run('planExercises()[0].s.length'),3);
+  assert.equal(e.run('planExercises()[0].descanso'),90);
+  assert.equal(e.run('planExercises()[0].s[0].r'),'8-12');
+});
+test('editing a model keeps the prescricao tab so the editor is visible',async()=>{
+  const e=environment();
+  e.run("D.templates.t=fixture()");
+  await e.run("planAction('edit-model',{id:'t'})");
+  assert.equal(e.run('coachTab'),'prescricao');
+});

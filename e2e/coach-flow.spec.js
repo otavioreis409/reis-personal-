@@ -72,4 +72,27 @@ test.describe('Fluxo do Treinador', () => {
     await expect(page.locator('.planner')).toBeVisible();
     await expect(page.locator('[data-plan-scope="simple-model"][data-plan-field="n"]')).toBeVisible();
   });
+
+  test('deve sugerir exercicio do banco ao digitar e abrir a biblioteca pelo Buscar', async ({ page }) => {
+    await page.click('[data-coach-tab="prescricao"]');
+    await page.click('[data-plan="new-model"]');
+    await page.click('[data-plan="add-ex"]');
+    const campo = page.locator('.simple-ex-name input[data-plan-field="e"]').first();
+    await campo.fill('supi');
+    const sugestao = page.locator('[data-exercise-suggestion] button').first();
+    await expect(sugestao).toBeVisible();
+    await expect(sugestao).toContainText(/supino/i);
+    await sugestao.click();
+    await expect(campo).toHaveValue(/supino/i);
+    await page.click('[data-plan="search-ex"]');
+    await expect(page.locator('#modalBuscaEx')).toBeVisible();
+  });
+
+  test('filtros de pendencias atualizam a lista do painel', async ({ page }) => {
+    await expect(page.locator('.coach-priority-row').first()).toBeVisible();
+    await page.click('[data-c="filterPriority"][data-id="mensagem"]');
+    await expect(page.locator('.coach-empty')).toContainText('Nenhuma pendencia neste filtro');
+    await page.click('[data-c="filterPriority"][data-id="semFicha"]');
+    expect(await page.locator('.coach-priority-row').count()).toBeGreaterThan(0);
+  });
 });
