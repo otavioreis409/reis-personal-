@@ -19,6 +19,9 @@
 
 ## Concluídas
 
+- [x] Corrigir estouro de pilha ao entrar como aluno: `viewA()` não chama mais `view()` recursivamente; `view()` já aplica o tema antes de renderizar.
+- [x] Corrigir o tema misto do aluno: escopar ao treinador os tokens claros que estavam globais e substituíam a paleta escura do aluno.
+
 - [x] Corrigir as cores herdadas do tema escuro dentro do painel do treinador.
 
 - [x] Reformular a identidade e a organização visual da área do treinador conforme direção aprovada.

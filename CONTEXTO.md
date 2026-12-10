@@ -16,6 +16,7 @@ Aplicativo web de treinamento para treinador e alunos. O código atual veio do r
 - **Editor de treinos (P0/P1)**: Empty states ilustrados, toast/status bar, 5 presets de séries, volume por grupo muscular em sidebar (220px), cards redesign, busca modal com chips, aba "Histórico do aluno", RIR removido do aluno, action bar estático, breakpoint 768px.
 - **Polimentos**: busca no seletor de alunos, prioridade visual "Adaptar", foco teclado "Iniciar treino", rótulos removidos, pareamento seguro, troca reutilizável de exercícios.
 - **Compartilhamento**: imagem preserva identidade, até 3 destaques baseados em dados; Story/Feed disponíveis.
+- **Login e tema do aluno**: corrigida a recursão entre `view()` e `viewA()` que causava “Maximum call stack size exceeded”; cores globais claras agora ficam limitadas ao treinador, preservando a paleta escura do aluno.
 
 ## Como rodar
 

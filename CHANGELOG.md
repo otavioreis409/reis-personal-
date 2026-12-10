@@ -2,6 +2,8 @@
 
 ## 2026-12-10
 
+- **Login do aluno**: removida a chamada recursiva de `view()` dentro de `viewA()`, que causava “Maximum call stack size exceeded” após autenticação. A função `view()` já atualiza o tema antes de escolher a tela a renderizar.
+- **Tema do aluno**: escopados os tokens claros de contraste ao treinador; a paleta escura do aluno deixa de ser substituída por tokens globais.
 - **Limpeza do repositório**: Removida pasta `src/` modular (~4.971 linhas, 25 arquivos) que não era usada em produção. Removidos previews experimentais em `docs/previews/` e script `scripts/convert-icons.cjs`. README reescrito refletindo arquitetura monolítica atual.
 - **Editor de treinos (P0/P1 no monolítico)**: Empty states ilustrados, toast/status bar (salvando/salvo/erro), 5 presets de séries (hipertrofia/força/condicionamento/pirâmide/drop-set), volume por grupo muscular em sidebar (220px), cards redesign com header/meta/actions organizados, busca modal com chips de músculo, aba "Histórico do aluno" no seletor, RIR removido do treino do aluno, action bar estático no rodapé, breakpoint responsivo em 768px.
 - **Testes**: 29/29 passando. Deploy Vercel automático via `origin/master`.

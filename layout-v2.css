@@ -1046,7 +1046,7 @@ select,
 }
 
 /* Color Contrast Improvements - Ensure WCAG AA */
-:root {
+body.is-coach {
   /* Updated colors for better contrast */
   --pri: #153c4a;
   --pri-t: rgba(21, 60, 74, 0.12);
