@@ -215,6 +215,7 @@ function planExerciseHTML(x,i,r) {
 
   const searchBtn = '<button type="button" class="btn s g" data-plan="search-ex" ' + attrs + '>Buscar</button>';
   const replaceBtn = '<button type="button" class="btn s g" data-plan="replace-ex" ' + attrs + '>Trocar</button>';
+  const exNameField = '<label class="plan-ex-name">Exercício<input class="t" type="text" data-plan-scope="exercise" data-plan-field="e" ' + attrs + ' value="' + esc(x.e||'') + '" placeholder="Nome do exercício" list="planExerciseList"><div class="exercise-suggestion" data-exercise-suggestion hidden></div></label>';
   const ligaLabel = i ? '<label class="plan-check"><input type="checkbox" data-plan-scope="exercise" data-plan-field="liga" ' + attrs + ' ' + (x.liga?'checked':'') + '>Ligar (bi/tri-set)</label>' : '';
   const addSeriesBtn = '<button type="button" class="btn s g" data-plan="add-series" ' + attrs + '>＋ Série</button>';
   const repeatSeriesBtn = '<button type="button" class="btn s g" data-plan="repeat-series" ' + attrs + '>Copiar 1ª</button>';
@@ -240,7 +241,7 @@ function planExerciseHTML(x,i,r) {
   let html = '<details class="plan-ex ' + (x.liga?'linked':'') + '" data-plan-ex="' + i + '" ' + (planState.openExercise===i || (planState.openExercise===undefined && i===0) || !x.e ? 'open':'') + '>';
   html += '<summary class="plan-ex-summary"><span class="plan-ex-number">' + (i+1) + '</span><span><b>' + esc(x.e||'Escolher exercício') + '</b><small>' + (x.liga?'Ligado · ':'') + (x.s||[]).length + ' séries · ' + esc(String(x.descanso??90)) + 's' + progBadge + '</small></span></summary>';
   html += '<div class="plan-ex-body"><div class="plan-ex-main">';
-  html += '<div class="planner-grid">' + searchBtn + (r.tipo==='corrida'?'':replaceBtn) + exInput('Exercício','e',x.e,'text','list="planExerciseList"');
+  html += '<div class="planner-grid">' + searchBtn + (r.tipo==='corrida'?'':replaceBtn) + exNameField;
   if(r.tipo==='corrida'){
     html += exInput('Distância/tempo','dist',x.dist) + planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs);
   } else {
@@ -767,7 +768,7 @@ function planShowExerciseSuggestion(input,query) {
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-exercise-suggestion-pick]');
   if(!button)return;
-  const input=button.closest('.simple-ex-name')?.querySelector('[data-plan-field="e"]');
+  const input=button.closest('[data-exercise-suggestion]')?.parentElement?.querySelector('[data-plan-field="e"]');
   if(!input)return;
   input.value=button.dataset.name;
   button.closest('[data-exercise-suggestion]').hidden=true;

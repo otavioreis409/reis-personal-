@@ -7,6 +7,14 @@ const appPath = path.join(__dirname, '..', 'app.js');
 const appContent = fs.readFileSync(appPath, 'utf8');
 const layoutPath = path.join(__dirname, '..', 'layout-v2.css');
 const layoutContent = fs.readFileSync(layoutPath, 'utf8');
+const plannerContent = fs.readFileSync(path.join(__dirname, '..', 'training-planner.js'), 'utf8');
+const estiloContent = fs.readFileSync(path.join(__dirname, '..', 'estilo.css'), 'utf8');
+
+test('montagem complexa sugere exercicio do banco ao digitar', () => {
+  assert.ok(plannerContent.includes('plan-ex-name'), 'campo de exercício da montagem complexa sem container de sugestão');
+  assert.ok(plannerContent.includes("closest('[data-exercise-suggestion]')"), 'clique na sugestão não resolve o campo da montagem complexa');
+  assert.ok(estiloContent.includes('.plan-ex-name{position:relative}'), 'container da sugestão na montagem complexa sem posicionamento');
+});
 
 test('montagem complexa tem cartão e grade de séries estilizados', () => {
   assert.ok(layoutContent.includes('.plan-ex-summary'), 'estilo do cabeçalho do exercício (montagem complexa) não encontrado');

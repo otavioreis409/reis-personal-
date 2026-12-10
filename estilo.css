@@ -662,7 +662,7 @@ svg.ic-inline{width:1em;height:1em}
 #modalBuscaEx .ex-item-card b{display:block;color:var(--tx);font-size:.95rem}
 #modalBuscaEx .ex-item-card .mu{margin-top:2px;color:var(--mu);font-size:.78rem}
 .exercise-suggestion{position:absolute;z-index:8;top:calc(100% + 4px);left:0;right:0}
-.simple-ex-name{position:relative}
+.simple-ex-name,.plan-ex-name{position:relative}
 .exercise-suggestion button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx);text-align:left;cursor:pointer}
 .exercise-suggestion button small{color:var(--mu)}
 .exercise-suggestion[hidden]{display:none}

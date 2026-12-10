@@ -88,6 +88,23 @@ test.describe('Fluxo do Treinador', () => {
     await expect(page.locator('#modalBuscaEx')).toBeVisible();
   });
 
+  test('sugere exercicio do banco na montagem complexa ao digitar', async ({ page }) => {
+    await page.evaluate(() => {
+      D.templates = { t1: { n: 'Modelo teste', objetivo: 'Força', nivel: 'Intermediário', equipamentos: 'Academia', dias: 3, rotinas: [{ n: 'Treino A', tipo: 'musculacao', diaSemana: 'Segunda-feira', ex: [{ e: 'Agachamento livre', m: 'Pernas', s: [{ kg: 20, r: '10' }] }] }] } };
+      coachTab = 'prescricao';
+      viewC();
+    });
+    await page.click('[data-plan="edit-model"]');
+    await page.click('[data-plan="advanced-editor"]');
+    const campo = page.locator('.plan-ex-main input[data-plan-field="e"]').first();
+    await campo.fill('supi');
+    const sugestao = page.locator('.plan-ex [data-exercise-suggestion] button').first();
+    await expect(sugestao).toBeVisible();
+    await expect(sugestao).toContainText(/supino/i);
+    await sugestao.click();
+    await expect(campo).toHaveValue(/supino/i);
+  });
+
   test('painel de pendencias removido da tela do treinador', async ({ page }) => {
     await expect(page.locator('.coach-priority-panel')).toHaveCount(0);
     await expect(page.locator('.coach-priority-filters')).toHaveCount(0);
