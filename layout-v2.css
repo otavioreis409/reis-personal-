@@ -824,6 +824,13 @@ body.is-coach .volume-bar { height: 6px; background: var(--bg); border-radius: 3
 body.is-coach .volume-bar-fill { height: 100%; background: linear-gradient(90deg, var(--pri), #e6b800); border-radius: 3px; transition: width 0.3s ease; }
 body.is-coach .volume-empty { text-align: center; padding: 24px; color: var(--mu); font-size: 0.85rem; }
 
+/* ===== PLANNER: Picker Tabs & History Items ===== */
+body.is-coach .plan-picker-tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--ln); padding-bottom: 8px; }
+body.is-coach .plan-picker-tabs .btn[aria-selected="true"] { background: var(--pri); color: var(--on-pri); border-color: var(--pri); }
+body.is-coach .plan-history-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; }
+body.is-coach .plan-history-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.75rem; }
+body.is-coach .plan-history-meta .bd { font-size: 0.65rem; padding: 2px 6px; }
+
 /* ===== PLANNER: Simple Editor Layout ===== */
 body.is-coach .planner-simple {
   display: grid;

@@ -179,8 +179,81 @@ function planPickerResults(){
   return `<p class="mu">${picker.ids.length} selecionado(s) · ordem de seleção: ${picker.ids.map(i=>esc(BANCO_EXER[i]?.n||'')).join(' → ')||'nenhum'}</p>${matches.map(({x,i})=>`<label class="plan-check plan-picker-item"><input type="checkbox" data-plan-scope="pick-ex" data-plan-field="selected" data-i="${i}" ${picker.ids.includes(i)?'checked':''}><span>${esc(x.n)}<small>${esc(x.m||'')}</small></span></label>`).join('')||'<p>Nenhum exercício encontrado.</p>'}`;
 }
 function planPickerHTML(){
-  return `<section class="planner plan-simple"><h2>Adicionar exercícios</h2><p class="mu">Marque na ordem em que devem entrar no treino. Você pode pesquisar sem perder a seleção.</p>${planField('Buscar por nome ou músculo','pick-search','query',planState.picker.query)}<div class="plan-picker-results" id="planPickerResults">${planPickerResults()}</div><div class="plan-savebar">${planButton('cancel-picker','Cancelar')}${planButton('confirm-picker','Adicionar selecionados')}</div></section>
+  const s = planState;
+  const hasStudent = s.student && store.get('perfis')[s.student];
+  const historyTab = hasStudent ? planPickerHistoryTab(s.student) : '';
+  const activeTab = s.picker?.tab || (hasStudent ? 'library' : 'library');
+  
+  return `<section class="planner plan-simple"><h2>Adicionar exercícios</h2><p class="mu">Marque na ordem em que devem entrar no treino. Você pode pesquisar sem perder a seleção.</p>
+    ${hasStudent ? `<div class="plan-picker-tabs" role="tablist">
+      ${planButton('picker-tab','Biblioteca',`data-tab="library" aria-selected="${activeTab==='library'}" role="tab"`,{primary: activeTab==='library'})}
+      ${planButton('picker-tab','Do histórico do aluno',`data-tab="history" aria-selected="${activeTab==='history'}" role="tab"`,{primary: activeTab==='history'})}
+    </div>` : ''}
+    ${planField('Buscar por nome ou músculo','pick-search','query',planState.picker.query)}
+    <div class="plan-picker-results" id="planPickerResults">${activeTab==='history' ? planPickerHistoryResults(s.student) : planPickerResults()}</div>
+    <div class="plan-savebar">${planButton('cancel-picker','Cancelar')}${planButton('confirm-picker','Adicionar selecionados')}</div></section>
     <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>`;
+}
+
+function planPickerHistoryTab(studentId) {
+  // This is handled inline in planPickerHTML now
+  return '';
+}
+
+function planPickerHistoryResults(studentId) {
+  if (!studentId) return '<p class="mu">Selecione um aluno primeiro.</p>';
+  const history = hist(studentId) || [];
+  if (!history.length) return '<p class="mu plan-empty">Este aluno ainda não tem treinos registrados.</p>';
+  
+  // Aggregate exercises from history, most recent first
+  const exerciseMap = new Map();
+  for (const workout of history) {
+    if (!workout.ex) continue;
+    for (const ex of workout.ex) {
+      if (!ex.e) continue;
+      const key = norm(ex.e);
+      if (!exerciseMap.has(key)) {
+        exerciseMap.set(key, {
+          name: ex.e,
+          muscle: ex.m || BANCO_EXER.find(b=>norm(b.n)===norm(ex.e))?.m || '',
+          lastDate: workout.d,
+          lastLoad: ex.s?.find(s=>s.t!=='A' && s.rf!==undefined && s.rf!=='')?.rf || ex.s?.[0]?.kg || 0,
+          lastReps: ex.s?.find(s=>s.t!=='A')?.r || '',
+          frequency: 0
+        });
+      }
+      const entry = exerciseMap.get(key);
+      entry.frequency++;
+      if (!entry.lastDate || workout.d > entry.lastDate) {
+        entry.lastDate = workout.d;
+        entry.lastLoad = ex.s?.find(s=>s.t!=='A' && s.rf!==undefined && s.rf!=='')?.rf || ex.s?.[0]?.kg || 0;
+        entry.lastReps = ex.s?.find(s=>s.t!=='A')?.r || '';
+      }
+    }
+  }
+  
+  const exercises = Array.from(exerciseMap.values())
+    .sort((a,b) => b.frequency - a.frequency || (b.lastDate || '').localeCompare(a.lastDate || ''))
+    .slice(0, 50);
+  
+  if (!exercises.length) return '<p class="mu plan-empty">Nenhum exercício com séries registradas no histórico.</p>';
+  
+  return `<p class="mu">${exercises.length} exercícios do histórico (ordenados por frequência)</p>
+    ${exercises.map((ex, idx) => `
+      <label class="plan-check plan-picker-item plan-history-item">
+        <input type="checkbox" data-plan-scope="pick-history" data-plan-field="selected" data-idx="${idx}" ${planState.picker.historyIds?.includes(idx)?'checked':''}>
+        <span>
+          <b>${esc(ex.name)}</b>
+          <small>${esc(ex.muscle)}</small>
+        </span>
+        <span class="plan-history-meta">
+          <span class="bd pri">${ex.frequency}x</span>
+          <span class="mu">${ex.lastDate ? ex.lastDate.split('-').reverse().join('/') : '—'}</span>
+          ${ex.lastLoad ? `<span class="mu">${ex.lastLoad}kg</span>` : ''}
+          ${ex.lastReps ? `<span class="mu">${ex.lastReps}</span>` : ''}
+        </span>
+      </label>
+    `).join('')}`;
 }
 function planSimpleExerciseHTML(x,i,r){
   const attrs=`data-x="${i}"`,series=x.s||[];
@@ -653,6 +726,7 @@ function planHandleInput(event) {
   }
   if(scope==='recipient-filter'){planState.recipientQuery=value;planUpdateRecipientPicker();return;}
   if(scope==='pick-ex'){if(event.type!=='change')return;const ids=planState.picker.ids,i=Number(el.dataset.i);if(value&&!ids.includes(i))ids.push(i);if(!value)planState.picker.ids=ids.filter(n=>n!==i);document.getElementById('planPickerResults').innerHTML=planPickerResults();return;}
+  if(scope==='pick-history'){if(event.type!=='change')return;const ids=planState.picker.historyIds||[],i=Number(el.dataset.idx);if(value&&!ids.includes(i))ids.push(i);if(!value)planState.picker.historyIds=ids.filter(n=>n!==i);planState.picker.historyIds=ids;document.getElementById('planPickerResults').innerHTML=planPickerHistoryResults(planState.student);return;}
   if(scope==='quick'){planState.quick||={};planState.quick[el.dataset.x]||={};planState.quick[el.dataset.x][field]=value;return;}
   if(scope==='recipient'){const set=new Set(planState.students);value?set.add(el.dataset.id):set.delete(el.dataset.id);planState.students=[...set];planUpdateRecipientPicker();return;}
   const r=planCurrentRoutine(),x=r.semanas[planState.wi].ex[Number(el.dataset.x)];
@@ -700,7 +774,15 @@ document.addEventListener('click',async event=>{
   try{await planAction(b.dataset.plan,b.dataset);}catch(error){mostrarAviso(error.message||'Não foi possível concluir.');}
 });
 async function planAction(action,d={}) {
-  if(action==='open-picker'){planState.picker={query:'',ids:[]};planRender();return;}
+  if(action==='open-picker'){
+    const hasStudent = planState.student && store.get('perfis')[planState.student];
+    planState.picker={query:'',ids:[],historyIds:[],tab: hasStudent ? 'library' : 'library'};
+    planRender();return;
+  }
+  if(action==='picker-tab'){
+    planState.picker.tab=d.tab;
+    planRender();return;
+  }
   if(action==='replace-ex'){
     const index=Number(d.x),x=planExercises()[index];if(!x)return;
     const source=BANCO_EXER.find(item=>norm(item.n)===norm(x.e));
@@ -734,7 +816,65 @@ async function planAction(action,d={}) {
     return;
   }
   if(action==='cancel-picker'){delete planState.picker;planRender();return;}
-  if(action==='confirm-picker'){const selected=planState.picker.ids.map(i=>BANCO_EXER[i]).filter(Boolean);if(!selected.length){mostrarAviso('Selecione pelo menos um exercício.');return;}selected.forEach(item=>{const x=novoEx();Object.assign(x,{e:item.n,m:item.m||'',v:item.v||''});planExercises().push(x);});delete planState.picker;planSaveDraft();planRender();return;}
+  if(action==='confirm-picker'){
+    const picker = planState.picker;
+    const studentId = planState.student;
+    let added = 0;
+    
+    // Library exercises
+    const libSelected = picker.ids.map(i=>BANCO_EXER[i]).filter(Boolean);
+    libSelected.forEach(item=>{
+      const x=novoEx();
+      Object.assign(x,{e:item.n,m:item.m||'',v:item.v||''});
+      planExercises().push(x);
+      added++;
+    });
+    
+    // History exercises
+    if (studentId && picker.historyIds?.length) {
+      const history = hist(studentId) || [];
+      const exerciseMap = new Map();
+      for (const workout of history) {
+        if (!workout.ex) continue;
+        for (const ex of workout.ex) {
+          if (!ex.e) continue;
+          const key = norm(ex.e);
+          if (!exerciseMap.has(key)) {
+            exerciseMap.set(key, {
+              name: ex.e,
+              muscle: ex.m || BANCO_EXER.find(b=>norm(b.n)===norm(ex.e))?.m || '',
+              lastLoad: ex.s?.find(s=>s.t!=='A' && s.rf!==undefined && s.rf!=='')?.rf || ex.s?.[0]?.kg || 0,
+              lastReps: ex.s?.find(s=>s.t!=='A')?.r || '',
+            });
+          }
+        }
+      }
+      const exercises = Array.from(exerciseMap.values())
+        .sort((a,b) => b.frequency - a.frequency || (b.lastDate || '').localeCompare(a.lastDate || ''));
+      
+      picker.historyIds.forEach(idx => {
+        const ex = exercises[idx];
+        if (!ex) return;
+        const x = novoEx();
+        Object.assign(x, {
+          e: ex.name,
+          m: ex.muscle,
+          v: BANCO_EXER.find(b=>norm(b.n)===norm(ex.name))?.v || '',
+          // Pre-fill first series with last recorded load
+          s: [{...novaSerie(), kg: ex.lastLoad || 0, r: ex.lastReps || '10', rpe: '8', rir: '2'}]
+        });
+        planExercises().push(x);
+        added++;
+      });
+    }
+    
+    if (!added) { mostrarAviso('Selecione pelo menos um exercício.'); return; }
+    delete planState.picker;
+    planSaveDraft();
+    planRender();
+    showToast(`${added} exercício${added>1?'s':''} adicionado${added>1?'s':''}`, 'saved', 2000);
+    return;
+  }
   if(action==='library-tab'){planFilters.source=d.id;planFilters.favorite=false;planRender();return;}
   if(action==='new-model'){planOpenModel();return;}
   if(action==='edit-model'||action==='copy-model'){planOpenModel(d.id,action==='copy-model');return;}
