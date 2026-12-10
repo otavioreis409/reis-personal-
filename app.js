@@ -1737,6 +1737,7 @@ async function sairDoGrupo(grupoId){
 }
 
 function viewA() {
+  document.body.classList.remove("is-coach");
   view();
   inicializarNotificacoes();
  renderChatAluno();
