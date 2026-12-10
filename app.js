@@ -2451,7 +2451,6 @@ function serieRowHTML(xi, si, descansoSeg, antS){
   const metaTxt = [
     rTxt ? 'Meta: ' + esc(rTxt) + (soNumero ? ' reps' : '') : '',
     (s.rpe!==undefined&&s.rpe!=='') ? 'RPE ' + esc(s.rpe) : '',
-    (s.rir!==undefined&&s.rir!=='') ? 'RIR ' + esc(String(s.rir)) : '',
     (antS[si] && antS[si].kg && String(antS[si].rf) !== '0') ? 'Última vez: ' + fmt(antS[si].kg) + ' kg × ' + esc(antS[si].rf !== undefined ? antS[si].rf : (antS[si].r || '?')) : ''
   ].filter(Boolean).join(' · ');
 
@@ -2473,7 +2472,6 @@ function serieRowHTML(xi, si, descansoSeg, antS){
           <label class="sf"><span>Kg</span><input type="number" inputmode="decimal" step="0.5" value="${kgV}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].kg=this.value!==''?parseFloat(this.value):0;saveActiveWorkout()"></label>
           <label class="sf"><span>${ehTempo ? '⏱ Tempo' : 'Reps'}</span><input type="text" inputmode="${ehTempo ? 'text' : 'numeric'}" value="${esc(s.rf!==undefined?s.rf:'')}" placeholder="${esc(s.r||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rf=this.value;saveActiveWorkout()"></label>
           <label class="sf"><span>RPE</span><input type="text" inputmode="decimal" value="${esc(s.rpef!==undefined?s.rpef:'')}" placeholder="${esc(s.rpe||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rpef=this.value;saveActiveWorkout()"></label>
-          <label class="sf"><span>RIR</span><input type="text" inputmode="numeric" value="${esc(s.rirf!==undefined?s.rirf:'')}" placeholder="${esc(s.rir||'')}" onfocus="this.select()" oninput="W.ex[${xi}].s[${si}].rirf=this.value;saveActiveWorkout()"></label>
           <button class="ck" aria-pressed="${s.done ? 'true' : 'false'}" aria-label="${s.done ? 'Série concluída' : 'Concluir série'}" onclick="toggleSerieDone(${xi}, ${si}, ${descansoSeg})">✓</button>
           ${metaTxt ? `<div class="sr-meta">${metaTxt}</div>` : ''}
           ${timerHTML}
