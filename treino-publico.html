@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Treino Compartilhado - Reis Personal</title>
+<meta name="theme-color" content="#153c4a">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="layout-v2.css?v=20261209d">
+<link rel="stylesheet" href="spell-ui.css?v=20261119a">
+<meta name="description" content="Treino compartilhado via Reis Personal">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<style>
+  .public-treino { max-width: 800px; margin: 0 auto; padding: 20px; }
+  .public-header { text-align: center; border-bottom: 3px solid #FFD000; padding-bottom: 20px; margin-bottom: 30px; }
+  .public-header h1 { margin: 0; font-size: 2.5rem; color: #153c4a; }
+  .public-header .meta { margin-top: 10px; color: #666; }
+  .exercicio { margin-bottom: 20px; padding: 15px; border: 1px solid #eee; border-radius: 8px; }
+  .exercicio h3 { margin: 0 0 10px; color: #333; }
+  .exercicio .meta { color: #666; margin-bottom: 10px; }
+  .series-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+  .series-table th, .series-table td { padding: 8px; border: 1px solid #ddd; text-align: center; }
+  .series-table th { background: #f5f5f5; }
+  .loading { text-align: center; padding: 40px; color: #666; }
+  .error { text-align: center; color: #c00; padding: 40px; }
+  .btn { display: inline-block; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; }
+  .btn-primary { background: #153c4a; color: white; }
+  .btn-secondary { background: #ad482e; color: white; }
+  .footer { margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; text-align: center; color: #999; font-size: 0.8rem; }
+  .spell-spinner { display: flex; justify-content: center; gap: 4px; margin: 20px 0; }
+  .spell-spinner i { width: 8px; height: 8px; border-radius: 50%; background: #153c4a; animation: spell-spin 1.2s linear infinite; }
+  .spell-spinner i:nth-child(n) { animation-delay: calc(var(--i) * 0.1s); }
+  @keyframes spell-spin { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.3); opacity: 0.3; } 100% { transform: scale(1); opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="app" class="public-treino">
+  <div id="loading" class="loading">
+    <div class="spell-spinner" aria-hidden="true">
+      <i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i>
+      <i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i>
+      <i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i>
+    </div>
+    <p>Carregando treino...</p>
+  </div>
+  <div id="error" class="error" hidden></div>
+  <div id="content" hidden>
+    <header class="public-header">
+      <h1 id="treino-nome">Treino</h1>
+      <div class="meta" id="treino-meta"></div>
+    </header>
+    <main id="exercicios"></main>
+    <footer class="footer">
+      <p id="footer-texto">Gerado por Reis Personal</p>
+      <div style="margin-top: 12px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+        <button class="btn btn-primary" id="btn-copiar" onclick="copiarLink()">📋 Copiar link</button>
+        <button class="btn" style="background: #25D366; color: white;" onclick="compartilharWhatsApp()">📱 WhatsApp</button>
+        <button class="btn" style="background: #1DA1F2; color: white;" onclick="compartilharTwitter()">🐦 X/Twitter</button>
+      </div>
+    </footer>
+  </div>
+</div>
+<script>
+const SUPABASE_URL = 'https://umiqeeapylvzuwxpdjtw.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVtaXFlZWFweWx2enV3cGRqdHciLCJyb2xlIjoiYW5vbiIsImlhdCI6MTcxNzQ0NjU5MiwiZXhwIjoyMDMzMDIyNTkyfQ.7LqJZJG6Q8G6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6';
+const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmt(n) { return Number(n||0).toLocaleString('pt-BR'); }
+function dtFull(d) { return d ? d.split('-').reverse().join('/') : '--/--/----'; }
+function mmss(s) { const m = Math.floor(s/60), sec = s%60; return m+':'+String(sec).padStart(2,'0'); }
+
+async function carregar() {
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  if (!id) { mostrarErro('Link inválido: ID não encontrado.'); return; }
+
+  try {
+    const { data, error } = await supabase
+      .from('links_publicos_treino')
+      .select('*')
+      .eq('id', id)
+      .eq('ativo', true)
+      .gt('expira_em', new Date().toISOString())
+      .single();
+
+    if (error || !data) { mostrarErro('Link inválido ou expirado.'); return; }
+
+    const w = data.treino;
+    document.getElementById('treino-nome').textContent = w.n || 'Treino';
+    document.getElementById('treino-meta').innerHTML = `${esc(w.diaSemana || '')} · ${dtFull(w.d || '')}`;
+
+    const isRun = w.tipo === 'corrida';
+    let html = '';
+
+    if (isRun) {
+      w.ex?.forEach(x => {
+        html += `<div class="exercicio">
+          <h3>${esc(x.e)}</h3>
+          <p class="meta"><b>Distância/Tempo:</b> ${esc(x.dist||'—')} · <b>Zona:</b> ${esc(x.zona||'Z2')}</p>
+          <p class="meta"><b>Realizado:</b> ${esc(x.realizado||'Não informado')}</p>
+        </div>`;
+      });
+    } else {
+      w.ex?.forEach(x => {
+        if (!x.s || !x.s.length) return;
+        let rows = '';
+        (x.s || []).forEach((s, si) => {
+          const tipo = s.t === 'A' ? ' (Aquecimento)' : s.t === 'D' ? ' (Drop)' : '';
+          rows += `<tr>
+            <td style="padding:8px;border:1px solid #ddd">${si+1}${tipo}</td>
+            <td style="padding:8px;border:1px solid #ddd;text-align:center">${s.kg||0} kg</td>
+            <td style="padding:8px;border:1px solid #ddd;text-align:center">${esc(s.rf!==undefined?s.rf:s.r||'—')}</td>
+            <td style="padding:8px;border:1px solid #ddd;text-align:center">${esc(s.rpef||s.rpe||'—')}</td>
+            <td style="padding:8px;border:1px solid #ddd;text-align:center">${esc(s.rirf||s.rir||'—')}</td>
+          </tr>`;
+        });
+        html += `<div class="exercicio">
+          <h3>${esc(x.e)}</h3>
+          <p class="meta"><b>Descanso:</b> ${x.descanso||90}s ${x.liga ? '· Em bloco (Bi-set/Tri-set)' : ''}</p>
+          <table class="series-table">
+            <thead><tr style="background:#f5f5f5"><th style="padding:8px;border:1px solid #ddd;text-align:left">Série</th><th style="padding:8px;border:1px solid #ddd;text-align:center">Carga (kg)</th><th style="padding:8px;border:1px solid #ddd;text-align:center">Reps</th><th style="padding:8px;border:1px solid #ddd;text-align:center">RPE</th><th style="padding:8px;border:1px solid #ddd;text-align:center">RIR</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+      });
+    }
+
+    document.getElementById('exercicios').innerHTML = html;
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+    document.getElementById('footer-texto').textContent = `Gerado por Reis Personal em ${dtFull(hoje())} · ${esc(w.n)}`;
+
+  } catch (e) {
+    console.error(e);
+    mostrarErro('Erro ao carregar treino.');
+  }
+}
+
+function mostrarErro(msg) {
+  document.getElementById('loading').hidden = true;
+  document.getElementById('error').hidden = false;
+  document.getElementById('error').textContent = msg;
+}
+
+function copiarLink() {
+  navigator.clipboard.writeText(location.href).then(() => alert('Link copiado!'));
+}
+
+function compartilharWhatsApp() {
+  const texto = encodeURIComponent(`Confira meu treino: ${location.href}`);
+  window.open(`https://wa.me/?text=${texto}`, '_blank');
+}
+
+function compartilharTwitter() {
+  const texto = encodeURIComponent(`Confira meu treino: ${location.href}`);
+  window.open(`https://twitter.com/intent/tweet?text=${texto}`, '_blank');
+}
+
+function hoje() { return new Date().toISOString().split('T')[0]; }
+function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function dtFull(d) { return d ? d.split('-').reverse().join('/') : '--/--/----'; }
+function mmss(s) { const m = Math.floor(s/60), sec = s%60; return m+':'+String(sec).padStart(2,'0'); }
+function supabase() { return window.supabase.createClient('https://umiqeeapylvzuwxpdjtw.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVtaXFlZWFweWx2enV3cGRqdHciLCJyb2xlIjoiYW5vbiIsImlhdCI6MTcxNzQ0NjU5MiwiZXhwIjoyMDMzMDIyNTkyfQ.7LqJZJG6Q8G6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6Q6'); }
+
+document.addEventListener('DOMContentLoaded', carregar);
+</script>
+</body>
+</html>
