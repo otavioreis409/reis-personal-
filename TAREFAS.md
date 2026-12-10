@@ -19,6 +19,13 @@
 
 ## Concluídas
 
+- [x] Corrigir as cores herdadas do tema escuro dentro do painel do treinador.
+
+- [x] Reformular a identidade e a organização visual da área do treinador conforme direção aprovada.
+
+- [x] Simplificar biblioteca e editor do treinador, preservando aplicação e revisão dos treinos. Suíte 29/29; alteração local.
+
+
 - [x] Corrigir a finalização do treino no aluno: ação fixa e clicável durante a sessão, confirmação dentro do app, estado “Salvando treino…” e proteção contra envio duplo. Teste de regressão incluído; suíte 29/29; commit `1a9a576` publicado no Vercel READY.
 - [x] Publicar acesso para aplicar modelos pelo editor e pelo perfil do aluno, incluindo fichas montadas do zero. Commit `6d81ab1`, Vercel READY; suíte 28/28.
 - [x] Corrigir o reset do painel do coach após enviar chat: atualizar somente mensagens e avisos preserva a lista carregada por `reis_get_students()`. Publicado em `ef4f60d`, Vercel READY; sintaxe e suíte: 27/27. Reteste em produção confirmado pelo usuário.

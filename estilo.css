@@ -48,6 +48,27 @@ body{
   -webkit-font-smoothing:antialiased;
   color-scheme: dark;
 }
+/* Área do treinador: identidade Clube contemporâneo. */
+body.is-coach{--bg:#edf3f4;--bg2:#e4edef;--card:#fff;--card-destaque:#e2ecee;--elev:#d8e4e7;--pill:#dce8eb;--tx:#173640;--mu:#49636b;--mu2:#57717a;--ln:#d2e0e3;--ln2:#b6cbd0;--pri:#174a57;--on-pri:#fff;--pri-t:#dcebed;--acc:#ad482e;--acc-t:#f6e5df;--ok:#17694d;--ok-t:#e2f1e9;--wn-tx:#80551a;--danger:#aa352d;--danger-t:#f8e4e1;--ta:#174a57;--tf:#ad482e;--sh:0 8px 24px rgba(25,59,68,.08);--sh-float:0 14px 36px rgba(25,59,68,.14);color-scheme:light;background:var(--bg);color:var(--tx)}
+body.is-coach .top{background:#153c4a;color:#fff;border-color:#153c4a}
+body.is-coach .top h1 span{color:#d6e9eb}
+body.is-coach .top .seg{background:#0f3039}
+body.is-coach .top .seg button{color:#d6e9eb}
+body.is-coach .top .seg button.on{background:#fff;color:#153c4a}
+body.is-coach .top .mu,body.is-coach .top #who{color:#d2e4e8}
+body.is-coach .coach-sidebar{background:#153c4a;color:#fff;border:0;border-radius:14px}
+body.is-coach .coach-sidebar-label,body.is-coach .coach-sidebar-foot{color:#c2d8dc}
+body.is-coach .coach-sidebar>[data-coach-tab]{color:#d4e5e8}
+body.is-coach .coach-sidebar>[data-coach-tab].on{background:#fff;color:#153c4a;border-color:#fff}
+body.is-coach #app .btn.t,body.is-coach #app .btn.primary{background:#174a57;color:#fff;border-color:#174a57}
+body.is-coach #app .coach-eyebrow,body.is-coach #app .coach-section-kicker{display:none}
+body.is-coach #app .coach-content{padding:22px 28px}
+body.is-coach #app .coach-page-heading h1{font-size:clamp(1.8rem,3vw,2.35rem)}
+body.is-coach #app .coach-priority-panel,body.is-coach #app .coach-rail-panel,body.is-coach #app .kpi-card,body.is-coach #app .coach-student-card,body.is-coach #app .plan-card{background:#fff;border-color:#d2e0e3;box-shadow:0 3px 12px rgba(25,59,68,.04)}
+body.is-coach #app .coach-priority-icon.avaliacao{background:#f6e5df;color:#ad482e}
+body.is-coach #app .coach-priority-filters [aria-pressed="true"]{background:#174a57;color:#fff}
+body.is-coach #app :focus-visible{outline:3px solid #ad482e;outline-offset:2px}
+@media(max-width:780px){body.is-coach #app .coach-mobile-nav{background:#153c4a;padding:8px;border-radius:12px}body.is-coach #app .coach-mobile-nav>[data-coach-tab]{color:#fff}body.is-coach #app .coach-mobile-nav>[data-coach-tab].on{background:#fff;color:#153c4a}}
 [hidden] { display: none !important; }
 
 .top{

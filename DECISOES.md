@@ -2,6 +2,18 @@
 
 Registro do **porquê** das escolhas. Mais recente no topo.
 
+## 2026-12-09 — Identidade e organização do painel do treinador
+
+- **Motivo:** facilitar encontrar alunos, revisar pendências e aplicar treinos.
+- **Escolha aprovada:** direção Clube contemporâneo, com azul petróleo, superfícies claras e cobre para ações secundárias. Navegação familiar; foco visual em pendências, alunos e biblioteca.
+- **Limite:** reformulação visual do treinador; manter dados e fluxos do aluno.
+
+## 2026-12-09 — Identidade e organização do painel do treinador
+
+- **Motivo:** facilitar localizar alunos, revisar pendências e aplicar treinos.
+- **Escolhas:** direção aprovada Clube contemporâneo; azul petróleo, superfícies claras e acento cobre. Navegação e fluxos permanecem familiares; diferenciar listas de alunos, biblioteca e ações prioritárias.
+- **Limite:** reformulação visual da área do treinador; não alterar os fluxos do aluno nem a persistência.
+
 ## 2026-12-08 — Realtime sobre o armazenamento atual
 
 - **Motivo:** o app de produção persiste chat e fichas em `reis_state` e mantém o treino ativo apenas no aparelho; as novas tabelas normalizadas não são a fonte usada pelo app.

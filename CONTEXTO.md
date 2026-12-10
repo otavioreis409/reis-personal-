@@ -6,6 +6,11 @@ Aplicativo web de treinamento para treinador e alunos. O código atual veio do r
 
 ## Estado atual
 
+- **Identidade do treinador (local)**: Clube contemporâneo; azul petróleo, superfícies claras e cobre em destaques. Layout revisto para navegação, pendências, alunos e treinos.
+
+- **Interface do treinador (local)**: biblioteca e editor simplificados, com aplicação em destaque, menos ações repetidas e layout responsivo.
+
+
 - **Modo treinador**: é possível aplicar modelos pela biblioteca, enviar o modelo em edição para seleção de alunos e, ao montar/editar ficha individual do zero, usar “Aplicar treino ao aluno” para revisar e liberar. Commit `6d81ab1` publicado no Vercel.
 - **Finalização do treino**: ação fixa durante a sessão, confirmação dentro do app e feedback ao salvar. Commit `1a9a576` publicado no Vercel.
 - **Produção (monolítico)**: `app.js` + `training-planner.js` no Vercel. A correção do estado do chat do coach está publicada no commit `ef4f60d` (2026-12-08).

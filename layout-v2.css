@@ -1,4 +1,41 @@
 /* Apresentação v2. Mantém IDs, eventos, dados e regras do aplicativo. */
+/* Clube contemporâneo: deixa a área de trabalho do coach mais coesa. */
+body.is-coach #app .coach-mobile-nav{background:#153c4a;border:1px solid #153c4a;border-radius:12px;padding:8px}
+body.is-coach #app .coach-mobile-nav>[data-coach-tab]{background:transparent;color:#fff;border-color:transparent}
+body.is-coach #app .coach-mobile-nav>[data-coach-tab].on{background:#fff;color:#153c4a;border-color:#fff}
+body.is-coach #app .coach-mobile-more>summary{color:#fff}
+body.is-coach #app .coach-mobile-more>div{background:#153c4a;border:1px solid #456873;border-radius:10px}
+body.is-coach #app .coach-mobile-more>div>[data-coach-tab]{color:#fff;background:transparent}
+body.is-coach #app .coach-content-inicio .coach-priority-panel{background:#fff!important;color:var(--tx)}
+body.is-coach #app .coach-content-inicio .coach-panel-heading h2{color:var(--tx)}
+body.is-coach #app .coach-content-inicio .coach-priority-main b{color:var(--tx)}
+body.is-coach #app .coach-content-inicio .coach-priority-main small,body.is-coach #app .coach-content-inicio .coach-panel-heading p{color:var(--mu)}
+body.is-coach #app .coach-content-alunos .coach-student-filters{background:#fff}
+body.is-coach #app .coach-content-alunos .coach-student-filters>input{background:#f7fafb;border-color:#c4d5d9;color:#173640}
+body.is-coach #app .coach-content-alunos .coach-student-filters>input::placeholder{color:#607780;opacity:1}
+body.is-coach #app .coach-content-alunos #listaAlunos>.coach-student-row{background:#fff;color:#173640;border-color:#d2e0e3}
+body.is-coach #app .coach-student-filter-chips .muscle-chip{color:#38545d;background:#e6eff1}
+body.is-coach #app .coach-student-filter-chips .muscle-chip.on{color:#fff;background:#174a57}
+body.is-coach #app{max-width:1560px;padding:22px 28px}
+body.is-coach #app .coach-app-layout{grid-template-columns:224px minmax(0,1fr);gap:22px}
+body.is-coach #app .coach-sidebar{position:sticky;top:16px;align-self:start;min-height:calc(100vh - 32px);padding:22px 14px;border-radius:14px}
+body.is-coach #app .coach-sidebar>[data-coach-tab]{min-height:46px;padding-inline:12px;font-size:.9rem}
+body.is-coach #app .coach-content{max-width:1280px;padding:16px 0 36px}
+body.is-coach #app .coach-page-heading{margin:0 0 24px}
+body.is-coach #app .coach-page-heading p,body.is-coach #app .coach-panel-heading p{font-size:.9rem;line-height:1.55}
+body.is-coach #app .dashboard-kpi-grid{gap:12px}
+body.is-coach #app .kpi-card{min-height:96px;padding:16px;border-radius:12px}
+body.is-coach #app .coach-priority-panel,body.is-coach #app .coach-rail-panel{padding:20px;border-radius:12px}
+body.is-coach #app .coach-students-grid{gap:12px}
+body.is-coach #app .coach-student-card{border-radius:12px;padding:18px}
+body.is-coach #app .coach-student-card-header{gap:12px}
+body.is-coach #app .coach-student-card-stats{border-top:1px solid var(--ln);padding-top:12px}
+body.is-coach #app .plan-card{padding:20px;border-radius:12px}
+body.is-coach #app .plan-list{gap:10px}
+body.is-coach #app .planner-header{margin-bottom:22px}
+body.is-coach #app .coach-content-financeiro .coach-finance-summary article{border-radius:12px}
+body.is-coach #app input:focus,body.is-coach #app select:focus,body.is-coach #app textarea:focus{border-color:#ad482e;box-shadow:0 0 0 3px rgba(173,72,46,.15)}
+@media(max-width:780px){body.is-coach #app{padding:12px}body.is-coach #app .coach-content{padding:16px 2px 28px}body.is-coach #app .coach-page-heading{align-items:flex-start}body.is-coach #app .dashboard-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.is-coach #app .coach-students-grid{grid-template-columns:1fr}body.is-coach #app .coach-priority-panel,body.is-coach #app .coach-rail-panel{padding:15px}}
 body.is-coach #app .coach-sidebar .coach-nav-divider{color:var(--mu);font-size:.76rem;border-top:1px solid var(--ln);margin:14px 4px 4px;padding-top:12px}
 body.is-coach #app .coach-content-inicio .dashboard-kpi-grid{margin-top:14px}
 body.is-coach #app .coach-content-inicio .dashboard-kpi-grid .kpi-card{padding:10px 14px}
@@ -39,7 +76,6 @@ body.is-coach #app .coach-content-inicio .coach-priority-row:has(.coach-priority
 #app .routine-reference li+li{margin-top:10px}
 #app .routine-savebar{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--card);border-top:1px solid var(--ln);padding:10px 0;margin-top:12px}
 @media(max-width:800px){#app .routine-workspace{grid-template-columns:minmax(0,1fr)}}
-body.is-coach #app,
 body:not(.is-coach) #app{--card:#191b20;--bg2:#14161b;--ln:#2b2e35;--mu:#b0b5c0}
 #app h1,#app h2,#app h3{font-family:var(--fh);letter-spacing:-.035em}
 #app .card{border-radius:20px;box-shadow:none}
@@ -73,7 +109,7 @@ body:not(.is-coach) #app .card.hoje{border-radius:24px;padding:22px}
  body.is-coach #app{padding:16px}
  body.is-coach #app .coach-app-layout{display:block}
  body.is-coach #app .coach-sidebar{display:none}
- body.is-coach #app .coach-mobile-nav{display:flex;flex-wrap:wrap;overflow:visible;background:var(--bg);gap:6px;position:static}
+ body.is-coach #app .coach-mobile-nav{display:flex;flex-wrap:wrap;overflow:visible;background:#153c4a;gap:6px;position:static}
  body.is-coach #app .coach-mobile-nav>[data-coach-tab]{flex:1 1 auto;min-height:44px;border-radius:12px}
  body.is-coach #app .coach-dashboard-grid{grid-template-columns:1fr}
  body.is-coach #app .coach-dashboard-rail{grid-template-columns:1fr}
@@ -100,11 +136,11 @@ body.is-coach #app .coach-priority-panel,body.is-coach #app .coach-rail-panel{bo
 body.is-coach #app .coach-panel-heading{align-items:center;gap:12px}
 body.is-coach #app .coach-priority-row{border-bottom:1px solid #ffffff0c;padding:12px 0}
 body.is-coach #app .coach-priority-row:last-child{border-bottom:0}
-body.is-coach #app .coach-priority-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#242830;color:#f2ca35;flex:none}
+body.is-coach #app .coach-priority-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--pri-t);color:var(--pri);flex:none}
 body.is-coach #app .coach-priority-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-body.is-coach #app .coach-priority-icon.mensagem{color:#8db8ff;background:#1d2938}
-body.is-coach #app .coach-priority-icon.avaliacao{color:#b8a1ff;background:#29233a}
-body.is-coach #app .coach-priority-icon.inativo{color:#edbc5c;background:#332b1c}
+body.is-coach #app .coach-priority-icon.mensagem{color:var(--pri);background:var(--pri-t)}
+body.is-coach #app .coach-priority-icon.avaliacao{color:var(--acc);background:var(--acc-t)}
+body.is-coach #app .coach-priority-icon.inativo{color:var(--wn-tx);background:var(--wn-bg)}
 body.is-coach #app .coach-sidebar>[data-coach-tab]{transition:background .16s ease,color .16s ease}
 body.is-coach #app .coach-sidebar>[data-coach-tab]:hover:not(.on),body.is-coach #app .coach-mobile-nav>[data-coach-tab]:hover:not(.on){background:#ffffff0b}
 body.is-coach #app .coach-mobile-nav{padding:5px;border:1px solid var(--ln);border-radius:16px}
@@ -155,7 +191,7 @@ body:not(.is-coach) .tabs button.on{background:var(--pri);color:var(--on-pri)}
 #app .chat-shell{border-radius:22px;border:1px solid var(--ln);background:var(--card);overflow:hidden}
 #app .rank-section{padding:20px;background:var(--card);border:1px solid var(--ln);border-radius:22px;margin-top:18px}
 body.is-coach #app .dashboard-kpi-grid{gap:14px;margin-bottom:26px}
-body.is-coach #app .kpi-card:nth-child(3){background:linear-gradient(120deg,#35371e,#23281c);border-color:#505733}
+body.is-coach #app .kpi-card:nth-child(3){background:var(--ok-t);border-color:var(--ln)}
 body.is-coach #app .coach-dashboard-grid{grid-template-columns:minmax(0,1.4fr) minmax(240px,1fr);gap:20px}
 body.is-coach #app .templates-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 body.is-coach #app .template-card{margin:0;display:flex;flex-direction:column;justify-content:space-between;padding:20px;gap:18px}
@@ -163,12 +199,12 @@ body.is-coach #app .template-card-actions{display:flex;flex-wrap:wrap;gap:8px}
 body.is-coach #app .templates-search{display:flex;flex-wrap:wrap;gap:10px;background:var(--card);padding:16px;border-radius:18px}
 body.is-coach #app .templates-search input{flex:1 1 240px;min-width:0}
 body.is-coach #app .templates-search select{flex:1 1 150px;min-width:0}
-body.is-coach #app .edr{background:#12151a;border:1px solid #343943;border-radius:18px;padding:20px;margin-top:18px}
+body.is-coach #app .edr{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:20px;margin-top:18px}
 body.is-coach #app .edr>div{flex-wrap:wrap}
 body.is-coach #app .edr input{min-width:0}
 body.is-coach #app .edr>div>input{flex-basis:140px}
 body.is-coach #app .coach-finance-table{width:100%;border-collapse:collapse}
-body.is-coach #app .coach-finance-table th{background:#22262d;color:var(--mu);padding:16px 10px}
+body.is-coach #app .coach-finance-table th{background:var(--bg2);color:var(--mu);padding:16px 10px}
 body.is-coach #app .coach-finance-table td{padding:18px 10px;border-bottom:1px solid var(--ln)}
 #w .sr{background:#171b22;border-color:#303641;border-radius:14px;padding:12px;gap:8px}
 #w .card{border-radius:22px;box-shadow:none}
@@ -625,3 +661,42 @@ body.treino-fullscreen {
   #w.fullscreen .wt-title { font-size: 1.2rem; }
   #w.fullscreen .wt-timer { font-size: 1.5rem; }
 }
+/* Treinador: hierarquia de ações e montagem de fichas. */
+body.is-coach .coach-eyebrow,body.is-coach .coach-section-kicker{display:none}
+body.is-coach .planner{max-width:1120px;margin-inline:auto}
+body.is-coach .planner-header,body.is-coach .simple-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+body.is-coach .planner h2{margin:0 0 8px;font-size:1.5rem}
+body.is-coach .planner fieldset{border:0;padding:0;margin:0;min-width:0}
+body.is-coach .library-toolbar{display:flex;align-items:end;flex-wrap:wrap;gap:16px;margin-bottom:24px}
+body.is-coach .library-search{flex:1;min-width:180px}
+body.is-coach .library-tabs,body.is-coach .planner-actions,body.is-coach .planner-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+body.is-coach .planner .btn{width:auto;min-height:44px;margin:0;box-shadow:none}
+body.is-coach .planner [aria-pressed="true"]{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+body.is-coach .plan-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+body.is-coach .plan-card{display:flex;flex-direction:column;gap:16px;padding:20px;background:var(--bg2);border:1px solid var(--ln);border-radius:14px}
+body.is-coach .plan-card h3{font-size:1.12rem;margin:0 0 8px}
+body.is-coach .plan-card-meta,body.is-coach .plan-card-desc{color:var(--mu);font-size:.86rem;line-height:1.6}
+body.is-coach .plan-card-desc{margin:0}
+body.is-coach .plan-card-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:auto}
+body.is-coach .plan-card-menu{margin-left:auto}
+body.is-coach .plan-card-menu summary,body.is-coach .library-filters summary{cursor:pointer;padding:12px 4px;color:var(--mu)}
+body.is-coach .plan-card-menu[open]{flex-basis:100%;display:flex;flex-wrap:wrap}
+body.is-coach .planner [data-plan="apply-model"],body.is-coach .planner [data-plan="apply-current-model"],body.is-coach .planner [data-plan="apply-current-routine"],body.is-coach .planner [data-plan="commit"],body.is-coach .planner [data-plan="prepare-apply"]{background:var(--pri);border-color:var(--pri);color:var(--on-pri);font-weight:700}
+body.is-coach .planner-grid,body.is-coach .simple-basics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;margin-block:16px}
+body.is-coach .planner label{display:grid;gap:6px;font-size:.88rem}
+body.is-coach .planner .t{width:100%;box-sizing:border-box}
+body.is-coach .simple-ex{padding-block:24px;border-bottom:1px solid var(--ln)}
+body.is-coach .simple-ex-heading,body.is-coach .simple-ex-toolbar,body.is-coach .simple-section-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+body.is-coach .simple-ex-name{flex:1;min-width:180px}
+body.is-coach .simple-series-row{display:grid;grid-template-columns:32px repeat(3,minmax(0,1fr)) 44px;gap:12px;align-items:end;margin-block:12px}
+body.is-coach .simple-save,body.is-coach .plan-savebar{position:sticky;bottom:0;z-index:6;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;background:var(--bg2);border-top:1px solid var(--ln);padding:16px;margin-top:24px}
+body.is-coach .plan-check{display:flex!important;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--ln)}
+body.is-coach .plan-check input{width:20px;height:20px;accent-color:var(--pri)}
+body.is-coach .plan-filtered,body.is-coach .plan-recipient-empty:not(.is-visible){display:none!important}
+body.is-coach .plan-recipient-list{max-height:50vh;overflow:auto;margin-block:16px}
+@media(max-width:600px){body.is-coach .planner-header,body.is-coach .simple-heading{align-items:start;flex-wrap:wrap}body.is-coach .simple-series-row{gap:6px}body.is-coach .simple-save,body.is-coach .plan-savebar{padding:12px;margin-inline:-8px}body.is-coach .plan-savebar .planner-actions,body.is-coach .simple-save .planner-actions{width:100%}body.is-coach .plan-savebar .btn,body.is-coach .simple-save .btn{flex:1}body.is-coach .library-tabs{width:100%}}
+
+body.is-coach #app .coach-sidebar { background:#153c4a; }
+body.is-coach #app .coach-sidebar > [data-coach-tab]:not(.on), body.is-coach #app .coach-sidebar :is(.coach-sidebar-label,.coach-nav-divider,.coach-sidebar-foot) { color:#e4edef; }
+body.is-coach #app .coach-profile > .coach-nav-tabs button { flex:1 0 auto; white-space:normal; }
+body.is-coach #app .btn.t { box-shadow:none; }

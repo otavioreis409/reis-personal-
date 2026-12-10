@@ -2,6 +2,11 @@
 
 ## 2026-12-09
 
+- Corrigida a herança da paleta no treinador, incluindo indicadores, calendário, histórico, filtros e navegação móvel.
+
+- Treinador: biblioteca com uma ação principal para aplicar, opções secundárias agrupadas e editor com campos alinhados e barra de ações. Prévias com dados fictícios em desktop e celular; suíte 29/29. Alteração local.
+
+
 - Publicado o acesso para aplicar modelos pela biblioteca, pelo editor e pelo perfil do aluno; fichas montadas do zero também seguem para revisão e liberação. Commit `6d81ab1`, Vercel READY; suíte 28/28.
 - **Finalização do treino**: ação fixa durante a sessão, confirmação dentro do app, rótulo “Salvando treino…” e proteção contra duplo envio. Regressão coberta; suíte 29/29. Commit `1a9a576` publicado no Vercel READY; assets públicos responderam HTTP 200. O salvamento autenticado não foi executado com uma sessão real.
 
