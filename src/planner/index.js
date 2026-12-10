@@ -524,6 +524,9 @@ function planEditorHTML(){
       </div>
     </div>` : '';
   
+  // Build volume panel HTML for sidebar
+  const volumePanelHTML = planVolumePanelHTML();
+  
   return `<section class="planner planner-simple"><fieldset ${planBusy?'disabled':''}>
     <header class="simple-header">
       <div class="planner-header" style="padding:0;margin:0;">
@@ -536,14 +539,16 @@ function planEditorHTML(){
       ${s.kind==='apply'?planSelect('Aplicar como','routine','substitui',r.substitui||'',[['','Adicionar novo treino'],...rts(s.student).map(rt=>[rt.id,'Substituir: '+rt.n])]):''}
       ${r.semanas.length>1?`<div class="simple-week">${planSelect('Semana em edição','simple-week','index',s.wi,r.semanas.map((_,i)=>[i,'Semana '+(i+1)]))}</div>`:''}
     </header>
-    <div class="simple-exercises">
-      <div class="simple-section-heading"><h3>Exercícios</h3>${planButton('advanced-editor','Configurações adicionais')}</div>
-      ${planVolumePanelHTML()}
-      <p class="simple-help">Preencha as séries abaixo. Carga e esforço podem ser ajustados para cada aluno.</p>
-      ${exercises.map((x,i)=>planSimpleExerciseHTML(x,i,r)).join('')}
-      ${emptyState}
-      <div class="planner-actions" style="margin-top:24px;padding-top:16px;border-top:1px solid var(--ln);">${planButton('add-ex',r.tipo==='corrida'?'＋ Adicionar bloco':'＋ Adicionar exercício')}${r.tipo!=='corrida'?planButton('open-picker','Adicionar da biblioteca'):''}</div>
-      <datalist id="planExerciseList">${BANCO_EXER.map(x=>`<option value="${esc(x.n)}">${esc(x.m||'')}</option>`).join('')}</datalist>
+    <div class="simple-main">
+      <aside class="simple-sidebar">${volumePanelHTML}</aside>
+      <div class="simple-exercises">
+        <div class="simple-section-heading"><h3>Exercícios</h3>${planButton('advanced-editor','Configurações adicionais')}</div>
+        <p class="simple-help">Preencha as séries abaixo. Carga e esforço podem ser ajustados para cada aluno.</p>
+        ${exercises.map((x,i)=>planSimpleExerciseHTML(x,i,r)).join('')}
+        ${emptyState}
+        <div class="planner-actions" style="margin-top:24px;padding-top:16px;border-top:1px solid var(--ln);">${planButton('add-ex',r.tipo==='corrida'?'＋ Adicionar bloco':'＋ Adicionar exercício')}${r.tipo!=='corrida'?planButton('open-picker','Adicionar da biblioteca'):''}</div>
+        <datalist id="planExerciseList">${BANCO_EXER.map(x=>`<option value="${esc(x.n)}">${esc(x.m||'')}</option>`).join('')}</datalist>
+      </div>
     </div>
     <footer class="simple-footer">
       <div class="simple-save" style="padding:0;margin:0;background:none;border:none;justify-content:space-between;">
