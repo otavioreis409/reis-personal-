@@ -19,6 +19,11 @@ body.is-coach #app .coach-student-filter-chips .muscle-chip.on{color:#fff;backgr
 body.is-coach #app{max-width:1560px;padding:22px 28px}
 body.is-coach #app .coach-app-layout{grid-template-columns:224px minmax(0,1fr);gap:22px}
 body.is-coach #app .coach-sidebar{position:static;align-self:stretch;min-height:0;padding:22px 14px;border-radius:14px}
+/* Montagem de treino em tela ampla: a navegação lateral sai e o conteúdo ocupa a largura toda. */
+body.is-coach #app .coach-app-layout.coach-planning{grid-template-columns:minmax(0,1fr)}
+body.is-coach #app .coach-app-layout.coach-planning>.coach-sidebar{display:none}
+body.is-coach #app .coach-app-layout.coach-planning .coach-content{max-width:none}
+body.is-coach #app .coach-app-layout.coach-planning .plan-editor{max-width:none}
 /* Cabeçalho e menu lateral rolam com a página: nada de conteúdo escondido atrás do topo. */
 body.is-coach .top{position:static}
 body.is-coach #app .coach-sidebar>[data-coach-tab]{min-height:46px;padding-inline:12px;font-size:.9rem}

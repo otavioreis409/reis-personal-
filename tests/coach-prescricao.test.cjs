@@ -21,6 +21,11 @@ test('montagem complexa tem cartão e grade de séries estilizados', () => {
   assert.ok(layoutContent.includes('.plan-series-row'), 'grade de séries (montagem complexa) não encontrada');
 });
 
+test('montagem de treino esconde a navegacao lateral para ampliar a visao', () => {
+  assert.ok(appContent.includes('coach-planning'), 'layout do coach sem classe de montagem ampliada');
+  assert.ok(layoutContent.includes('.coach-planning'), 'CSS da montagem ampliada não encontrado');
+});
+
 test('renderPrescricao function exists', () => {
   assert.ok(appContent.includes('function renderPrescricao'), 'renderPrescricao function not found');
 });

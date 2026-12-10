@@ -105,6 +105,28 @@ test.describe('Fluxo do Treinador', () => {
     await expect(campo).toHaveValue(/supino/i);
   });
 
+  test('montagem de treino esconde a aba lateral para ampliar a visao', async ({ page }) => {
+    await page.evaluate(() => {
+      D.templates = { t1: { n: 'Modelo teste', rotinas: [{ n: 'Treino A', tipo: 'musculacao', diaSemana: 'Segunda-feira', ex: [{ e: 'Agachamento livre', m: 'Pernas', s: [{ kg: 20, r: '10' }] }] }] } };
+      coachTab = 'prescricao';
+      viewC();
+    });
+    const temSidebar = page.viewportSize().width > 780;
+    if (temSidebar) await expect(page.locator('.coach-sidebar')).toBeVisible();
+    await page.click('[data-plan="edit-model"]');
+    await expect(page.locator('.plan-editor, .simple-header').first()).toBeVisible();
+    await expect(page.locator('.coach-app-layout')).toHaveClass(/coach-planning/);
+    if (temSidebar) {
+      await expect(page.locator('.coach-sidebar')).toBeHidden();
+      const conteudo = await page.locator('.coach-content').boundingBox();
+      const app = await page.locator('#app').boundingBox();
+      expect(conteudo.width).toBeGreaterThan(app.width * 0.85);
+    }
+    await page.click('[data-plan="close"]');
+    await expect(page.locator('.coach-app-layout')).not.toHaveClass(/coach-planning/);
+    if (temSidebar) await expect(page.locator('.coach-sidebar')).toBeVisible();
+  });
+
   test('painel de pendencias removido da tela do treinador', async ({ page }) => {
     await expect(page.locator('.coach-priority-panel')).toHaveCount(0);
     await expect(page.locator('.coach-priority-filters')).toHaveCount(0);

@@ -4406,7 +4406,8 @@ function viewC(){
  ).join('');
  const navCoachHTML = desenharNav(navCoach);
  const navMobileHTML = desenharNav(navCoach);
- let h = `<div class="coach-app-layout">
+ const montagemAberta = coachTab === 'prescricao' && !!planState;
+ let h = `<div class="coach-app-layout${montagemAberta?' coach-planning':''}">
   <aside class="coach-sidebar" aria-label="Navegação do treinador">
     <div class="coach-sidebar-label">GESTÃO</div>${navCoachHTML}
     ${cloudStatusHTML('coach-sidebar-foot')}
