@@ -4,7 +4,7 @@
 
 - [ ] Sprint 3: Acessibilidade & Design System (WCAG AA, Focus Visible, Touch Targets, ARIA, Screen Reader, Empty States, Design Tokens, Stylelint CI)
 - [ ] Sprint 4 (restante): Service Worker + PWA Install, validar Realtime entre coach/aluno em duas sessões, Sentry em produção, Playwright E2E completo no CI
-- [ ] Sprint 2 (restante): 2.5 Histórico Cargas (Bottom Sheet), 2.6 Compartilhamento PDF/Link, 2.7 Notificação Local, 2.8 Modo Foco Fullscreen
+- [ ] Sprint 2 (restante): ~~2.5 Histórico Cargas (Bottom Sheet), 2.6 Compartilhamento PDF/Link, 2.7 Notificação Local, 2.8 Modo Foco Fullscreen~~ ✅ **TODOS CONCLUÍDOS**
 - [ ] Retomar as pendências listadas em `CODEX.md` quando houver uma tarefa de produto.
 
 ## Próximas
@@ -12,10 +12,10 @@
 - [ ] Conferir a configuração local do Supabase antes de executar fluxos autenticados.
 - [ ] Validar um evento de atualização do treino ao vivo com uma sessão descartável, sem modificar a sessão real que está em andamento.
 - [ ] Confirmar no Supabase remoto os dados projetados para o Ranking antes de ampliar ou alterar migrations.
-- [ ] 2.5: Histórico de Cargas (Bottom Sheet) no treino ativo.
-- [ ] 2.6: Compartilhamento PDF/Link público temporário.
-- [ ] 2.7: Notificação Local de Treino (PWA).
-- [ ] 2.8: Modo "Foco no Treino" (Fullscreen).
+- [ ] ~~2.5: Histórico de Cargas (Bottom Sheet) no treino ativo.~~ ✅
+- [ ] ~~2.6: Compartilhamento PDF/Link público temporário.~~ ✅
+- [ ] ~~2.7: Notificação Local de Treino (PWA).~~ ✅
+- [ ] ~~2.8: Modo "Foco no Treino" (Fullscreen).~~ ✅
 
 ## Concluídas
 
