@@ -4222,29 +4222,6 @@ async function toggleRankingAluno(u, status){
 }
 
 function renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje) {
-  const prioridadeHTML = prioridades.map(item => {
-    let iconSvg = '';
-    if (item.tipo === 'mensagem') {
-      iconSvg = '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>';
-    } else if (item.tipo === 'avaliacao') {
-      iconSvg = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>';
-    } else {
-      iconSvg = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
-    }
-    return '<div class="coach-priority-row">' +
-      '<span class="coach-priority-icon ' + item.tipo + '" aria-hidden="true">' + iconSvg + '</span>' +
-      '<span class="coach-priority-main"><b>' + esc(D.perfis[item.u].n) + '</b><small>' + esc(item.texto) + '</small></span>' +
-      '<span class="coach-priority-kind">' + item.detalhe + '</span>' +
-      (item.tipo === 'inativo' ? '<button class="btn s g coach-contact" aria-label="Chamar ' + esc(D.perfis[item.u].n) + ' pelo WhatsApp" onclick="abrirWhats(\'' + esc(item.u) + '\',\'sumiu\')">Chamar</button>' : '') +
-      '<div class="coach-priority-actions">' + (item.tipo === 'semFicha' ? montarFichaHTML(item.u) : '') +
-      (item.tipo === 'avaliacao' ? '<button class="btn s t coach-contact" data-toggle-anamnese="' + esc(item.u) + '" data-toggle-anamnese-value="true">Liberar avaliacao</button>' : '') +
-      (item.tipo === 'inativo' ? '<button class="btn s g" data-c="deferPriority" data-id="' + esc(item.u) + '">Lembrar amanha</button>' : '') +
-      (item.tipo === 'mensagem' ? '<button class="btn s g" data-c="readPriority" data-id="' + esc(item.u) + '">Marcar lida</button>' : '') +
-      '<button class="btn s g coach-open" aria-label="Abrir cadastro de ' + esc(D.perfis[item.u].n) + '" data-c="open" data-id="' + esc(item.u) + '" data-profile-tab="' + item.aba + '">Abrir</button>' +
-      '</div>' +
-    '</div>';
-  }).join('');
-
   const alunosGrid = ids.map(u => {
     const p = D.perfis[u];
     const ad = aderenciaAluno(u, mesAtual);
@@ -4317,9 +4294,6 @@ function renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, filtroAl
   const statusFilter = filtroAlunosStatus;
 
   return '<div class="coach-page-heading coach-students-heading"><div><span class="coach-eyebrow">ACOMPANHAMENTO</span><h1>Equipe</h1><p>' + totalAlunos + ' aluno' + (totalAlunos === 1 ? '' : 's') + ' na sua equipe · ' + new Set(prioridades.map(item => item.u)).size + ' precisam de atencao</p></div><button class="btn t coach-add-student" data-c="novoAluno">⊕ Adicionar aluno</button></div>' +
-    '<section class="coach-priority-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Precisa de atencao</h2><p>Mensagens, frequencia e avaliacoes pendentes</p></div><button class="btn s g" onclick="setCoachTab(\'equipe\')">Ver todos</button></div>' +
-      (prioridadeHTML || '<div class="coach-empty"><b>Nenhuma pendencia no momento</b></div>') +
-    '</section>' +
     '<div class="dashboard-kpi-grid">' +
       '<div class="kpi-card"><span class="mu">Alunos ativos</span><b>' + totalAlunos + '</b></div>' +
       '<div class="kpi-card"><span class="mu">Treinou hoje</span><b style="color:var(--pri)">' + treinouHoje + '</b></div>' +

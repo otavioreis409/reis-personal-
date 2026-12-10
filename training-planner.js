@@ -240,7 +240,7 @@ function planExerciseHTML(x,i,r) {
   let html = '<details class="plan-ex ' + (x.liga?'linked':'') + '" data-plan-ex="' + i + '" ' + (planState.openExercise===i || (planState.openExercise===undefined && i===0) || !x.e ? 'open':'') + '>';
   html += '<summary class="plan-ex-summary"><span class="plan-ex-number">' + (i+1) + '</span><span><b>' + esc(x.e||'Escolher exercício') + '</b><small>' + (x.liga?'Ligado · ':'') + (x.s||[]).length + ' séries · ' + esc(String(x.descanso??90)) + 's' + progBadge + '</small></span></summary>';
   html += '<div class="plan-ex-body"><div class="plan-ex-main">';
-  html += '<div class="planner-grid">' + searchBtn + exInput('Exercício','e',x.e,'text','list="planExerciseList"');
+  html += '<div class="planner-grid">' + searchBtn + (r.tipo==='corrida'?'':replaceBtn) + exInput('Exercício','e',x.e,'text','list="planExerciseList"');
   if(r.tipo==='corrida'){
     html += exInput('Distância/tempo','dist',x.dist) + planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs);
   } else {
@@ -248,7 +248,7 @@ function planExerciseHTML(x,i,r) {
   }
   html += '</div>';
   if(r.tipo!=='corrida'){
-    html += replaceBtn + planReplacementHTML(i) + ligaLabel;
+    html += planReplacementHTML(i) + ligaLabel;
   }
   html += '<div class="plan-series-grid">' + seriesRows + '</div>';
   html += '<div class="planner-actions">' + addSeriesBtn + repeatSeriesBtn + '</div>';

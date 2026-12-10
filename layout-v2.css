@@ -18,7 +18,9 @@ body.is-coach #app .coach-student-filter-chips .muscle-chip{color:#38545d;backgr
 body.is-coach #app .coach-student-filter-chips .muscle-chip.on{color:#fff;background:#174a57}
 body.is-coach #app{max-width:1560px;padding:22px 28px}
 body.is-coach #app .coach-app-layout{grid-template-columns:224px minmax(0,1fr);gap:22px}
-body.is-coach #app .coach-sidebar{position:sticky;top:16px;align-self:start;min-height:calc(100vh - 32px);padding:22px 14px;border-radius:14px}
+body.is-coach #app .coach-sidebar{position:static;align-self:stretch;min-height:0;padding:22px 14px;border-radius:14px}
+/* Cabeçalho e menu lateral rolam com a página: nada de conteúdo escondido atrás do topo. */
+body.is-coach .top{position:static}
 body.is-coach #app .coach-sidebar>[data-coach-tab]{min-height:46px;padding-inline:12px;font-size:.9rem}
 body.is-coach #app .coach-content{max-width:1280px;padding:16px 0 36px}
 body.is-coach #app .coach-page-heading{margin:0 0 24px}
@@ -851,6 +853,35 @@ body.is-coach .plan-aside h3 { font-size: 0.9rem; margin: 16px 0 8px; color: var
 body.is-coach .plan-aside h3:first-child { margin-top: 0; }
 body.is-coach .plan-ex-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
 
+/* Exercise card (advanced editor) — mesma linguagem visual do editor simples */
+body.is-coach .plan-ex { background: var(--bg2); border-radius: 12px; padding: 16px 20px; margin-bottom: 12px; }
+body.is-coach .plan-ex[open] { box-shadow: inset 3px 0 0 var(--pri); }
+body.is-coach .plan-ex.linked { box-shadow: inset 3px 0 0 var(--pri); }
+body.is-coach .plan-ex-summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+body.is-coach .plan-ex-summary::-webkit-details-marker { display: none; }
+body.is-coach .plan-ex-summary::before { content: "▾"; color: var(--mu); font-size: .75rem; transition: transform .15s ease; }
+body.is-coach .plan-ex:not([open]) > .plan-ex-summary::before { transform: rotate(-90deg); }
+body.is-coach .plan-ex-summary b { font-size: .95rem; color: var(--tx); }
+body.is-coach .plan-ex-summary small { display: block; color: var(--mu); font-size: .78rem; margin-top: 2px; }
+body.is-coach .plan-ex-number { font-size: 1.1rem; font-weight: 700; color: var(--pri); min-width: 24px; text-align: right; }
+body.is-coach .plan-ex-body { margin-top: 16px; }
+body.is-coach .plan-ex-main > .planner-grid { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-block: 0 12px; }
+body.is-coach .plan-ex-main > .planner-grid > label { flex: 1 1 200px; min-width: 0; }
+body.is-coach .plan-ex-main > .planner-grid > label:last-child { flex: 0 1 132px; }
+body.is-coach .plan-ex-main > .planner-grid > .btn { flex: 0 0 auto; }
+body.is-coach .plan-ex .plan-check { border-bottom: 0; padding: 8px 0; }
+body.is-coach .plan-series-grid { display: grid; gap: 8px; margin-block: 12px; }
+body.is-coach .plan-series-row { display: grid; grid-template-columns: 28px repeat(4, minmax(0, 1fr)) 40px; gap: 10px; align-items: end; }
+body.is-coach .plan-series-row .series-num { font-size: .8rem; font-weight: 600; color: var(--mu); text-align: right; padding-bottom: 12px; }
+body.is-coach .plan-series-row > label { min-width: 0; }
+body.is-coach .plan-series-row > .btn { padding: 10px 0; }
+body.is-coach .plan-ex-extras > summary { cursor: pointer; color: var(--mu); font-size: .82rem; font-weight: 600; margin-top: 12px; }
+body.is-coach .plan-extras-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-top: 12px; }
+body.is-coach .plan-extras-grid > details { background: var(--bg); border: 1px solid var(--ln); border-radius: 10px; padding: 10px 12px; }
+body.is-coach .plan-extras-grid > details > summary { cursor: pointer; font-size: .8rem; font-weight: 600; color: var(--tx); }
+body.is-coach .plan-ex-history > summary { cursor: pointer; color: var(--mu); font-size: .8rem; margin-top: 12px; }
+body.is-coach .plan-settings > summary, body.is-coach .plan-tools > summary { cursor: pointer; color: var(--mu); font-size: .82rem; padding: 6px 0; }
+
 @media (max-width: 768px) {
   body.is-coach .plan-layout { grid-template-columns: 1fr; }
   body.is-coach .plan-aside { position: static; max-height: none; order: -1; border-bottom: 1px solid var(--ln); padding-bottom: 24px; margin-bottom: 24px; }
@@ -893,6 +924,8 @@ body.is-coach .plan-swap-panel { margin-top: 16px; padding-top: 16px; border-top
   body.is-coach .simple-ex-header { align-items: start; }
   body.is-coach .ex-primary-actions { width: 100%; justify-content: flex-end; }
   body.is-coach .simple-series-head, body.is-coach .simple-series-row { grid-template-columns: 32px repeat(3, 1fr) 44px; gap: 8px; }
+  body.is-coach .plan-ex { padding: 14px; }
+  body.is-coach .plan-series-row { grid-template-columns: 24px repeat(4, minmax(0, 1fr)) 34px; gap: 6px; }
   body.is-coach .plan-toast { left: 12px; right: 12px; transform: translateX(0) translateY(-100px); }
   body.is-coach .plan-toast.show { transform: translateX(0) translateY(0); }
 }

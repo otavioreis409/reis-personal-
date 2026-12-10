@@ -2,6 +2,13 @@
 
 Registro do **porquê** das escolhas. Mais recente no topo.
 
+## 2026-12-10 — Tela do treinador: menos ruído, sidebar no fluxo, montagem complexa desenhada
+
+- **Contexto:** o painel "Precisa de atenção" ficava sempre vazio (mensagens e avaliações não são usadas no dia a dia) e ocupava o topo da aba Equipe; a sidebar era `sticky` com `top:16px` enquanto o cabeçalho também é `sticky` (~130px), então subia por baixo dele e cortava o próprio menu; a montagem complexa (`planAdvancedEditorHTML` → `planExerciseHTML`) nunca recebeu CSS — `.plan-ex`, `.plan-ex-summary`, `.plan-ex-main`, `.plan-series-row` não tinham nenhuma regra e a tela aparecia como HTML cru.
+- **Decisão:** remover a seção `coach-priority-panel` e a lista `prioridadeHTML` de `renderEquipe()`, mantendo as contagens no cabeçalho e no KPI "Para acompanhar"; deixar sidebar **e** cabeçalho do treinador `position:static` (rolam com a página, sem cobrir título, cards ou menu); e resolver a montagem complexa com CSS, reaproveitando a linguagem visual do editor simples, mais uma linha de markup para "Trocar" entrar na fileira de busca.
+- **Consequências:** `pendenciasAluno()` continua calculando as contagens; o CSS `.coach-priority-*` ficou sem uso imediato e foi mantido; `estilo.css` e `layout-v2.css` passam a ser servidos com `?v=` para invalidar cache a cada deploy; no modo aluno o cabeçalho continua fixo.
+- **Alternativas descartadas:** manter a sidebar fixa com `top` na altura do cabeçalho (ainda disputa espaço com ele); reescrever o markup do editor complexo reaproveitando o do simples (mais risco, nenhum ganho visual sobre o CSS).
+
 ## 2026-12-10 — Limpeza do repositório e consolidação monolítica
 
 - **Motivo:** Repositório acumulava código modular (`src/`) não usado em produção, previews experimentais e scripts de build obsoletos. Aumentava complexidade sem benefício.

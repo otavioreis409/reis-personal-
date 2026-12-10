@@ -19,6 +19,7 @@
 
 ## Concluídas
 
+- [x] Ajustar a tela do treinador: remover o painel "Precisa de atenção" da aba Equipe, deixar a sidebar rolar com a página (sem cortar o menu sob o cabeçalho) e desenhar a montagem complexa com o mesmo cartão de exercício do editor simples.
 - [x] Corrigir estouro de pilha ao entrar como aluno: `viewA()` não chama mais `view()` recursivamente; `view()` já aplica o tema antes de renderizar.
 - [x] Corrigir o tema misto do aluno: escopar ao treinador os tokens claros que estavam globais e substituíam a paleta escura do aluno.
 

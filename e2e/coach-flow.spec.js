@@ -88,8 +88,8 @@ test.describe('Fluxo do Treinador', () => {
     await expect(page.locator('#modalBuscaEx')).toBeVisible();
   });
 
-  test('painel de pendencias nao tem botoes de filtro', async ({ page }) => {
-    await expect(page.locator('.coach-priority-panel')).toBeVisible();
+  test('painel de pendencias removido da tela do treinador', async ({ page }) => {
+    await expect(page.locator('.coach-priority-panel')).toHaveCount(0);
     await expect(page.locator('.coach-priority-filters')).toHaveCount(0);
     await expect(page.locator('[data-c="filterPriority"]')).toHaveCount(0);
   });

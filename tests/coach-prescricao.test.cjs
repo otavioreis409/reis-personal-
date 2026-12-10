@@ -5,6 +5,13 @@ const path = require('node:path');
 
 const appPath = path.join(__dirname, '..', 'app.js');
 const appContent = fs.readFileSync(appPath, 'utf8');
+const layoutPath = path.join(__dirname, '..', 'layout-v2.css');
+const layoutContent = fs.readFileSync(layoutPath, 'utf8');
+
+test('montagem complexa tem cartão e grade de séries estilizados', () => {
+  assert.ok(layoutContent.includes('.plan-ex-summary'), 'estilo do cabeçalho do exercício (montagem complexa) não encontrado');
+  assert.ok(layoutContent.includes('.plan-series-row'), 'grade de séries (montagem complexa) não encontrada');
+});
 
 test('renderPrescricao function exists', () => {
   assert.ok(appContent.includes('function renderPrescricao'), 'renderPrescricao function not found');

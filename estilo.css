@@ -814,7 +814,7 @@ body:not(.is-coach) .card{padding:18px}
 .poster{border-radius:18px}
 body.is-coach main{max-width:1560px;margin:0 auto;padding:20px 28px}
 body.is-coach .coach-app-layout{grid-template-columns:218px minmax(0,1fr);gap:18px;min-height:calc(100vh - 150px)}
-body.is-coach .coach-sidebar{position:sticky;top:98px;align-self:start;min-height:calc(100vh - 130px);gap:7px;padding:20px 12px;border-radius:16px}
+body.is-coach .coach-sidebar{position:static;min-height:0;gap:7px;padding:20px 12px;border-radius:16px}
 body.is-coach .coach-sidebar>[data-coach-tab]{min-height:46px;padding:9px 12px}
 body.is-coach .coach-content{padding:10px 8px 28px}
 body.is-coach .coach-app-layout:has(> .coach-sidebar) .coach-content>.coach-mobile-nav{display:none}

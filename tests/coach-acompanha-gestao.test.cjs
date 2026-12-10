@@ -22,10 +22,11 @@ test('renderAcompanha returns HTML with KPIs', () => {
   assert.ok(appContent.includes('Para acompanhar'), 'Para acompanhar KPI not found');
 });
 
-test('renderEquipe pendency panel has no filter buttons', () => {
+test('renderEquipe has no pendency panel', () => {
+  assert.ok(!appContent.includes('coach-priority-panel'), 'Pendency panel should be removed from the coach screen');
   assert.ok(!appContent.includes('coach-priority-filters'), 'Priority filters should be removed');
   assert.ok(!appContent.includes('data-c="filterPriority"'), 'filterPriority buttons should be removed');
-  assert.ok(appContent.includes('Nenhuma pendencia no momento'), 'Empty pendency message not found');
+  assert.ok(!appContent.includes('Nenhuma pendencia no momento'), 'Empty pendency message should be removed');
 });
 
 test('renderAcompanha includes progressao panel', () => {
