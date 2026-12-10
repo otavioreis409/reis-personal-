@@ -4458,7 +4458,9 @@ function viewC(){
     h += renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje, coachPriorityFilter);
   }
 
-  h += renderPrescricao();
+  if(coachTab === 'prescricao'){
+    h += renderPrescricao();
+  }
 
   if(coachTab === 'equipe'){
      h += renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, coachPriorityFilter, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje);
