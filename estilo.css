@@ -66,7 +66,6 @@ body.is-coach #app .coach-content{padding:22px 28px}
 body.is-coach #app .coach-page-heading h1{font-size:clamp(1.8rem,3vw,2.35rem)}
 body.is-coach #app .coach-priority-panel,body.is-coach #app .coach-rail-panel,body.is-coach #app .kpi-card,body.is-coach #app .coach-student-card,body.is-coach #app .plan-card{background:#fff;border-color:#d2e0e3;box-shadow:0 3px 12px rgba(25,59,68,.04)}
 body.is-coach #app .coach-priority-icon.avaliacao{background:#f6e5df;color:#ad482e}
-body.is-coach #app .coach-priority-filters [aria-pressed="true"]{background:#174a57;color:#fff}
 body.is-coach #app :focus-visible{outline:3px solid #ad482e;outline-offset:2px}
 @media(max-width:780px){body.is-coach #app .coach-mobile-nav{background:#153c4a;padding:8px;border-radius:12px}body.is-coach #app .coach-mobile-nav>[data-coach-tab]{color:#fff}body.is-coach #app .coach-mobile-nav>[data-coach-tab].on{background:#fff;color:#153c4a}}
 [hidden] { display: none !important; }
@@ -652,12 +651,12 @@ svg.ic-inline{width:1em;height:1em}
 #modalBuscaEx .modal-box{max-width:760px;height:min(82vh,760px);max-height:82vh;overflow:hidden;gap:12px}
 #modalBuscaEx .exercise-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none}
 #modalBuscaEx .exercise-picker-heading h3{margin:0;font-size:1.25rem}
-#modalBuscaEx .exercise-picker-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+#modalBuscaEx .exercise-picker-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;flex:none}
 #modalBuscaEx .exercise-picker-actions .btn{width:100%;min-height:44px;margin:0!important}
 #modalBuscaEx .exercise-picker-actions [hidden]{display:none}
 #modalBuscaEx .exercise-picker-search{display:grid;gap:5px;flex:none;font-size:.82rem;font-weight:700}
 #modalBuscaEx .exercise-picker-search input{width:100%;min-height:48px;margin:0}
-#modalBuscaEx .muscle-chips-container{flex:none;max-width:100%;padding:4px 0 10px;scrollbar-width:thin}
+#modalBuscaEx .muscle-chips-container{flex:none;max-width:100%;padding:4px 0 10px;scrollbar-width:thin;flex-wrap:wrap;overflow-x:visible}
 #modalBuscaEx .ex-list-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0;gap:6px}
 #modalBuscaEx .ex-item-card{flex:none;padding:12px 14px;background:var(--card);border-color:var(--ln)}
 #modalBuscaEx .ex-item-card b{display:block;color:var(--tx);font-size:.95rem}

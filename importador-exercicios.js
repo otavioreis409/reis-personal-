@@ -9,8 +9,7 @@
       botaoImportar.type = 'button';
       botaoImportar.id = 'btnImportarExercicios';
       botaoImportar.className = 'btn s g';
-      botaoImportar.style.cssText = 'width:100%; margin-bottom:10px';
-      botaoImportar.textContent = '📥 Acrescentar exercícios do catálogo';
+      botaoImportar.textContent = '📥 Importar lista completa de exercícios';
       botaoImportar.addEventListener('click', window.importarExerciciosDoProjeto);
       botaoAdicionar.insertAdjacentElement('afterend', botaoImportar);
     }

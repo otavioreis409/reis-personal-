@@ -11,7 +11,7 @@ test('renderAcompanha function exists', () => {
 });
 
 test('renderAcompanha has correct signature', () => {
-  assert.ok(appContent.includes('function renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje, coachPriorityFilter)'), 'renderAcompanha signature mismatch');
+  assert.ok(appContent.includes('function renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje)'), 'renderAcompanha signature mismatch');
 });
 
 test('renderAcompanha returns HTML with KPIs', () => {
@@ -22,10 +22,10 @@ test('renderAcompanha returns HTML with KPIs', () => {
   assert.ok(appContent.includes('Para acompanhar'), 'Para acompanhar KPI not found');
 });
 
-test('renderAcompanha includes prioridades panel with filter logic', () => {
-  assert.ok(appContent.includes('coach-priority-filters'), 'Priority filters not found');
-  assert.ok(appContent.includes('filterPriority'), 'filterPriority handler not found');
-  assert.ok(appContent.includes('coachPriorityFilter === tipo'), 'Filter logic not found');
+test('renderEquipe pendency panel has no filter buttons', () => {
+  assert.ok(!appContent.includes('coach-priority-filters'), 'Priority filters should be removed');
+  assert.ok(!appContent.includes('data-c="filterPriority"'), 'filterPriority buttons should be removed');
+  assert.ok(appContent.includes('Nenhuma pendencia no momento'), 'Empty pendency message not found');
 });
 
 test('renderAcompanha includes progressao panel', () => {
@@ -68,7 +68,7 @@ test('renderGestao includes config placeholder', () => {
 
 test('viewC uses renderAcompanha for coachTab === acompanha', () => {
   assert.ok(appContent.includes("coachTab === 'acompanha'"), "coachTab === 'acompanha' block not found");
-  assert.ok(appContent.includes('renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje, coachPriorityFilter)'), 'renderAcompanha call not found in viewC');
+  assert.ok(appContent.includes('renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje)'), 'renderAcompanha call not found in viewC');
 });
 
 test('viewC uses renderGestao for coachTab === gestao', () => {

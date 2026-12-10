@@ -62,9 +62,7 @@ body.is-coach #app .coach-content-alunos #listaAlunos>.coach-student-compact{dis
  #app .coach-mobile-more>summary{min-height:44px}
  #app .coach-mobile-more>div{flex-direction:column}
 }
-#app .coach-priority-filters,#app .coach-priority-actions{display:flex;flex-wrap:wrap;gap:6px}
-#app .coach-priority-filters{margin:12px 0}
-#app .coach-priority-filters [aria-pressed="true"]{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+#app .coach-priority-actions{display:flex;flex-wrap:wrap;gap:6px}
 body.is-coach #app .coach-content-inicio .coach-priority-row:has(.coach-priority-actions){grid-template-columns:38px minmax(0,1fr) auto}
 #app .coach-priority-actions{grid-column:2/-1}
 #app .routine-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,28%);gap:18px;align-items:start}
@@ -678,9 +676,8 @@ body.is-coach .plan-card h3{font-size:1.12rem;margin:0 0 8px}
 body.is-coach .plan-card-meta,body.is-coach .plan-card-desc{color:var(--mu);font-size:.86rem;line-height:1.6}
 body.is-coach .plan-card-desc{margin:0}
 body.is-coach .plan-card-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:auto}
-body.is-coach .plan-card-menu{margin-left:auto}
-body.is-coach .plan-card-menu summary,body.is-coach .library-filters summary{cursor:pointer;padding:12px 4px;color:var(--mu)}
-body.is-coach .plan-card-menu[open]{flex-basis:100%;display:flex;flex-wrap:wrap}
+body.is-coach .plan-card-actions [data-plan="delete-model"]{margin-left:auto;color:var(--danger)}
+body.is-coach .library-filters summary{cursor:pointer;padding:12px 4px;color:var(--mu)}
 body.is-coach .planner [data-plan="apply-model"],body.is-coach .planner [data-plan="apply-current-model"],body.is-coach .planner [data-plan="apply-current-routine"],body.is-coach .planner [data-plan="commit"],body.is-coach .planner [data-plan="prepare-apply"]{background:var(--pri);border-color:var(--pri);color:var(--on-pri);font-weight:700}
 body.is-coach .planner-grid,body.is-coach .simple-basics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;margin-block:16px}
 body.is-coach .planner label{display:grid;gap:6px;font-size:.88rem}

@@ -2882,19 +2882,18 @@ function abrirBuscaExercicios(exerIdx, isTemplate = false){
   if(!BANCO_EXER || BANCO_EXER.length === 0) montarBanco();
   const modal = $('modalBuscaEx');
   modal.innerHTML = '<div class="modal-box">' +
-    '<div style="display:flex; justify-content:space-between; align-items:center">' +
+    '<div class="exercise-picker-heading">' +
       '<h3>🔍 Selecionar Exercício</h3>' +
       '<button class="x" onclick="$(\'modalBuscaEx\').hidden=true">✕ Fechar</button>' +
-    '</div>' +
-    '<div class="exercise-picker-actions">' +
-      '<button class="btn s g" id="btnAddExBib" onclick="cadastrarExercicioDireto($(\'filtroExInput\').value.trim())"></button>' +
-      '<button class="btn s t" id="btnAddCatalogEx" onclick="abrirCatalogoExercicios()">Acrescentar exercícios do catálogo</button>' +
     '</div>' +
     '<label class="exercise-picker-search"><span>Buscar exercício</span><input class="t" id="filtroExInput" placeholder="Digite o nome ou grupo muscular" autocomplete="off" aria-label="Filtrar exercícios" oninput="atualizarListaBusca()"></label>' +
     '<div class="muscle-chips-container">' +
       GRUPOS_EX.map(g => '<button class="muscle-chip" data-g="' + g + '" onclick="selecionarMusculoFiltro(\'' + g + '\')">' + g + '</button>').join('') +
     '</div>' +
     '<div class="ex-list-scroll" id="listaModalEx"></div>' +
+    '<div class="exercise-picker-actions">' +
+      '<button class="btn s g" id="btnAddExBib" onclick="cadastrarExercicioDireto($(\'filtroExInput\').value.trim())"></button>' +
+    '</div>' +
   '</div>';
   modal.hidden = false;
   atualizarListaBusca();
@@ -2912,8 +2911,6 @@ function atualizarListaBusca(){
 
   const itens = BANCO_EXER.map((it, i) => ({it, i})).filter(({it}) =>
     (filtroMusculoAtual === 'Todos' || norm(it.m) === norm(filtroMusculoAtual)) && (norm(it.n).includes(t) || norm(it.m).includes(t)));
-  const btnCatalog = $('btnAddCatalogEx');
-  if(btnCatalog) btnCatalog.hidden = Boolean(t);
 
   const listaEl = $('listaModalEx');
   if(listaEl) listaEl.innerHTML = itens.length ? itens.map(({it, i}) => 
@@ -2923,15 +2920,6 @@ function atualizarListaBusca(){
     '</div>'
   ).join('') : '<p class="mu" style="text-align:center; padding:20px;">Nenhum exercício encontrado. Clique no botão acima para adicioná-lo!</p>';
 
-}
-
-function abrirCatalogoExercicios(){
-  $('modalBuscaEx').hidden=true;
-  if(planState?.picker){planState.picker.query='';planState.picker.ids=[];planRender();return;}
-  const btn=document.querySelector('[data-plan="open-picker"]');
-  if(btn){btn.click();return;}
-  const lista=document.querySelector('[data-c="addEx"]');
-  if(lista){lista.click();}
 }
 
 function selecionarMusculoFiltro(musculo){
@@ -3633,14 +3621,13 @@ function renderCoachProgressionPanel(){
 }
 
 const saveFiltros = () => localStorage.setItem('coachEquipeFiltros', JSON.stringify({
-  busca: filtroAlunosBusca, status: filtroAlunosStatus, ranking: coachPriorityFilter
+  busca: filtroAlunosBusca, status: filtroAlunosStatus
 }));
 const loadFiltros = () => { 
   try { 
     const f = JSON.parse(localStorage.getItem('coachEquipeFiltros') || '{}'); 
     filtroAlunosBusca = f.busca || ''; 
     filtroAlunosStatus = f.status || 'todos'; 
-    coachPriorityFilter = f.ranking || 'todos'; 
   } catch {} 
 };
 
@@ -3705,7 +3692,6 @@ async function aprovarProgressao(u, nomeEx, pct){
   }
 }
 
-let coachPriorityFilter = 'todos';
 const coachPriorityDeferred = new Map();
 const priorityKey = u => 'reis:acompanhamento:' + currentUser?.id + ':' + u;
 function priorityDeferredUntil(u){
@@ -4235,10 +4221,8 @@ async function toggleRankingAluno(u, status){
   viewC();
 }
 
-function renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, coachPriorityFilter, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje) {
-  const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['semFicha','Sem ficha'],['inativo','Frequencia'],['avaliacao','Avaliacoes']];
-  const filtros = tiposPrioridade.map(([tipo,nome]) => '<button class="btn s g" data-c="filterPriority" data-id="' + tipo + '" aria-pressed="' + (coachPriorityFilter === tipo) + '">' + nome + '</button>').join('');
-  const prioridadeHTML = prioridades.filter(item => coachPriorityFilter === 'todos' || item.tipo === coachPriorityFilter).map(item => {
+function renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje) {
+  const prioridadeHTML = prioridades.map(item => {
     let iconSvg = '';
     if (item.tipo === 'mensagem') {
       iconSvg = '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>';
@@ -4334,8 +4318,7 @@ function renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, coachPri
 
   return '<div class="coach-page-heading coach-students-heading"><div><span class="coach-eyebrow">ACOMPANHAMENTO</span><h1>Equipe</h1><p>' + totalAlunos + ' aluno' + (totalAlunos === 1 ? '' : 's') + ' na sua equipe · ' + new Set(prioridades.map(item => item.u)).size + ' precisam de atencao</p></div><button class="btn t coach-add-student" data-c="novoAluno">⊕ Adicionar aluno</button></div>' +
     '<section class="coach-priority-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Precisa de atencao</h2><p>Mensagens, frequencia e avaliacoes pendentes</p></div><button class="btn s g" onclick="setCoachTab(\'equipe\')">Ver todos</button></div>' +
-      '<div class="coach-priority-filters" role="group" aria-label="Filtrar pendencias">' + filtros + '</div>' +
-      (prioridadeHTML || '<div class="coach-empty"><b>Nenhuma pendencia neste filtro</b></div>') +
+      (prioridadeHTML || '<div class="coach-empty"><b>Nenhuma pendencia no momento</b></div>') +
     '</section>' +
     '<div class="dashboard-kpi-grid">' +
       '<div class="kpi-card"><span class="mu">Alunos ativos</span><b>' + totalAlunos + '</b></div>' +
@@ -4366,38 +4349,13 @@ function renderPrescricao() {
   return `${rascunhoBadge}${planLibraryHTML()}`;
 }
 
-function renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje, coachPriorityFilter) {
+function renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje) {
   const kpis = '<div class="dashboard-kpi-grid">' +
     '<div class="kpi-card"><span class="mu">Alunos ativos</span><b>' + totalAlunos + '</b></div>' +
     '<div class="kpi-card"><span class="mu">Treinou hoje</span><b style="color:var(--pri)">' + treinouHoje + '</b></div>' +
     '<div class="kpi-card"><span class="mu">Adesao media</span><b style="color:var(--ok)">' + mediaAderencia + '%</b></div>' +
     '<div class="kpi-card"><span class="mu">Para acompanhar</span><b>' + new Set(prioridades.map(item => item.u)).size + '</b></div>' +
   '</div>';
-
-  const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['semFicha','Sem ficha'],['inativo','Frequencia'],['avaliacao','Avaliacoes']];
-  const filtros = tiposPrioridade.map(([tipo,nome]) => '<button class="btn s g" data-c="filterPriority" data-id="' + tipo + '" aria-pressed="' + (coachPriorityFilter === tipo) + '">' + nome + '</button>').join('');
-  const prioridadeHTML = prioridades.filter(item => coachPriorityFilter === 'todos' || item.tipo === coachPriorityFilter).map(item => {
-    let iconSvg = '';
-    if (item.tipo === 'mensagem') {
-      iconSvg = '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>';
-    } else if (item.tipo === 'avaliacao') {
-      iconSvg = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>';
-    } else {
-      iconSvg = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
-    }
-    return '<div class="coach-priority-row">' +
-      '<span class="coach-priority-icon ' + item.tipo + '" aria-hidden="true">' + iconSvg + '</span>' +
-      '<span class="coach-priority-main"><b>' + esc(D.perfis[item.u].n) + '</b><small>' + esc(item.texto) + '</small></span>' +
-      '<span class="coach-priority-kind">' + item.detalhe + '</span>' +
-      (item.tipo === 'inativo' ? '<button class="btn s g coach-contact" aria-label="Chamar ' + esc(D.perfis[item.u].n) + ' pelo WhatsApp" onclick="abrirWhats(\'' + esc(item.u) + '\',\'sumiu\')">Chamar</button>' : '') +
-      '<div class="coach-priority-actions">' + (item.tipo === 'semFicha' ? montarFichaHTML(item.u) : '') +
-      (item.tipo === 'avaliacao' ? '<button class="btn s t coach-contact" data-toggle-anamnese="' + esc(item.u) + '" data-toggle-anamnese-value="true">Liberar avaliacao</button>' : '') +
-      (item.tipo === 'inativo' ? '<button class="btn s g" data-c="deferPriority" data-id="' + esc(item.u) + '">Lembrar amanha</button>' : '') +
-      (item.tipo === 'mensagem' ? '<button class="btn s g" data-c="readPriority" data-id="' + esc(item.u) + '">Marcar lida</button>' : '') +
-      '<button class="btn s g coach-open" aria-label="Abrir cadastro de ' + esc(D.perfis[item.u].n) + '" data-c="open" data-id="' + esc(item.u) + '" data-profile-tab="' + item.aba + '">Abrir</button>' +
-      '</div>' +
-    '</div>';
-  }).join('');
 
   const progressao = renderCoachProgressionPanel();
   const ranking = htmlRankingCoach();
@@ -4483,7 +4441,7 @@ function viewC(){
     <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>${cloudStatusHTML('coach-mobile-sync')}`;
 
  if(coachTab === 'acompanha'){
-    h += renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje, coachPriorityFilter);
+    h += renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje);
   }
 
   if(coachTab === 'prescricao'){
@@ -4491,7 +4449,7 @@ function viewC(){
   }
 
   if(coachTab === 'equipe'){
-     h += renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, coachPriorityFilter, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje);
+     h += renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje);
    }
 
   if(coachTab === 'gestao'){
@@ -5141,7 +5099,6 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   abrirModalConfirmarExclusaoAluno(id);
  }
  else if(c==='openRecentModel'){ abrirModalAplicarTemplate(b.dataset.tid); return; }
- else if(c==='filterPriority'){ coachPriorityFilter = id; saveFiltros(); viewC(); return; }
  else if(c==='readPriority'){ await limparAvisoCoach(id); return; }
  else if(c==='deferPriority'){
   const amanha = new Date();

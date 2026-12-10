@@ -2,9 +2,10 @@
 
 ## 2026-12-10
 
-- **Painel do treinador (correções de uso)**: filtros de pendências (Todas/Mensagens/Sem ficha/Frequência/Avaliações) agora re-renderizam e persistem a escolha; "Editar modelo" deixava a tela em branco porque o editor pedia a aba `treinos`, que não existe mais — passa a abrir em `prescricao`. Exclusão de modelo/grupo voltou a funcionar: `savePartialDelete` era chamado mas nunca existia (alias de `savePartial(…, null)`).
+- **Painel do treinador (correções de uso)**: removida a fileira de filtros do painel "Precisa de atenção" (pouco útil na prática) — a lista agora mostra todas as pendências de uma vez. "Editar modelo" deixava a tela em branco porque o editor pedia a aba `treinos`, que não existe mais — passa a abrir em `prescricao`. Exclusão de modelo/grupo voltou a funcionar: `savePartialDelete` era chamado mas nunca existia (alias de `savePartial(…, null)`).
 - **Aprovação de progressão**: aprovar agora aplica +% sobre a carga prescrita (antes gravava o 1RM estimado, ex. `18,666 kg`) e a sugestão sai da lista após a decisão; novo botão "Não aumentar" dispensa sem alterar cargas. Números arredondados na exibição.
 - **Busca de exercício na prescrição**: o autocomplete já existia no JS mas faltava o elemento de sugestão no template ("supi" → "Supino…"); "Buscar" e "Presets" quebravam com `i is not defined`/`x is not defined` por usarem variáveis antes da declaração. Removido o modal de busca duplicado do planner (ficou só a biblioteca do app).
+- **Layout dos cards e da biblioteca de exercícios**: o menu "Mais" do card de modelo (Editar/Duplicar/Favoritar/Excluir) estourava o card; as ações agora ficam visíveis na própria linha, com Excluir alinhado à direita. Na biblioteca, a busca subiu para o topo, os grupos musculares quebram em linhas (sem corte) e o botão de importação duplicado virou uma ação única no rodapé.
 
 - **Login do aluno**: removida a chamada recursiva de `view()` dentro de `viewA()`, que causava “Maximum call stack size exceeded” após autenticação. A função `view()` já atualiza o tema antes de escolher a tela a renderizar.
 - **Tema do aluno**: escopados os tokens claros de contraste ao treinador; a paleta escura do aluno deixa de ser substituída por tokens globais.

@@ -88,11 +88,23 @@ test.describe('Fluxo do Treinador', () => {
     await expect(page.locator('#modalBuscaEx')).toBeVisible();
   });
 
-  test('filtros de pendencias atualizam a lista do painel', async ({ page }) => {
-    await expect(page.locator('.coach-priority-row').first()).toBeVisible();
-    await page.click('[data-c="filterPriority"][data-id="mensagem"]');
-    await expect(page.locator('.coach-empty')).toContainText('Nenhuma pendencia neste filtro');
-    await page.click('[data-c="filterPriority"][data-id="semFicha"]');
-    expect(await page.locator('.coach-priority-row').count()).toBeGreaterThan(0);
+  test('painel de pendencias nao tem botoes de filtro', async ({ page }) => {
+    await expect(page.locator('.coach-priority-panel')).toBeVisible();
+    await expect(page.locator('.coach-priority-filters')).toHaveCount(0);
+    await expect(page.locator('[data-c="filterPriority"]')).toHaveCount(0);
+  });
+
+  test('acoes do modelo ficam visiveis sem o menu Mais', async ({ page }) => {
+    await page.evaluate(() => {
+      D.templates = { t1: { n: 'Modelo teste', resumo: 'Modelo de teste', objetivo: 'Força', nivel: 'Intermediário', equipamentos: 'Academia', dias: 3, rt: [] } };
+      coachTab = 'prescricao';
+      viewC();
+    });
+    const card = page.locator('.plan-card').first();
+    await expect(card).toBeVisible();
+    await expect(card.locator('[data-plan="apply-model"]')).toBeVisible();
+    await expect(card.locator('[data-plan="edit-model"]')).toBeVisible();
+    await expect(card.locator('[data-plan="delete-model"]')).toBeVisible();
+    await expect(card.locator('.plan-card-menu')).toHaveCount(0);
   });
 });
