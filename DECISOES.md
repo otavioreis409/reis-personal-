@@ -2,6 +2,18 @@
 
 Registro do **porquê** das escolhas. Mais recente no topo.
 
+## 2026-12-10 — Limpeza do repositório e consolidação monolítica
+
+- **Motivo:** Repositório acumulava código modular (`src/`) não usado em produção, previews experimentais e scripts de build obsoletos. Aumentava complexidade sem benefício.
+- **Escolhas:** Removida pasta `src/` completa (~4.971 linhas, 25 arquivos ES Modules). Removidos previews experimentais em `docs/previews/` e script `scripts/convert-icons.cjs`. README reescrito documentando arquitetura monolítica atual. Consolidou features P0/P1 no monolítico `training-planner.js`.
+- **Limite:** Versão modular (`src/`) foi removida; não há mais arquitetura dual. Produção usa exclusivamente monolítico `app.js` + `training-planner.js`.
+
+## 2026-12-10 — Editor de treinos P0/P1 no monolítico
+
+- **Motivo:** Funcionalidades P0/P1 (empty states, toast, presets, volume sidebar, busca modal, histórico aluno) estavam só no código modular não usado. Precisavam estar no monolítico de produção.
+- **Escolhas:** Portou features para `training-planner.js`: empty states ilustrados, toast/status bar (salvando/salvo/erro), 5 presets de séries, volume sidebar tempo real (220px, direita), cards redesign, busca modal com chips, aba "Histórico do aluno", RIR removido do treino aluno, action bar estático, breakpoint 768px.
+- **Limite:** Funcionalidades só existem no monolítico `training-planner.js`; versão modular foi removida.
+
 ## 2026-12-09 — Identidade e organização do painel do treinador
 
 - **Motivo:** facilitar encontrar alunos, revisar pendências e aplicar treinos.

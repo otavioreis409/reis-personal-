@@ -1,5 +1,11 @@
 # Changelog — App personal trainer
 
+## 2026-12-10
+
+- **Limpeza do repositório**: Removida pasta `src/` modular (~4.971 linhas, 25 arquivos) que não era usada em produção. Removidos previews experimentais em `docs/previews/` e script `scripts/convert-icons.cjs`. README reescrito refletindo arquitetura monolítica atual.
+- **Editor de treinos (P0/P1 no monolítico)**: Empty states ilustrados, toast/status bar (salvando/salvo/erro), 5 presets de séries (hipertrofia/força/condicionamento/pirâmide/drop-set), volume por grupo muscular em sidebar (220px), cards redesign com header/meta/actions organizados, busca modal com chips de músculo, aba "Histórico do aluno" no seletor, RIR removido do treino do aluno, action bar estático no rodapé, breakpoint responsivo em 768px.
+- **Testes**: 29/29 passando. Deploy Vercel automático via `origin/master`.
+
 ## 2026-12-09
 
 - Corrigida a herança da paleta no treinador, incluindo indicadores, calendário, histórico, filtros e navegação móvel.

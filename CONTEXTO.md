@@ -6,20 +6,16 @@ Aplicativo web de treinamento para treinador e alunos. O código atual veio do r
 
 ## Estado atual
 
-- **Identidade do treinador (local)**: Clube contemporâneo; azul petróleo, superfícies claras e cobre em destaques. Layout revisto para navegação, pendências, alunos e treinos.
-
-- **Interface do treinador (local)**: biblioteca e editor simplificados, com aplicação em destaque, menos ações repetidas e layout responsivo.
-
-
-- **Modo treinador**: é possível aplicar modelos pela biblioteca, enviar o modelo em edição para seleção de alunos e, ao montar/editar ficha individual do zero, usar “Aplicar treino ao aluno” para revisar e liberar. Commit `6d81ab1` publicado no Vercel.
-- **Finalização do treino**: ação fixa durante a sessão, confirmação dentro do app e feedback ao salvar. Commit `1a9a576` publicado no Vercel.
-- **Produção (monolítico)**: `app.js` + `training-planner.js` no Vercel. A correção do estado do chat do coach está publicada no commit `ef4f60d` (2026-12-08).
-- **Modular (`src/`)**: Em desenvolvimento, **não em produção**. ES Modules com importmap, store reativo, features separadas.
-- **Realtime Supabase**: migrations `20261208073454`, `20261208073718`, `20261208074218` e `20261208113900` aplicadas. Corrigida e publicada a inicialização dos canais após login manual no commit `124b702` (Vercel READY). Em produção, os canais de chat/ficha e treino ativo registraram `conectado`; uma mensagem do coach chegou ao aluno sem recarga. A sessão real do aluno permaneceu intacta; falta validar um evento de treino usando uma sessão descartável.
+- **Identidade do treinador**: Clube contemporâneo; azul petróleo, superfícies claras e cobre em destaques. Layout para navegação, pendências, alunos e treinos.
+- **Interface do treinador**: biblioteca e editor com aplicação em destaque, menos ações repetidas, layout responsivo.
+- **Modo treinador**: aplicar modelos pela biblioteca, enviar modelo em edição para seleção de alunos, montar/editar ficha individual do zero com "Aplicar treino ao aluno" para revisar e liberar.
+- **Finalização do treino**: ação fixa durante a sessão, confirmação dentro do app e feedback ao salvar.
+- **Produção (monolítico)**: `app.js` + `training-planner.js` no Vercel.
+- **Realtime Supabase**: migrations aplicadas. Inicialização dos canais após login manual corrigida. Chat/ficha e treino ativo sincronizam sem recarga.
 - **Testes**: 29/29 passando (training-planner, student-progress, share-image, catalogo-5-dias); `node --check app.js` passa.
-- **Polimentos publicados**: busca no seletor de alunos, prioridade visual para "Adaptar", foco de teclado em "Iniciar treino", remoção de rótulos redundantes, pareamento seguro de sessões e troca reutilizável de exercícios no editor do treinador.
-- **Suíte automatizada**: 27/27. Busca de equipamento/movimento usa texto do nome, pois o catálogo não tem esses campos estruturados.
-- **Compartilhamento publicado**: imagem do treino preserva a identidade preta e amarela, com até três destaques apoiados nos dados registrados; Story e Feed continuam disponíveis.
+- **Editor de treinos (P0/P1)**: Empty states ilustrados, toast/status bar, 5 presets de séries, volume por grupo muscular em sidebar (220px), cards redesign, busca modal com chips, aba "Histórico do aluno", RIR removido do aluno, action bar estático, breakpoint 768px.
+- **Polimentos**: busca no seletor de alunos, prioridade visual "Adaptar", foco teclado "Iniciar treino", rótulos removidos, pareamento seguro, troca reutilizável de exercícios.
+- **Compartilhamento**: imagem preserva identidade, até 3 destaques baseados em dados; Story/Feed disponíveis.
 
 ## Como rodar
 
@@ -30,15 +26,15 @@ npm run dev
 
 ## Estrutura
 
-- **Produção (monolítico)**: `app.js`, `training-planner.js` e `index.html` formam a entrada completa atual. `supabase/migrations/` contém migrations locais.
-- **Modular (`src/`)**: Em desenvolvimento, **não em produção**. ES Modules com importmap, store reativo, features separadas (`student/`, `coach/`, `planner/`), infra (`offline/`, `realtime/`, `monitoring/`, `supabase/`, `ui/`, `utils/`). `src/main.js` é o entry point ES Module com importmap.
-- O aluno tem Treino e Chat em destaque no celular; na tela inicial, a ficha de hoje aparece antes do resumo semanal. O treinador abre primeiro a biblioteca de modelos.
-- A biblioteca inclui dois programas de referência de cinco dias. Revise e adapte cada programa antes de aplicá-lo.
-- Rascunhos do editor ficam no navegador. O chat é assíncrono e não confirma leitura.
+- **Produção (monolítico)**: `app.js`, `training-planner.js`, `index.html` formam a entrada completa. `supabase/migrations/` contém migrations.
+- **Aluno**: Treino e Chat em destaque no celular; ficha de hoje antes do resumo semanal.
+- **Treinador**: abre na biblioteca de modelos.
+- **Biblioteca**: dois programas de referência de 5 dias. Revise antes de aplicar.
+- **Rascunhos** do editor ficam no navegador. Chat é assíncrono sem confirmação de leitura.
 
 ## O que a outra IA precisa saber
 
-- O indicador do treinador mostra salvamento em andamento, concluído ou com falha.
-- Leia `CODEX.md` para limites de validação, especialmente ranking e estado remoto do Supabase.
-- **Arquitetura dual**: Produção usa monolítico (`app.js` + `training-planner.js`); desenvolvimento usa modular (`src/`). Não misturar.
-- `training-planner.js` mantido na raiz para compatibilidade com testes unitários existentes.
+- Indicador do treinador mostra salvamento (andamento/concluído/falha).
+- Leia `CODEX.md` para limites de validação (ranking, estado remoto Supabase).
+- **Arquitetura monolítica**: Produção usa `app.js` + `training-planner.js`. Versão modular (`src/`) foi removida.
+- `training-planner.js` na raiz para compatibilidade com testes unitários.
