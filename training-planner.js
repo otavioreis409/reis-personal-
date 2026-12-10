@@ -2,6 +2,37 @@
 let planState = null, planBusy = false;
 const planFilters = { text:'', source:'mine', folder:'', objective:'', level:'', days:'', equipment:'', favorite:false };
 const planClone = value => JSON.parse(JSON.stringify(value));
+
+// Series Presets
+const SERIES_PRESETS = {
+  hipertrofia: { count: 3, reps: '8-12', rest: 90, rpe: '8', rir: '2', icon: '📈', desc: '3×8-12 · 90s · RPE 8' },
+  forca: { count: 5, reps: '3-5', rest: 180, rpe: '9', rir: '1', icon: '💪', desc: '5×3-5 · 180s · RPE 9' },
+  condicionamento: { count: 4, reps: '12-15', rest: 60, rpe: '7', rir: '3', icon: '⚡', desc: '4×12-15 · 60s · RPE 7' },
+  piramide: { count: 4, reps: ['12','10','8','6'], rest: 120, rpe: '8', rir: '2', icon: '🔺', desc: '12/10/8/6 · 120s' },
+  'drop-set': { count: 3, reps: '8-10', rest: 0, rpe: '9', rir: '0', icon: '💧', desc: '3×8-10 · sem descanso' }
+};
+
+// Toast system
+let toastTimer = null;
+function showToast(message, type = 'saved', duration = 3000) {
+  try {
+    const container = document.getElementById('planToastContainer');
+    if (!container) return;
+    const icons = { saving: '⏳', saved: '✅', error: '❌' };
+    container.innerHTML = `
+      <div class="plan-toast ${type}" role="status" aria-live="polite">
+        <span class="toast-icon">${icons[type]}</span>
+        <span class="toast-text">${esc(message)}</span>
+        <button class="toast-dismiss" aria-label="Fechar" onclick="this.closest('.plan-toast').classList.remove('show')">×</button>
+      </div>`;
+    const toast = container.querySelector('.plan-toast');
+    requestAnimationFrame(() => toast.classList.add('show'));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.classList.remove('show'); }, duration);
+  } catch (e) {
+    // Silently fail in test environments without proper DOM
+  }
+}
 const planId = () => crypto.randomUUID();
 const planNum = value => Number(String(value ?? '').replace(',', '.'));
 const planHasRecordedSet = s => s.done === true || (s.rf !== undefined && s.rf !== '' && String(s.rf) !== '0');
@@ -40,11 +71,131 @@ function planSaveDraft() {
     const {editor,...draft}=planState;
     drafts[planDraftId()]={...planClone(draft),review:false,savedAt:new Date().toISOString()};
     localStorage.setItem(planDraftKey(),JSON.stringify(drafts));
-    const status=document.querySelector('[data-plan-status]'); if(status) status.textContent='Rascunho salvo neste navegador';
+    showToast('Rascunho salvo localmente', 'saved', 2500);
     return true;
-  } catch { const status=document.querySelector('[data-plan-status]'); if(status) status.textContent='Não foi possível salvar o rascunho neste navegador. Mantenha esta tela aberta.'; return false; }
+  } catch { showToast('Não foi possível salvar o rascunho', 'error', 4000); return false; }
 }
 function planRemoveDraft() { try { const drafts=planReadDrafts(); delete drafts[planDraftId()]; localStorage.setItem(planDraftKey(),JSON.stringify(drafts)); } catch {} }
+
+function planVolumePanelHTML() {
+  const exercises = planExercises();
+  if (!exercises.length) {
+    return `<details class="volume-panel" open><summary>Volume por grupo muscular</summary><div class="volume-empty">Adicione exercícios para ver a distribuição</div></details>`;
+  }
+  const groups = {};
+  let totalWorkSets = 0;
+  for (const x of exercises) {
+    if (!x.s) continue;
+    const group = x.m || BANCO_EXER.find(b=>norm(b.n)===norm(x.e))?.m || 'Sem classificação';
+    const workSets = x.s.filter(s => s.t !== 'A').length;
+    if (workSets > 0) {
+      groups[group] = (groups[group] || 0) + workSets;
+      totalWorkSets += workSets;
+    }
+  }
+  const sortedGroups = Object.entries(groups).sort((a,b) => b[1] - a[1]);
+  const maxSets = sortedGroups[0]?.[1] || 1;
+  
+  return `<details class="volume-panel" open><summary>Volume por grupo muscular <span class="mu">(${totalWorkSets} séries de trabalho)</span></summary>
+    ${sortedGroups.length ? sortedGroups.map(([group, count]) => `
+      <div class="volume-group">
+        <div class="volume-group-header">
+          <span class="volume-group-name">${esc(group)}</span>
+          <span class="volume-group-count">${count} séries</span>
+        </div>
+        <div class="volume-bar"><div class="volume-bar-fill" style="width: ${(count/maxSets)*100}%"></div></div>
+      </div>
+    `).join('') : '<div class="volume-empty">Nenhuma série de trabalho configurada</div>'}
+  </details>`;
+}
+
+// ============================================
+// Planner Exercise Search Modal
+// ============================================
+let planExSearchIdx = null;
+
+function openPlanExerciseSearch(index) {
+  planExSearchIdx = index;
+  const modal = document.getElementById('modalPlanExSearch');
+  if (!modal) return;
+  
+  const musculos = [...new Set(BANCO_EXER.map(x => x.m).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
+  const chips = musculos.map(m => `<button class="muscle-chip" data-musculo="${esc(m)}">${esc(m)}</button>`).join('');
+  
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:480px;">
+      <h3 style="color:var(--pri); margin-bottom:6px">🔎 Buscar Exercício</h3>
+      <p class="mu" style="margin-bottom:12px">Selecione o grupo muscular ou busque pelo nome.</p>
+      
+      <div class="muscle-chips-container" role="group" aria-label="Grupos musculares" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;max-height:120px;overflow:auto;">
+        <button class="muscle-chip on" data-musculo="Todos">Todos</button>
+        ${chips}
+      </div>
+      
+      <input class="t" id="planExSearchInput" type="search" placeholder="Buscar exercício..." style="margin-bottom:12px" oninput="filterPlanExSearch(this.value)">
+      
+      <div id="planExSearchResults" style="max-height:300px; overflow:auto;">
+        ${renderPlanExSearchResults('')}
+      </div>
+      
+      <div style="display:flex; gap:8px; margin-top:12px; justify-content:flex-end">
+        <button class="btn g" onclick="closePlanExSearch()">Cancelar</button>
+      </div>
+    </div>`;
+  
+  modal.hidden = false;
+  document.getElementById('planExSearchInput').focus();
+  
+  // Chips filter
+  document.querySelectorAll('#modalPlanExSearch .muscle-chip').forEach(chip => {
+    chip.onclick = () => {
+      document.querySelectorAll('#modalPlanExSearch .muscle-chip').forEach(c => c.classList.remove('on'));
+      chip.classList.add('on');
+      filterPlanExSearch(document.getElementById('planExSearchInput').value);
+    };
+  });
+}
+
+function renderPlanExSearchResults(filtro) {
+  const q = norm(filtro);
+  const selectedMuscle = document.querySelector('#modalPlanExSearch .muscle-chip.on')?.dataset.musculo || 'Todos';
+  let lista = BANCO_EXER.filter(x => {
+    const matchesText = !q || norm(x.n).includes(q) || norm(x.m || '').includes(q);
+    const matchesMuscle = selectedMuscle === 'Todos' || norm(x.m || '') === norm(selectedMuscle);
+    return matchesText && matchesMuscle;
+  });
+  return lista.map(x => `<button class="btn s g" style="width:100%;text-align:left;padding:12px;margin:4px 0" onclick="selectPlanExSearch('${esc(x.n)}','${esc(x.m)}','${esc(x.v||'')}')">
+    <b>${esc(x.n)}</b><br><small class="mu">${esc(x.m||'Sem grupo')}</small>
+  </button>`).join('') || '<p class="mu" style="padding:12px;text-align:center;">Nenhum exercício encontrado.</p>';
+}
+
+window.filterPlanExSearch = function(filtro) {
+  const lista = document.getElementById('planExSearchResults');
+  if (lista) lista.innerHTML = renderPlanExSearchResults(filtro);
+};
+
+window.selectPlanExSearch = function(nome, musculo, video) {
+  if (planExSearchIdx === null || !planState) return;
+  const r = planCurrentRoutine();
+  const x = r.semanas[planState.wi].ex[planExSearchIdx];
+  if (!x) return;
+  x.e = nome;
+  x.m = musculo;
+  x.v = video || '';
+  // Auto-fill muscle from BANCO_EXER if not set
+  const found = BANCO_EXER.find(b => norm(b.n) === norm(nome));
+  if (found && !x.m) x.m = found.m || '';
+  planExSearchIdx = null;
+  closePlanExSearch();
+  planSaveDraft();
+  planRender();
+};
+
+window.closePlanExSearch = function() {
+  const modal = document.getElementById('modalPlanExSearch');
+  if (modal) modal.hidden = true;
+  planExSearchIdx = null;
+};
 function planDraftList(student) {
   const entries=Object.entries(planReadDrafts()).filter(([,s])=>!student || s.student===student);
   return entries.length ? `<details class="plan-note"><summary>Rascunhos neste navegador (${entries.length})</summary>${entries.map(([id,s])=>`<div class="planner-actions"><span>${esc(s.model?.n || s.copies?.[s.student]?.n || 'Montagem')} · ${esc(s.savedAt?.slice(0,16).replace('T',' ') || '')}</span>${planButton('restore','Retomar',`data-id="${esc(id)}"`)}${planButton('discard','Descartar',`data-id="${esc(id)}"`)}</div>`).join('')}</details>` : '';
@@ -73,7 +224,8 @@ function planLibraryHTML() {
       <div class="library-search">${planField('Buscar','filter','text',planFilters.text,'search','placeholder="Nome, exercício, pasta..."')}</div>
       <details class="library-filters"><summary>Filtros</summary><div class="planner-grid">${planSelect('Objetivo','filter','objective',planFilters.objective,['','Hipertrofia','Força','Condicionamento'])}${planSelect('Nível','filter','level',planFilters.level,['','Iniciante','Intermediário','Avançado'])}${planSelect('Dias/sem','filter','days',planFilters.days,['',1,2,3,4,5,6,7])}${planSelect('Equipamento','filter','equipment',planFilters.equipment,['','Academia','Casa'])}</div></details>
     </div>
-    <div id="planLibraryResults">${planLibraryCards()}</div></section>`;
+    <div id="planLibraryResults">${planLibraryCards()}</div></section>
+    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>`;
 }
 function planLibraryCards() {
   const mine=Object.entries(D.templates||{}).map(([id,t])=>({id,t,mine:true}));
@@ -84,7 +236,11 @@ function planLibraryCards() {
     const text=[t.n,t.resumo,t.pasta,t.objetivo,t.nivel,t.equipamentos,...ex.map(x=>x.e)].join(' ');
     return (!f.text||norm(text).includes(norm(f.text)))&&(!f.favorite||t.favorito)&&(!f.objective||t.objetivo===f.objective)&&(!f.level||t.nivel===f.level)&&(!f.days||String(t.dias)===f.days)&&(!f.equipment||t.equipamentos===f.equipment)&&((f.source==='mine'&&mine)||(f.source==='catalog'&&!mine));
   }).sort((a,b)=>Number(!!b.t.favorito)-Number(!!a.t.favorito));
-  return `<p class="mu">${entries.length} ${entries.length===1?'modelo':'modelos'}</p><div class="plan-list">${entries.map(({id,t,mine})=>`<article class="plan-card"><header><h3>${t.favorito?'★ ':''}${esc(t.n)}</h3><span class="plan-card-meta">${esc([t.objetivo,t.nivel,t.equipamentos,t.dias?t.dias+' dias':''].filter(Boolean).join(' · '))}</span></header>${t.resumo?`<p class="plan-card-desc">${esc(t.resumo)}</p>`:''}<footer class="plan-card-actions">${planButton('apply-model','Aplicar aos alunos',`data-id="${esc(id)}"`)}<details class="plan-card-menu"><summary>Mais</summary>${planButton(mine?'edit-model':'copy-model',mine?'Editar':'Copiar para meus modelos',`data-id="${esc(id)}"`)}${mine?planButton('copy-model','Duplicar',`data-id="${esc(id)}"`)+planButton('favorite',t.favorito?'Desfavoritar':'Favoritar',`data-id="${esc(id)}"`)+planButton('delete-model','Excluir',`data-id="${esc(id)}"`):''}</details></footer></article>`).join('')||'<p class="plan-empty">'+(f.source==='catalog'?'Nenhum modelo no catálogo com estes filtros.':'Nenhum modelo seu ainda. Crie um ou copie do Catálogo.')+'</p>'}</div>`;
+  const emptySVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 12h6M12 9v6"/></svg>`;
+  const emptyContent = f.source==='catalog' 
+    ? {title: 'Nenhum modelo no catálogo', desc: 'Ajuste os filtros ou volte para "Meus modelos"', action: null}
+    : {title: 'Nenhum modelo seu ainda', desc: 'Crie seu primeiro modelo ou copie do Catálogo', action: planButton('new-model','＋ Criar modelo',{primary:true})};
+  return `<p class="mu">${entries.length} ${entries.length===1?'modelo':'modelos'}</p><div class="plan-list">${entries.map(({id,t,mine})=>`<article class="plan-card"><header><h3>${t.favorito?'★ ':''}${esc(t.n)}</h3><span class="plan-card-meta">${esc([t.objetivo,t.nivel,t.equipamentos,t.dias?t.dias+' dias':''].filter(Boolean).join(' · '))}</span></header>${t.resumo?`<p class="plan-card-desc">${esc(t.resumo)}</p>`:''}<footer class="plan-card-actions">${planButton('apply-model','Aplicar aos alunos',`data-id="${esc(id)}"`,{primary:true})}<details class="plan-card-menu"><summary>Mais</summary>${planButton(mine?'edit-model':'copy-model',mine?'Editar':'Copiar para meus modelos',`data-id="${esc(id)}"`)}${mine?planButton('copy-model','Duplicar',`data-id="${esc(id)}"`)+planButton('favorite',t.favorito?'Desfavoritar':'Favoritar',`data-id="${esc(id)}"`)+planButton('delete-model','Excluir',`data-id="${esc(id)}"`,{danger:true}):''}</details></footer></article>`).join('')||`<div class="plan-empty">${emptySVG}<h3>${emptyContent.title}</h3><p>${emptyContent.desc}</p>${emptyContent.action?'<div class="planner-actions">'+emptyContent.action+'</div>':''}</div>`}</div>`;
 }
 function planStats(ex) {
   const groups={}; let warmup=0,workSets=0,seconds=0;
@@ -225,15 +381,106 @@ function planPickerResults(){
   return `<p class="mu">${picker.ids.length} selecionado(s) · ordem de seleção: ${picker.ids.map(i=>esc(BANCO_EXER[i]?.n||'')).join(' → ')||'nenhum'}</p>${matches.map(({x,i})=>`<label class="plan-check plan-picker-item"><input type="checkbox" data-plan-scope="pick-ex" data-plan-field="selected" data-i="${i}" ${picker.ids.includes(i)?'checked':''}><span>${esc(x.n)}<small>${esc(x.m||'')}</small></span></label>`).join('')||'<p>Nenhum exercício encontrado.</p>'}`;
 }
 function planPickerHTML(){
-  return `<section class="planner plan-simple"><h2>Adicionar exercícios</h2><p class="mu">Marque na ordem em que devem entrar no treino. Você pode pesquisar sem perder a seleção.</p>${planField('Buscar por nome ou músculo','pick-search','query',planState.picker.query)}<div class="plan-picker-results" id="planPickerResults">${planPickerResults()}</div><div class="plan-savebar">${planButton('cancel-picker','Cancelar')}${planButton('confirm-picker','Adicionar selecionados')}</div></section>`;
+  const s = planState;
+  const hasStudent = s.student && D.perfis[s.student];
+  const activeTab = s.picker?.tab || (hasStudent ? 'library' : 'library');
+  
+  return `<section class="planner plan-simple"><h2>Adicionar exercícios</h2><p class="mu">Marque na ordem em que devem entrar no treino. Você pode pesquisar sem perder a seleção.</p>
+    ${hasStudent ? `<div class="plan-picker-tabs" role="tablist">
+      ${planButton('picker-tab','Biblioteca',`data-tab="library" aria-selected="${activeTab==='library'}" role="tab"`,{primary: activeTab==='library'})}
+      ${planButton('picker-tab','Do histórico do aluno',`data-tab="history" aria-selected="${activeTab==='history'}" role="tab"`,{primary: activeTab==='history'})}
+    </div>` : ''}
+    ${planField('Buscar por nome ou músculo','pick-search','query',planState.picker.query)}
+    <div class="plan-picker-results" id="planPickerResults">${activeTab==='history' ? planPickerHistoryResults(s.student) : planPickerResults()}</div>
+    <div class="plan-savebar">${planButton('cancel-picker','Cancelar')}${planButton('confirm-picker','Adicionar selecionados')}</div></section>`;
+}
+
+function planPickerHistoryTab(studentId) {
+  // Handled inline in planPickerHTML now
+  return '';
+}
+
+function planPickerHistoryResults(studentId) {
+  if (!studentId) return '<p class="mu">Selecione um aluno primeiro.</p>';
+  const history = hist(studentId) || [];
+  if (!history.length) return '<p class="mu plan-empty">Este aluno ainda não tem treinos registrados.</p>';
+  
+  // Aggregate exercises from history, most recent first
+  const exerciseMap = new Map();
+  for (const workout of history) {
+    if (!workout.ex) continue;
+    for (const ex of workout.ex) {
+      if (!ex.e) continue;
+      const key = norm(ex.e);
+      if (!exerciseMap.has(key)) {
+        exerciseMap.set(key, {
+          name: ex.e,
+          muscle: ex.m || BANCO_EXER.find(b=>norm(b.n)===norm(ex.e))?.m || '',
+          lastDate: workout.d,
+          lastLoad: ex.s?.find(s=>s.t!=='A' && s.rf!==undefined && s.rf!=='')?.rf || ex.s?.[0]?.kg || 0,
+          lastReps: ex.s?.find(s=>s.t!=='A')?.r || '',
+          frequency: 0
+        });
+      }
+      const entry = exerciseMap.get(key);
+      entry.frequency++;
+      if (!entry.lastDate || workout.d > entry.lastDate) {
+        entry.lastDate = workout.d;
+        entry.lastLoad = ex.s?.find(s=>s.t!=='A' && s.rf!==undefined && s.rf!=='')?.rf || ex.s?.[0]?.kg || 0;
+        entry.lastReps = ex.s?.find(s=>s.t!=='A')?.r || '';
+      }
+    }
+  }
+  
+  const exercises = Array.from(exerciseMap.values())
+    .sort((a,b) => b.frequency - a.frequency || (b.lastDate || '').localeCompare(a.lastDate || ''))
+    .slice(0, 50);
+  
+  if (!exercises.length) return '<p class="mu plan-empty">Nenhum exercício com séries registradas no histórico.</p>';
+  
+  return `<p class="mu">${exercises.length} exercícios do histórico (ordenados por frequência)</p>
+    ${exercises.map((ex, idx) => `
+      <label class="plan-check plan-picker-item plan-history-item">
+        <input type="checkbox" data-plan-scope="pick-history" data-plan-field="selected" data-idx="${idx}" ${planState.picker.historyIds?.includes(idx)?'checked':''}>
+        <span>
+          <b>${esc(ex.name)}</b>
+          <small>${esc(ex.muscle)}</small>
+        </span>
+        <span class="plan-history-meta">
+          <span class="bd pri">${ex.frequency}x</span>
+          <span class="mu">${ex.lastDate ? ex.lastDate.split('-').reverse().join('/') : '—'}</span>
+          ${ex.lastLoad ? `<span class="mu">${ex.lastLoad}kg</span>` : ''}
+          ${ex.lastReps ? `<span class="mu">${ex.lastReps}</span>` : ''}
+        </span>
+      </label>
+    `).join('')}`;
 }
 function planSimpleExerciseHTML(x,i,r){
   const attrs=`data-x="${i}"`,series=x.s||[];
   const hasAdvanced = x.descanso!==90 || x.v || x.m || (x.alternativas?.length||0) || x.instrucao || (x.progressao?.enabled) || (x.s?.some(s=>s.t&&s.t!=='T'));
+  const muscle = x.m || BANCO_EXER.find(b=>norm(b.n)===norm(x.e))?.m || '';
+  const serieCount = series.length;
+  const restTime = x.descanso ?? 90;
+  
+  // Build preset menu
+  const presetMenu = `
+    <div class="preset-menu" id="presetMenu${i}" role="menu">
+      ${Object.entries(SERIES_PRESETS).map(([key, p]) => `
+        <div class="preset-item" role="menuitem" tabindex="-1" data-plan="apply-preset" data-preset="${key}" data-x="${i}">
+          <span class="preset-icon">${p.icon}</span>
+          <div class="preset-info">
+            <div class="preset-name">${key.charAt(0).toUpperCase() + key.slice(1)}</div>
+            <div class="preset-desc">${p.desc}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>`;
+
   const corridaHTML = `<div class="planner-grid">${planField('Distância/tempo','exercise','dist',x.dist||'','text',attrs)}${planSelect('Zona','exercise','zona',x.zona||'Z2',['Z1','Z2','Z3','Z4','Z5'],attrs)}</div>`;
+  const seriesHead = `<div class="simple-series-head" aria-hidden="true"><span>Série</span><span>kg</span><span>Reps</span><span>RPE</span><span></span></div>`;
   const seriesRows = series.map((st,si)=>{const a=attrs+` data-s="${si}"`;return `<div class="simple-series-row"><span class="simple-series-number">${si+1}${st.t==='A'?' · A':st.t==='D'?' · D':''}</span>${planField('Carga','series','kg',st.kg,'number',a+' min="0" step="0.5"')}${planField('Reps','series','r',st.r,'text',a)}${planField('RPE','series','rpe',st.rpe,'number',a+' min="1" max="10" step="0.5"')}${planButton('remove-series','×',a+' aria-label="Remover série '+(si+1)+'"')}</div>`;}).join('');
-  const seriesActions = `<div class="simple-series-actions"><div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${series.length>1?planButton('repeat-series','Copiar 1ª',attrs):''}</div></div>`;
-  const musculacaoHTML = seriesRows + seriesActions;
+  const seriesActions = `<div class="simple-series-actions"><div class="planner-actions">${planButton('add-series','＋ Série',attrs)}${series.length>1?planButton('repeat-series','Copiar 1ª',attrs):''}${planButton('open-presets','Presets',attrs+' aria-haspopup="true" aria-expanded="false" aria-controls="presetMenu'+i+'"')}</div></div>`;
+  const musculacaoHTML = seriesHead + seriesRows + seriesActions;
 
   let extrasHTML = '';
   if(hasAdvanced){
@@ -252,22 +499,35 @@ function planSimpleExerciseHTML(x,i,r){
     extrasHTML = `<details class="simple-extras"><summary>Mais opções</summary><div class="simple-extras-grid">
       ${planField('Descanso (s)','exercise','descanso',x.descanso??90,'number',attrs+' min="0" step="1"')}
       ${planField('Vídeo','exercise','v',x.v||'','url',attrs)}
-      ${planField('Grupo muscular','exercise','m',x.m||BANCO_EXER.find(b=>norm(b.n)===norm(x.e))?.m||'','text',attrs)}
+      ${planField('Grupo muscular','exercise','m',muscle,'text',attrs)}
       ${planSelect('Tipo padrão','series','t','',['',['T','Trabalho'],['A','Aquecimento'],['D','Redução']],attrs+' data-s="0"')}
       ${avancadas.length?`<details class="simple-extras-nested"><summary>Avançadas</summary><div class="simple-extras-grid">${avancadas.join('')}</div></details>`:''}
     </div></details>`;
   }
 
-  return `<article class="simple-ex ${x.liga?'linked':''}">
-    <div class="simple-ex-heading"><span class="simple-number">${i+1}</span>
-      <label class="simple-ex-name"><span class="sr-only">Exercício ${i+1}</span><input class="t" data-plan-scope="exercise" data-plan-field="e" ${attrs} value="${esc(x.e||'')}" placeholder="Nome do exercício" list="planExerciseList" autocomplete="off"><span class="exercise-suggestion" data-exercise-suggestion ${x.e?'':'hidden'}></span></label>
-      ${planButton('search-ex','Buscar',attrs+' aria-label="Buscar exercício '+(i+1)+' na biblioteca"')}
-      ${r.tipo==='corrida'?'':planButton('replace-ex','Trocar',attrs+' aria-label="Trocar exercício '+(i+1)+'"')}
-    </div>
+  const linkedBadge = x.liga ? '<span class="ex-badge">Bi-set</span>' : '';
+  const restBadge = `<span class="ex-badge primary">${serieCount} séries · ${restTime}s</span>`;
+  const muscleBadge = muscle ? `<span class="ex-badge">${esc(muscle)}</span>` : '';
+
+  return `<article class="simple-ex ${x.liga?'linked':''}" style="position:relative;">
+    <header class="simple-ex-header">
+      <div class="ex-identity">
+        <span class="ex-number">${i+1}</span>
+        <label class="simple-ex-name"><span class="sr-only">Exercício ${i+1}</span><input class="t" data-plan-scope="exercise" data-plan-field="e" ${attrs} value="${esc(x.e||'')}" placeholder="Nome do exercício" list="planExerciseList"></label>
+      </div>
+      <div class="ex-primary-actions">
+        ${planButton('search-ex','Buscar',attrs+' aria-label="Buscar exercício '+(i+1)+' na biblioteca"')}
+        ${r.tipo==='corrida'?'':planButton('replace-ex','Trocar',attrs+' aria-label="Trocar exercício '+(i+1)+'"')}
+        ${planButton('move-up','↑',attrs+' aria-label="Mover para cima"')}
+        ${planButton('move-down','↓',attrs+' aria-label="Mover para baixo"')}
+        ${planButton('remove-ex','Remover',attrs)}
+      </div>
+    </header>
     ${r.tipo==='corrida'?'':planReplacementHTML(i)}
-    <div class="simple-ex-toolbar"><span class="mu">${x.liga?'Ligado ao anterior · ':''}${series.length} série${series.length>1?'s':''}</span><div>${planButton('move-up','↑',attrs+' aria-label="Mover para cima"')}${planButton('move-down','↓',attrs+' aria-label="Mover para baixo"')}${planButton('remove-ex','Remover',attrs)}</div></div>
+    <div class="ex-meta">${restBadge}${muscleBadge}${linkedBadge}</div>
     ${r.tipo==='corrida'?corridaHTML:musculacaoHTML}
     ${extrasHTML}
+    ${presetMenu}
     ${r.tipo==='corrida'?'':planLastExecutionHTML(x)}
   </article>`;
 }
@@ -278,20 +538,50 @@ function planEditorHTML(){
   if(s.advanced)return `<div class="planner">${planButton('simple-editor','← Voltar à montagem simples')}</div>`+planAdvancedEditorHTML();
   const m=planCurrentModel(),r=planCurrentRoutine(),single=m.rotinas.length===1,routineMode=s.kind==='routine';
   s.ri ||=0;s.wi ||=0;s.selected ||= [];
-  return `<section class="planner plan-simple"><fieldset ${planBusy?'disabled':''}>
-    <header class="simple-heading"><div><span class="coach-eyebrow">${s.kind==='model'?'MODELO DE TREINO':'TREINO DO ALUNO'}</span><h2>${s.kind==='model'?'Montar modelo':'Montar treino'}</h2>${s.student?'<p class="mu">'+esc(D.perfis[s.student]?.n||s.student)+'</p>':''}</div>${planButton('close','Voltar')}</header>
-    ${s.kind==='apply'?`<div class="planner-tabs">${s.students.filter(u=>!s.done?.includes(u)).map(u=>planButton('student',esc(D.perfis[u]?.n||u),`data-id="${esc(u)}" aria-pressed="${u===s.student}"`)).join('')}</div>`:''}
-    ${!single?`<div class="planner-tabs">${m.rotinas.map((rt,i)=>planButton('session',esc(rt.n||'Treino '+(i+1)),`data-i="${i}" aria-pressed="${i===s.ri}"`)).join('')}</div>`:''}
-    <div class="simple-basics">${s.kind==='model'&&single?planField('Nome do modelo','simple-model','n',m.n):planField('Nome do treino','routine','n',r.n)}${planSelect('Dia da semana','routine','diaSemana',r.diaSemana,DIAS_SEMANA)}</div>
-    ${s.kind==='apply'?planSelect('Aplicar como','routine','substitui',r.substitui||'',[['','Adicionar novo treino'],...rts(s.student).map(rt=>[rt.id,'Substituir: '+rt.n])]):''}
-    ${r.semanas.length>1?`<div class="simple-week">${planSelect('Semana em edição','simple-week','index',s.wi,r.semanas.map((_,i)=>[i,'Semana '+(i+1)]))}</div>`:''}
-    <div class="simple-section-heading"><h3>Exercícios</h3>${planButton('advanced-editor','Configurações adicionais')}</div>
-    <p class="simple-help">Preencha as séries abaixo. Carga e esforço podem ser ajustados para cada aluno.</p>
-    ${planExercises().map((x,i)=>planSimpleExerciseHTML(x,i,r)).join('')||'<div class="simple-empty">Adicione um exercício para começar a montar o treino.</div>'}
-    <div class="planner-actions">${planButton('add-ex',r.tipo==='corrida'?'＋ Adicionar bloco':'＋ Adicionar exercício')}${r.tipo!=='corrida'?planButton('open-picker','Adicionar da biblioteca'):''}</div>
-    <datalist id="planExerciseList">${BANCO_EXER.map(x=>`<option value="${esc(x.n)}">${esc(x.m||'')}</option>`).join('')}</datalist>
-    <footer class="simple-save"><span class="mu" role="status" data-plan-status>Rascunho · ainda não liberado</span><div class="planner-actions">${s.kind==='model'?planButton('apply-current-model','Aplicar a aluno(s)'):routineMode?planButton('apply-current-routine','Aplicar treino ao aluno'):''}${planButton('save-draft','Salvar rascunho')}${s.kind==='routine'?'':planButton('review',s.kind==='model'?'Revisar modelo':'Revisar treino')}</div></footer>
-  </fieldset></section>`;
+  const exercises = planExercises();
+  const emptyState = exercises.length === 0 ? `
+    <div class="simple-empty" style="grid-column: 1 / -1;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 5v14M5 12h14"/></svg>
+      <h3>Nenhum exercício ainda</h3>
+      <p>Adicione o primeiro exercício para começar a montar o treino</p>
+      <div class="planner-actions">
+        ${planButton('add-ex', r.tipo==='corrida' ? '＋ Adicionar bloco' : '＋ Adicionar exercício')}
+        ${r.tipo!=='corrida' ? planButton('open-picker', 'Adicionar da biblioteca') : ''}
+      </div>
+    </div>` : '';
+  
+  return `<section class="planner planner-simple"><fieldset ${planBusy?'disabled':''}>
+    <header class="simple-header">
+      <div class="planner-header" style="padding:0;margin:0;">
+        <div><span class="coach-eyebrow">${s.kind==='model'?'MODELO DE TREINO':'TREINO DO ALUNO'}</span><h2>${s.kind==='model'?'Montar modelo':'Montar treino'}</h2>${s.student?'<p class="mu">'+esc(D.perfis[s.student]?.n||s.student)+'</p>':''}</div>
+        ${planButton('close','Voltar')}
+      </div>
+      ${s.kind==='apply'?`<div class="planner-tabs">${s.students.filter(u=>!s.done?.includes(u)).map(u=>planButton('student',esc(D.perfis[u]?.n||u),`data-id="${esc(u)}" aria-pressed="${u===s.student}"`)).join('')}</div>`:''}
+      ${!single?`<div class="planner-tabs">${m.rotinas.map((rt,i)=>planButton('session',esc(rt.n||'Treino '+(i+1)),`data-i="${i}" aria-pressed="${i===s.ri}"`)).join('')}</div>`:''}
+      <div class="simple-basics">${s.kind==='model'&&single?planField('Nome do modelo','simple-model','n',m.n):planField('Nome do treino','routine','n',r.n)}${planSelect('Dia da semana','routine','diaSemana',r.diaSemana,DIAS_SEMANA)}</div>
+      ${s.kind==='apply'?planSelect('Aplicar como','routine','substitui',r.substitui||'',[['','Adicionar novo treino'],...rts(s.student).map(rt=>[rt.id,'Substituir: '+rt.n])]):''}
+      ${r.semanas.length>1?`<div class="simple-week">${planSelect('Semana em edição','simple-week','index',s.wi,r.semanas.map((_,i)=>[i,'Semana '+(i+1)]))}</div>`:''}
+    </header>
+    <div class="simple-main">
+      <aside class="simple-sidebar">${planVolumePanelHTML()}</aside>
+      <div class="simple-exercises">
+        <div class="simple-section-heading"><h3>Exercícios</h3>${planButton('advanced-editor','Configurações adicionais')}</div>
+        <p class="simple-help">Preencha as séries abaixo. Carga e esforço podem ser ajustados para cada aluno.</p>
+        ${exercises.map((x,i)=>planSimpleExerciseHTML(x,i,r)).join('')}
+        ${emptyState}
+        <div class="planner-actions" style="margin-top:24px;padding-top:16px;border-top:1px solid var(--ln);">${planButton('add-ex',r.tipo==='corrida'?'＋ Adicionar bloco':'＋ Adicionar exercício')}${r.tipo!=='corrida'?planButton('open-picker','Adicionar da biblioteca'):''}</div>
+        <datalist id="planExerciseList">${BANCO_EXER.map(x=>`<option value="${esc(x.n)}">${esc(x.m||'')}</option>`).join('')}</datalist>
+      </div>
+    </div>
+    <footer class="simple-footer">
+      <div class="simple-save" style="padding:0;margin:0;background:none;border:none;justify-content:space-between;">
+        <span class="mu" role="status" data-plan-status>Rascunho · ainda não liberado</span>
+        <div class="planner-actions">${routineMode?planButton('apply-current-routine','Aplicar treino ao aluno'):s.kind==='model'?planButton('apply-current-model','Aplicar a aluno(s)'):''}${planButton('save-draft','Salvar rascunho')}${planButton('review',s.kind==='model'?'Revisar modelo':'Revisar treino')}</div>
+      </div>
+    </footer>
+  </fieldset></section>
+  <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>
+  <div id="modalPlanExSearch" hidden></div>`;
 }
 function planAdvancedEditorHTML() {
   const s=planState,m=planCurrentModel(),r=planCurrentRoutine();
@@ -353,7 +643,8 @@ function planReviewHTML() {
   const results=models.map(([u,m])=>({u,m,...planValidate(m,s.kind!=='model')}));
   const missingName=s.kind==='model'&&!planCurrentModel().n.trim();
   const hasErrors=results.some(r=>r.errors.length)||missingName;
-  return `<section class="planner plan-review"><header><span class="coach-eyebrow">REVISÃO DA FICHA</span><h2>${s.kind==='model'?'Revisar modelo':'Revisar treino'}</h2><p class="mu">Confira a prescrição organizada por exercício, na ordem do treino.</p></header>${missingName?'<p class="plan-warning" role="alert">Informe o nome do modelo antes de salvar.</p>':''}${results.map(({u,m,errors,warnings})=>`<section class="review-recipient"><h3>${esc(u?D.perfis[u]?.n||u:m.n)}</h3>${errors.map(t=>'<p class="plan-warning" role="alert">'+esc(t)+'</p>').join('')}${warnings.length?'<details class="plan-note"><summary>Pontos para conferir ('+warnings.length+')</summary>'+warnings.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':''}${s.kind==='apply'?m.rotinas.map(r=>{const old=rts(u).find(rt=>String(rt.id)===String(r.substitui));return `<p class="review-destination">${old?'Substituir '+esc(old.n)+' por '+esc(r.n)+'. A ficha anterior será guardada no histórico de versões.':'Adicionar '+esc(r.n)+' como novo treino.'}</p>`;}).join(''):''}${planStudentPreview(m)}<details class="plan-note"><summary>Resumo técnico para o treinador</summary>${m.rotinas.map(r=>r.semanas.map((w,i)=>'<h4>'+esc(r.n)+' · Semana '+(i+1)+'</h4>'+(r.tipo==='corrida'?'<p>Treino de corrida</p>':planStatsHTML([{ex:w.ex}]))).join('')).join('')}</details></section>`).join('')}<footer class="plan-savebar"><span role="status" data-plan-status>${hasErrors?'Corrija os campos indicados antes de salvar.':planBusy?'Salvando…':s.kind==='model'?'O modelo ficará na sua biblioteca.':'Ao salvar, o treino ficará disponível para o aluno.'}</span><div class="planner-actions">${planButton('back-edit','Voltar à edição')}${planButton('commit',s.kind==='model'?'Salvar modelo':'Salvar e liberar treino',hasErrors||planBusy?'disabled':'')}</div></footer></section>`;
+  return `<section class="planner plan-review"><header><span class="coach-eyebrow">REVISÃO DA FICHA</span><h2>${s.kind==='model'?'Revisar modelo':'Revisar treino'}</h2><p class="mu">Confira a prescrição organizada por exercício, na ordem do treino.</p></header>${missingName?'<p class="plan-warning" role="alert">Informe o nome do modelo antes de salvar.</p>':''}${results.map(({u,m,errors,warnings})=>`<section class="review-recipient"><h3>${esc(u?D.perfis[u]?.n||u:m.n)}</h3>${errors.map(t=>'<p class="plan-warning" role="alert">'+esc(t)+'</p>').join('')}${warnings.length?'<details class="plan-note"><summary>Pontos para conferir ('+warnings.length+')</summary>'+warnings.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':''}${s.kind==='apply'?m.rotinas.map(r=>{const old=rts(u).find(rt=>String(rt.id)===String(r.substitui));return `<p class="review-destination">${old?'Substituir '+esc(old.n)+' por '+esc(r.n)+'. A ficha anterior será guardada no histórico de versões.':'Adicionar '+esc(r.n)+' como novo treino.'}</p>`;}).join(''):''}${planStudentPreview(m)}<details class="plan-note"><summary>Resumo técnico para o treinador</summary>${m.rotinas.map(r=>r.semanas.map((w,i)=>'<h4>'+esc(r.n)+' · Semana '+(i+1)+'</h4>'+(r.tipo==='corrida'?'<p>Treino de corrida</p>':planStatsHTML([{ex:w.ex}]))).join('')).join('')}</details></section>`).join('')}<footer class="plan-savebar"><span role="status" data-plan-status>${hasErrors?'Corrija os campos indicados antes de salvar.':planBusy?'Salvando…':s.kind==='model'?'O modelo ficará na sua biblioteca.':'Ao salvar, o treino ficará disponível para o aluno.'}</span><div class="planner-actions">${planButton('back-edit','Voltar à edição')}${planButton('commit',s.kind==='model'?'Salvar modelo':'Salvar e liberar treino',hasErrors||planBusy?'disabled':'')}</div></footer></section>
+    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>`;
 }
 function planUpdateRecipientPicker() {
   const query=norm(planState.recipientQuery||''),rows=[...document.querySelectorAll('[data-plan-recipient]')];let visible=0;
@@ -368,7 +659,8 @@ function planChooseHTML() {
   const sessCount = planState.model.rotinas?.length || 1;
   return `<section class="planner plan-recipient-picker"><h2>${isProgram ? 'Aplicar programa' : 'Adaptar'} ${esc(planState.model.n)}</h2><p>${isProgram 
     ? `Este programa tem <b>${sessCount} sessões</b>. Selecione os alunos para receber o programa completo (todas as sessões serão criadas).`
-    : 'Selecione os alunos. Cada um terá uma cópia independente para revisão.'}</p><label class="plan-recipient-search">Buscar aluno<input class="t" type="search" data-plan-scope="recipient-filter" aria-controls="planRecipientList" placeholder="Digite o nome do aluno" value="${esc(planState.recipientQuery||'')}"></label><p class="mu" data-plan-recipient-status role="status" aria-live="polite">Selecionados: ${planState.students.length} · Mostrando ${visible} de ${students.length} alunos</p><div class="plan-recipient-list" id="planRecipientList" role="group" aria-label="Alunos">${students.map(([u,p])=>`<label class="plan-check plan-note${query&&!norm(p.n).includes(query)?' plan-filtered':''}" data-plan-recipient="${esc(norm(p.n))}"><input type="checkbox" data-plan-scope="recipient" data-id="${esc(u)}" ${planState.students.includes(u)?'checked':''}><span>${esc(p.n)}</span></label>`).join('')}</div><p class="plan-note plan-recipient-empty${visible?'':' is-visible'}" data-plan-recipient-empty role="status">${emptyText}</p><div class="planner-actions">${planButton('prepare-apply',isProgram?'Aplicar programa completo':'Preparar adaptações')}${planButton('close','Cancelar')}</div></section>`;
+    : 'Selecione os alunos. Cada um terá uma cópia independente para revisão.'}</p><label class="plan-recipient-search">Buscar aluno<input class="t" type="search" data-plan-scope="recipient-filter" aria-controls="planRecipientList" placeholder="Digite o nome do aluno" value="${esc(planState.recipientQuery||'')}"></label><p class="mu" data-plan-recipient-status role="status" aria-live="polite">Selecionados: ${planState.students.length} · Mostrando ${visible} de ${students.length} alunos</p><div class="plan-recipient-list" id="planRecipientList" role="group" aria-label="Alunos">${students.map(([u,p])=>`<label class="plan-check plan-note${query&&!norm(p.n).includes(query)?' plan-filtered':''}" data-plan-recipient="${esc(norm(p.n))}"><input type="checkbox" data-plan-scope="recipient" data-id="${esc(u)}" ${planState.students.includes(u)?'checked':''}><span>${esc(p.n)}</span></label>`).join('')}</div><p class="plan-note plan-recipient-empty${visible?'':' is-visible'}" data-plan-recipient-empty role="status">${emptyText}</p><div class="planner-actions">${planButton('prepare-apply',isProgram?'Aplicar programa completo':'Preparar adaptações')}${planButton('close','Cancelar')}</div></section>
+    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>`;
 }
 function planCleanRoutine(r) {
   const out=planClone(r); delete out.substitui; delete out.rid;
@@ -392,6 +684,7 @@ async function planCommit() {
   const models=s.kind==='apply'?targets.map(u=>s.copies[u]):[s.model];
   if(models.some(m=>planValidate(m,s.kind!=='model').errors.length)) return;
   planBusy=true;viewC();
+  showToast(s.kind==='model' ? 'Salvando modelo…' : 'Liberando treino…', 'saving', 10000);
   try {
     if(s.kind==='model') {
       if(!s.model.n.trim()) throw new Error('Informe o nome do modelo.');
@@ -425,8 +718,8 @@ async function planCommit() {
       if(s.kind==='apply'&&s.id) registrarModeloRecente(s.id);
     }
     planRemoveDraft();planState=null;ed=null;edTpl=null;alunoParaModelo=null;
-    mostrarAviso(s.kind==='model'?'Modelo salvo.':'Fichas liberadas.');
-  } catch(error) {planSaveDraft();mostrarAviso(error.message || 'Falha ao salvar. Rascunho mantido.');}
+    showToast(s.kind==='model' ? 'Modelo salvo com sucesso' : 'Fichas liberadas para os alunos', 'saved', 4000);
+  } catch(error) {planSaveDraft();showToast(error.message || 'Falha ao salvar. Rascunho mantido.', 'error', 6000);}
   finally {planBusy=false;viewC();}
 }
 function planAvailableRoutine(r,date) {
@@ -518,6 +811,7 @@ function planHandleInput(event) {
   }
   if(scope==='recipient-filter'){planState.recipientQuery=value;planUpdateRecipientPicker();return;}
   if(scope==='pick-ex'){if(event.type!=='change')return;const ids=planState.picker.ids,i=Number(el.dataset.i);if(value&&!ids.includes(i))ids.push(i);if(!value)planState.picker.ids=ids.filter(n=>n!==i);$('planPickerResults').innerHTML=planPickerResults();return;}
+  if(scope==='pick-history'){if(event.type!=='change')return;const ids=planState.picker.historyIds||[],i=Number(el.dataset.idx);if(value&&!ids.includes(i))ids.push(i);if(!value)planState.picker.historyIds=ids.filter(n=>n!==i);planState.picker.historyIds=ids;$('planPickerResults').innerHTML=planPickerHistoryResults(planState.student);return;}
   if(scope==='quick'){planState.quick||={};planState.quick[el.dataset.x]||={};planState.quick[el.dataset.x][field]=value;return;}
   if(scope==='recipient'){const set=new Set(planState.students);value?set.add(el.dataset.id):set.delete(el.dataset.id);planState.students=[...set];planUpdateRecipientPicker();return;}
   const r=planCurrentRoutine(),x=r.semanas[planState.wi].ex[Number(el.dataset.x)];
@@ -566,6 +860,15 @@ document.addEventListener('click',event=>{
   input.dispatchEvent(new Event('change',{bubbles:true}));
 });
 window.addEventListener('beforeunload',()=>{if(planState)planSaveDraft();});
+
+// Close preset menus when clicking outside
+document.addEventListener('click', event => {
+  if (!event.target.closest('.preset-menu') && !event.target.closest('[data-plan="open-presets"]')) {
+    document.querySelectorAll('.preset-menu.open').forEach(m => m.classList.remove('open'));
+    document.querySelectorAll('[data-plan="open-presets"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  }
+});
+
 document.addEventListener('click',async event=>{
   const b=event.target.closest('[data-plan]');if(!b||!coachView||planBusy)return;
   event.preventDefault();
@@ -616,7 +919,65 @@ async function planAction(action,d={}) {
     return;
   }
   if(action==='cancel-picker'){delete planState.picker;planRender();return;}
-  if(action==='confirm-picker'){const selected=planState.picker.ids.map(i=>BANCO_EXER[i]).filter(Boolean);if(!selected.length){mostrarAviso('Selecione pelo menos um exercício.');return;}selected.forEach(item=>{const x=novoEx();Object.assign(x,{e:item.n,m:item.m||'',v:item.v||''});planExercises().push(x);});delete planState.picker;planSaveDraft();planRender();return;}
+  if(action==='confirm-picker'){
+    const picker = planState.picker;
+    const studentId = planState.student;
+    let added = 0;
+    
+    // Library exercises
+    const libSelected = picker.ids.map(i=>BANCO_EXER[i]).filter(Boolean);
+    libSelected.forEach(item=>{
+      const x=novoEx();
+      Object.assign(x,{e:item.n,m:item.m||'',v:item.v||''});
+      planExercises().push(x);
+      added++;
+    });
+    
+    // History exercises
+    if (studentId && picker.historyIds?.length) {
+      const history = hist(studentId) || [];
+      const exerciseMap = new Map();
+      for (const workout of history) {
+        if (!workout.ex) continue;
+        for (const ex of workout.ex) {
+          if (!ex.e) continue;
+          const key = norm(ex.e);
+          if (!exerciseMap.has(key)) {
+            exerciseMap.set(key, {
+              name: ex.e,
+              muscle: ex.m || BANCO_EXER.find(b=>norm(b.n)===norm(ex.e))?.m || '',
+              lastLoad: ex.s?.find(s=>s.t!=='A' && s.rf!==undefined && s.rf!=='')?.rf || ex.s?.[0]?.kg || 0,
+              lastReps: ex.s?.find(s=>s.t!=='A')?.r || '',
+            });
+          }
+        }
+      }
+      const exercises = Array.from(exerciseMap.values())
+        .sort((a,b) => b.frequency - a.frequency || (b.lastDate || '').localeCompare(a.lastDate || ''));
+      
+      picker.historyIds.forEach(idx => {
+        const ex = exercises[idx];
+        if (!ex) return;
+        const x = novoEx();
+        Object.assign(x, {
+          e: ex.name,
+          m: ex.muscle,
+          v: BANCO_EXER.find(b=>norm(b.n)===norm(ex.name))?.v || '',
+          // Pre-fill first series with last recorded load
+          s: [{...novaSerie(), kg: ex.lastLoad || 0, r: ex.lastReps || '10', rpe: '8', rir: '2'}]
+        });
+        planExercises().push(x);
+        added++;
+      });
+    }
+    
+    if (!added) { mostrarAviso('Selecione pelo menos um exercício.'); return; }
+    delete planState.picker;
+    planSaveDraft();
+    planRender();
+    showToast(`${added} exercício${added>1?'s':''} adicionado${added>1?'s':''}`, 'saved', 2000);
+    return;
+  }
   if(action==='library-tab'){planFilters.source=d.id;planFilters.favorite=false;planRender();return;}
   if(action==='new-model'){planOpenModel();return;}
   if(action==='edit-model'||action==='copy-model'){planOpenModel(d.id,action==='copy-model');return;}
@@ -668,6 +1029,43 @@ async function planAction(action,d={}) {
     mostrarAviso('Sugestão aplicada ao rascunho. Salve para confirmar.'); return;
   }
   const s=planState;if(!s)return;
+  if(action==='search-ex'){openPlanExerciseSearch(i);return;}
+  if(action==='picker-tab'){
+    planState.picker.tab=d.tab;
+    planRender();return;
+  }
+  if(action==='open-presets'){
+    const menu=document.getElementById('presetMenu'+i);
+    if(menu)menu.classList.toggle('open');
+    const btn=event.target.closest('[data-plan="open-presets"]');
+    if(btn)btn.setAttribute('aria-expanded', menu?.classList.contains('open') || 'false');
+    return;
+  }
+  if(action==='apply-preset'){
+    const presetKey=d.preset, preset=SERIES_PRESETS[presetKey];
+    if(!preset) return;
+    const count = preset.count;
+    const reps = Array.isArray(preset.reps) ? preset.reps : [preset.reps];
+    const rest = preset.rest;
+    const rpe = preset.rpe;
+    const rir = preset.rir;
+    
+    const newSeries = Array.from({length: count}, (_, j) => {
+      return {
+        ...planClone(x.s[j] || novaSerie()),
+        r: reps[j % reps.length],
+        rpe: rpe,
+        rir: rir
+      };
+    });
+    x.s = newSeries;
+    x.descanso = rest;
+    showToast(`Preset "${presetKey}" aplicado: ${count} séries`, 'saved', 2000);
+  }
+  if(action==='picker-tab'){
+    planState.picker.tab=d.tab;
+    planRender();return;
+  }
   if(action==='prepare-apply') {
     if(!s.students.length){mostrarAviso('Selecione pelo menos um aluno.');return;}
     s.kind='apply';s.copies={};s.students.forEach(u=>{
