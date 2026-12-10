@@ -1737,6 +1737,7 @@ async function sairDoGrupo(grupoId){
 }
 
 function viewA() {
+  view();
   inicializarNotificacoes();
  renderChatAluno();
  renderRankingAluno();
