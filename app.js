@@ -10,6 +10,96 @@ let activeWorkoutPendingSnapshot;
 let activeWorkoutWriteQueue = Promise.resolve();
 let activeWorkoutSyncFailed = false;
 const activeWorkoutsRealtime = new Map();
+
+// Notification state
+let notificationPermissionGranted = false;
+let workoutNotificationTimers = [];
+
+// Request notification permission
+async function solicitarPermissaoNotificacao(){
+  if(!('Notification' in window)) return false;
+  if(Notification.permission === 'granted'){
+    notificationPermissionGranted = true;
+    return true;
+  }
+  if(Notification.permission === 'denied') return false;
+  
+  const permission = await Notification.requestPermission();
+  notificationPermissionGranted = permission === 'granted';
+  return notificationPermissionGranted;
+}
+
+// Schedule workout notifications based on user's schedule
+function agendarNotificacoesTreino(){
+  if(!notificationPermissionGranted) return;
+  
+  // Clear existing timers
+  workoutNotificationTimers.forEach(t => clearTimeout(t));
+  workoutNotificationTimers = [];
+  
+  const rotinas = rts(me);
+  if(!rotinas.length) return;
+  
+  const agora = new Date();
+  const diaSemana = ['dom','seg','ter','qua','qui','sex','sab'][new Date().getDay()];
+  
+  rotinas.forEach(r => {
+    if(!r.diaSemana) return;
+    if(!norm(r.diaSemana).startsWith(diaSemana)) return;
+    
+    // Schedule notification 30 minutes before workout
+    // Assuming workout starts at 19:00 by default
+    const treinoHora = 19; // 19:00
+    const treinoMin = 0;
+    
+    const agora = new Date();
+    const treinoTime = new Date();
+    treinoTime.setHours(treinoHora, treinoMin, 0, 0);
+    
+    const diffMs = treinoTime.getTime() - agora.getTime() - 30 * 60 * 1000; // 30 min before
+    
+    if(diffMs > 0 && diffMs < 24 * 60 * 60 * 1000){
+      const timer = setTimeout(() => {
+        if(Notification.permission === 'granted'){
+          new Notification('Hora do treino!', {
+            body: `Hora de ${W?.n || 'treinar'}! ⏰`,
+            icon: '/icons/icon-192.png',
+            badge: '/icons/badge-72.png',
+            vibrate: [200, 100, 200],
+            tag: 'treino-' + r.id,
+            requireInteraction: true,
+            data: { treinoId: r.id }
+          });
+        }
+      }, diffMs);
+      
+      workoutNotificationTimers.push(timer);
+    }
+  });
+}
+
+// Initialize notifications on app load
+async function inicializarNotificacoes(){
+  if(!('Notification' in window)) return;
+  
+  if(Notification.permission === 'granted'){
+    notificationPermissionGranted = true;
+    agendarNotificacoesTreino();
+  } else if(Notification.permission !== 'denied'){
+    // Ask after a short delay to not block UI
+    setTimeout(async () => {
+      const granted = await solicitarPermissaoNotificacao();
+      if(granted) agendarNotificacoesTreino();
+    }, 5000);
+  }
+}
+
+// Register service worker
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js')
+    .then(reg => console.log('SW registered:', reg.scope))
+    .catch(err => console.error('SW registration failed:', err));
+}
 supabaseClient.auth.onAuthStateChange(event => {
   if(event==='PASSWORD_RECOVERY') setTimeout(abrirModalNovaSenha,0);
   if(event==='SIGNED_OUT'){
@@ -1646,7 +1736,8 @@ async function sairDoGrupo(grupoId){
   renderRankingAluno();
 }
 
-function viewA(){
+function viewA() {
+  inicializarNotificacoes();
  renderChatAluno();
  renderRankingAluno();
  const R=[...rts(me)];
