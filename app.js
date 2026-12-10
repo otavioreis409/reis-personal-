@@ -2877,43 +2877,49 @@ function abrirBuscaExercicios(exerIdx, isTemplate = false){
   exBuscaIdx = exerIdx;
   exBuscaTpl = isTemplate;
   filtroMusculoAtual = 'Todos';
+  if(!BANCO_EXER || BANCO_EXER.length === 0) montarBanco();
   const modal = $('modalBuscaEx');
-  modal.innerHTML = `
-    <div class="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center">
-        <h3>🔍 Selecionar Exercício</h3>
-        <button class="x" onclick="$('modalBuscaEx').hidden=true">✕ Fechar</button>
-      </div>
-      <div class="exercise-picker-actions">
-        <button class="btn s g" id="btnAddExBib" onclick="cadastrarExercicioDireto($('filtroExInput').value.trim())"></button>
-        <button class="btn s t" id="btnAddCatalogEx" onclick="abrirCatalogoExercicios()">Acrescentar exercícios do catálogo</button>
-      </div>
-      <label class="exercise-picker-search"><span>Buscar exercício</span><input class="t" id="filtroExInput" placeholder="Digite o nome ou grupo muscular" autocomplete="off" aria-label="Filtrar exercícios" oninput="atualizarListaBusca()"></label>
-      <div class="muscle-chips-container">
-        ${GRUPOS_EX.map(g => `<button class="muscle-chip" data-g="${g}" onclick="selecionarMusculoFiltro('${g}')">${g}</button>`).join('')}
-      </div>
-      <div class="ex-list-scroll" id="listaModalEx"></div>
-    </div>`;
+  modal.innerHTML = '<div class="modal-box">' +
+    '<div style="display:flex; justify-content:space-between; align-items:center">' +
+      '<h3>🔍 Selecionar Exercício</h3>' +
+      '<button class="x" onclick="$(\'modalBuscaEx\').hidden=true">✕ Fechar</button>' +
+    '</div>' +
+    '<div class="exercise-picker-actions">' +
+      '<button class="btn s g" id="btnAddExBib" onclick="cadastrarExercicioDireto($(\'filtroExInput\').value.trim())"></button>' +
+      '<button class="btn s t" id="btnAddCatalogEx" onclick="abrirCatalogoExercicios()">Acrescentar exercícios do catálogo</button>' +
+    '</div>' +
+    '<label class="exercise-picker-search"><span>Buscar exercício</span><input class="t" id="filtroExInput" placeholder="Digite o nome ou grupo muscular" autocomplete="off" aria-label="Filtrar exercícios" oninput="atualizarListaBusca()"></label>' +
+    '<div class="muscle-chips-container">' +
+      GRUPOS_EX.map(g => '<button class="muscle-chip" data-g="' + g + '" onclick="selecionarMusculoFiltro(\'' + g + '\')">' + g + '</button>').join('') +
+    '</div>' +
+    '<div class="ex-list-scroll" id="listaModalEx"></div>' +
+  '</div>';
   modal.hidden = false;
   atualizarListaBusca();
-  $('filtroExInput').focus();
+  const inp = $('filtroExInput');
+  if(inp) inp.focus();
 }
 
 function atualizarListaBusca(){
-  const termo = $('filtroExInput').value.trim();
+  if(!BANCO_EXER || BANCO_EXER.length === 0) montarBanco();
+  const termo = $('filtroExInput')?.value?.trim() || '';
   const t = norm(termo);
-  $('btnAddExBib').textContent = '+ Adicionar "' + (termo || 'Novo Exercício') + '" à Biblioteca';
+  const btnAdd = $('btnAddExBib');
+  if(btnAdd) btnAdd.textContent = '+ Adicionar "' + (termo || 'Novo Exercício') + '" à Biblioteca';
   document.querySelectorAll('#modalBuscaEx .muscle-chip').forEach(b => b.classList.toggle('on', b.dataset.g === filtroMusculoAtual));
 
   const itens = BANCO_EXER.map((it, i) => ({it, i})).filter(({it}) =>
     (filtroMusculoAtual === 'Todos' || norm(it.m) === norm(filtroMusculoAtual)) && (norm(it.n).includes(t) || norm(it.m).includes(t)));
-  $('btnAddCatalogEx').hidden=Boolean(t);
+  const btnCatalog = $('btnAddCatalogEx');
+  if(btnCatalog) btnCatalog.hidden = Boolean(t);
 
-  $('listaModalEx').innerHTML = itens.length ? itens.map(({it, i}) => `
-    <div class="ex-item-card" onclick="selecionarExercicioModal(${i})">
-      <b>${esc(it.n)}</b>
-      <div class="mu">${esc(it.m || 'Sem grupo muscular')}</div>
-    </div>`).join('') : '<p class="mu" style="text-align:center; padding:20px;">Nenhum exercício encontrado. Clique no botão acima para adicioná-lo!</p>';
+  const listaEl = $('listaModalEx');
+  if(listaEl) listaEl.innerHTML = itens.length ? itens.map(({it, i}) => 
+    '<div class="ex-item-card" onclick="selecionarExercicioModal(' + i + ')">' +
+      '<b>' + esc(it.n) + '</b>' +
+      '<div class="mu">' + esc(it.m || 'Sem grupo muscular') + '</div>' +
+    '</div>'
+  ).join('') : '<p class="mu" style="text-align:center; padding:20px;">Nenhum exercício encontrado. Clique no botão acima para adicioná-lo!</p>';
 }
 
 function abrirCatalogoExercicios(){
