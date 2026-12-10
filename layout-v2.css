@@ -835,7 +835,7 @@ body.is-coach .planner-simple {
   gap: 0;
 }
 body.is-coach .simple-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--ln); padding: 16px 0; }
-body.is-coach .simple-main { display: grid; grid-template-columns: 1fr 280px; gap: 24px; padding: 24px 0; }
+body.is-coach .simple-main { display: grid; grid-template-columns: 1fr 220px; gap: 24px; padding: 24px 0; }
 body.is-coach .simple-sidebar { position: sticky; top: 100px; max-height: calc(100vh - 140px); overflow-y: auto; }
 body.is-coach .simple-exercises { min-width: 0; }
 body.is-coach .simple-footer { position: sticky; bottom: 0; z-index: 10; background: var(--bg); border-top: 1px solid var(--ln); padding: 16px 0; }
