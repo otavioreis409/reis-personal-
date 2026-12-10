@@ -748,6 +748,49 @@ function mostrarTelaLogin(){
 }
 
 async function carregarSessaoAtual(){
+  // Mock mode for E2E tests - bypass Supabase auth when localStorage flag is set
+  if(localStorage.getItem('reis_mock_coach') === 'true'){
+    currentUser = { id: 'mock-coach-id', email: 'coach@test.com' };
+    currentProfile = { app_key: 'mock-coach', email: 'coach@test.com', name: 'Treinador Teste', role: 'trainer', profile: { n: 'Treinador Teste', email: 'coach@test.com', valor: 0 } };
+    emailAluno = 'coach@test.com';
+    me = 'mock-coach';
+    coachView = true;
+    urlAluno = null;
+    D.perfis = {
+      'aluno1': { n: 'João Silva', email: 'joao@test.com', tel: '11999999999', valor: 150 },
+      'aluno2': { n: 'Maria Santos', email: 'maria@test.com', tel: '11888888888', valor: 200 },
+      'aluno3': { n: 'Pedro Oliveira', email: 'pedro@test.com', tel: '11777777777', valor: 180 }
+    };
+    D.rotinas = {};
+    D.treinos = {};
+    D.anamnese = {};
+    D.cooper = {};
+    D.cooperHabilitado = {};
+    D.rankingHabilitado = { aluno1: true, aluno2: true };
+    D.financeiro = { aluno1: { '2025-12': true }, aluno2: { '2025-12': true } };
+    D.avisosCoach = {};
+    D.mensagens = {};
+    D.templates = {};
+    D.biblioteca = {};
+    D.habitos = {};
+    D.corridas = {};
+    D.checks = {};
+    D.coment = {};
+    D.cliente = {};
+    D.grupos = {};
+    D.convites = {};
+    isLoaded = true;
+    D_cloudSnapshot = JSON.parse(JSON.stringify(D));
+    $('seg').style.display = '';
+    montarBanco();
+    view();
+    mostrarBtnInstalar();
+    if(supabaseClient?.realtime){
+      initRealtime().catch(error=>console.error('[Realtime] Falha ao iniciar após autenticação',error));
+    }
+    return true;
+  }
+
   const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError) throw sessionError;
   if(!session){ currentUser=null; currentProfile=null; isLoaded=false; mostrarTelaLogin(); return false; }
@@ -2911,12 +2954,16 @@ function selecionarExercicioModal(i){
 
 function setCoachTab(tabName){
   if(planState){planSaveDraft();planState=null;}
-  if(!open && coachTab === 'alunos') alunosScroll = window.scrollY;
+  if(!open && coachTab === 'equipe') alunosScroll = window.scrollY;
+  sessionStorage.setItem(`coachScroll_${coachTab}`, window.scrollY);
   open = ed = edTpl = null;
   alunoParaModelo = null;
   coachTab = tabName;
   viewC();
-  window.scrollTo(0, tabName === 'alunos' ? alunosScroll : 0);
+  const saved = sessionStorage.getItem(`coachScroll_${tabName}`);
+  if (saved) window.scrollTo(0, parseInt(saved));
+  else if (tabName === 'equipe') window.scrollTo(0, alunosScroll || 0);
+  else window.scrollTo(0, 0);
 }
 
 async function toggleCooperAluno(u, status){
@@ -3519,29 +3566,6 @@ function montarFichaHTML(u){
   </div></details>`;
 }
 
-function htmlListaAlunos(){
-  const busca = norm(filtroAlunosBusca), hojeStr = hoje();
-  const lista = Object.keys(D.perfis || {}).filter(u => norm(D.perfis[u].n).includes(busca))
-    .map(u => ({u, pendencia:pendenciasAluno(u, hojeStr)[0]}))
-    .filter(({u, pendencia}) => filtroAlunosStatus === 'atencao' ? Boolean(pendencia) :
-      filtroAlunosStatus === 'semFicha' ? !rts(u).length : true)
-    .sort((a,b) => Number(Boolean(b.pendencia)) - Number(Boolean(a.pendencia)) ||
-      D.perfis[a.u].n.localeCompare(D.perfis[b.u].n,'pt-BR'));
-  return lista.map(({u,pendencia}) => {
-    const nome = D.perfis[u].n, ultima = hist(u)[0]?.d;
-    const iniciais = nome.trim().split(/\s+/).slice(0,2).map(p => p[0]).join('').toUpperCase();
-    return `<article class="coach-student-row coach-student-compact">
-      <button class="coach-student-profile" data-c="open" data-id="${esc(u)}">
-        <span class="coach-student-avatar" aria-hidden="true">${esc(iniciais)}</span>
-        <span class="coach-student-info"><b>${esc(nome)}</b><small>${ultima ? 'Última sessão: '+esc(dt(ultima)) : 'Sem sessão registrada'}</small></span>
-      </button>
-      ${pendencia && pendencia.tipo !== 'semFicha' ? `<button class="btn s g" data-c="open" data-id="${esc(u)}" data-profile-tab="${pendencia.aba}">${esc(pendencia.texto)}</button>` : ''}
-      ${!rts(u).length ? montarFichaHTML(u) : ''}
-    </article>`;
-  }).join('') || '<p class="mu">Nenhum aluno encontrado com esses critérios.</p>';
-}
-function atualizarListaAlunos(){ $('listaAlunos').innerHTML = htmlListaAlunos(); }
-
 // === 3.1 & 3.2: Helpers para Dashboard "Meus Alunos" ===
 function renderCoachProgressionPanel(){
   const mesAtual = mesAt();
@@ -3586,19 +3610,34 @@ function renderCoachProgressionPanel(){
   `).join('');
 }
 
+const saveFiltros = () => localStorage.setItem('coachEquipeFiltros', JSON.stringify({
+  busca: filtroAlunosBusca, status: filtroAlunosStatus, ranking: coachPriorityFilter
+}));
+const loadFiltros = () => { 
+  try { 
+    const f = JSON.parse(localStorage.getItem('coachEquipeFiltros') || '{}'); 
+    filtroAlunosBusca = f.busca || ''; 
+    filtroAlunosStatus = f.status || 'todos'; 
+    coachPriorityFilter = f.ranking || 'todos'; 
+  } catch {} 
+};
+
 function filtrarAlunosGrid(query){
   const grid = $('coachStudentsGrid');
   if(!grid) return;
+  filtroAlunosBusca = query;
   const q = norm(query);
   grid.querySelectorAll('.coach-student-card').forEach(card => {
     const nome = card.querySelector('b')?.textContent || '';
     card.style.display = norm(nome).includes(q) ? '' : 'none';
   });
+  saveFiltros();
 }
 
 function filtrarAlunosGridPorStatus(status){
   const grid = $('coachStudentsGrid');
   if(!grid) return;
+  filtroAlunosStatus = status;
   grid.querySelectorAll('.coach-student-card').forEach(card => {
     const cardStatus = card.dataset.status;
     const cardRanking = card.dataset.ranking;
@@ -3609,6 +3648,7 @@ function filtrarAlunosGridPorStatus(status){
     else if(status === 'ranking') show = cardRanking === 'sim';
     card.style.display = show ? '' : 'none';
   });
+  saveFiltros();
 }
 
 // === 3.3: Aprovar progressão (aplica nova carga na ficha do aluno) ===
@@ -4293,7 +4333,90 @@ function renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, coachPri
     '</section>';
 }
 
+function renderPrescricao() {
+  const rascunhoBadge = (edTpl || ed) ? '<span class="bd pri" style="font-size:.7rem">● Rascunho ativo</span>' : '';
+  return `${rascunhoBadge}${planLibraryHTML()}`;
+}
+
+function renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje, coachPriorityFilter) {
+  const kpis = '<div class="dashboard-kpi-grid">' +
+    '<div class="kpi-card"><span class="mu">Alunos ativos</span><b>' + totalAlunos + '</b></div>' +
+    '<div class="kpi-card"><span class="mu">Treinou hoje</span><b style="color:var(--pri)">' + treinouHoje + '</b></div>' +
+    '<div class="kpi-card"><span class="mu">Adesao media</span><b style="color:var(--ok)">' + mediaAderencia + '%</b></div>' +
+    '<div class="kpi-card"><span class="mu">Para acompanhar</span><b>' + new Set(prioridades.map(item => item.u)).size + '</b></div>' +
+  '</div>';
+
+  const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['semFicha','Sem ficha'],['inativo','Frequencia'],['avaliacao','Avaliacoes']];
+  const filtros = tiposPrioridade.map(([tipo,nome]) => '<button class="btn s g" data-c="filterPriority" data-id="' + tipo + '" aria-pressed="' + (coachPriorityFilter === tipo) + '">' + nome + '</button>').join('');
+  const prioridadeHTML = prioridades.filter(item => coachPriorityFilter === 'todos' || item.tipo === coachPriorityFilter).map(item => {
+    let iconSvg = '';
+    if (item.tipo === 'mensagem') {
+      iconSvg = '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>';
+    } else if (item.tipo === 'avaliacao') {
+      iconSvg = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>';
+    } else {
+      iconSvg = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
+    }
+    return '<div class="coach-priority-row">' +
+      '<span class="coach-priority-icon ' + item.tipo + '" aria-hidden="true">' + iconSvg + '</span>' +
+      '<span class="coach-priority-main"><b>' + esc(D.perfis[item.u].n) + '</b><small>' + esc(item.texto) + '</small></span>' +
+      '<span class="coach-priority-kind">' + item.detalhe + '</span>' +
+      (item.tipo === 'inativo' ? '<button class="btn s g coach-contact" aria-label="Chamar ' + esc(D.perfis[item.u].n) + ' pelo WhatsApp" onclick="abrirWhats(\'' + esc(item.u) + '\',\'sumiu\')">Chamar</button>' : '') +
+      '<div class="coach-priority-actions">' + (item.tipo === 'semFicha' ? montarFichaHTML(item.u) : '') +
+      (item.tipo === 'avaliacao' ? '<button class="btn s t coach-contact" data-toggle-anamnese="' + esc(item.u) + '" data-toggle-anamnese-value="true">Liberar avaliacao</button>' : '') +
+      (item.tipo === 'inativo' ? '<button class="btn s g" data-c="deferPriority" data-id="' + esc(item.u) + '">Lembrar amanha</button>' : '') +
+      (item.tipo === 'mensagem' ? '<button class="btn s g" data-c="readPriority" data-id="' + esc(item.u) + '">Marcar lida</button>' : '') +
+      '<button class="btn s g coach-open" aria-label="Abrir cadastro de ' + esc(D.perfis[item.u].n) + '" data-c="open" data-id="' + esc(item.u) + '" data-profile-tab="' + item.aba + '">Abrir</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  const progressao = renderCoachProgressionPanel();
+  const ranking = htmlRankingCoach();
+
+  const comparativo = '<section class="coach-comparativo-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Comparativo</h2><p>Visao comparativa de progresso dos alunos.</p></div></div><div class="coach-empty"><b>Selecione um aluno no perfil para ver comparativo detalhado.</b></div></section>';
+
+  return '<div class="coach-page-heading coach-dashboard-heading"><div><span class="coach-eyebrow">ACOMPANHAMENTO</span><h1>Progresso</h1><p>Adesao, progressao e ranking da equipe.</p></div></div>' + kpis + progressao + ranking + comparativo;
+}
+
+function renderGestao(ids, mesAtual, receitaRecebidaTotal, receitaEsperadaTotal, pendenciasCount, ultBkGlobal, hojeStr) {
+  const financeiroHTML = '<div class="coach-page-heading"><div><span class="coach-eyebrow">GESTAO</span><h1>Financeiro</h1><p>Pagamentos e valores da equipe em ' + esc(mesAtual) + '.</p></div></div>' +
+    '<div class="coach-finance-summary"><article><span>Recebido</span><b>R$ ' + fmt(receitaRecebidaTotal) + '</b><small>neste mes</small></article><article><span>Previsto</span><b>R$ ' + fmt(receitaEsperadaTotal) + '</b><small>valor mensal cadastrado</small></article><article class="' + (pendenciasCount ? 'has-pending' : '') + '"><span>Pendentes</span><b>' + pendenciasCount + '</b><small>alunos para acompanhar</small></article></div>' +
+    (ids.length ? '<div class="card coach-finance-table-wrap" style="overflow-x:auto">' +
+      '<button class="btn s t" style="width:auto;margin-bottom:10px" onclick="pagarSelecionados()">✓ Confirmar pagamento dos selecionados</button>' +
+      '<table class="coach-finance-table" style="font-size:0.85rem">' +
+        '<tr><th><input type="checkbox" title="Selecionar todos os pendentes" onclick="document.querySelectorAll(\'.chkPg\').forEach(c => c.checked = this.checked)"></th><th>Aluno</th><th>Valor Mensal</th><th>Status</th><th>Acao</th></tr>' +
+        ids.map(u => {
+          const pago = pagou(u, mesAtual);
+          const val = D.perfis[u].valor || 0;
+          return '<tr>' +
+            '<td>' + (pago ? '' : '<input type="checkbox" class="chkPg" data-u="' + esc(u) + '">') + '</td>' +
+            '<td><b>' + esc(D.perfis[u].n) + '</b></td>' +
+            '<td><input type="number" style="max-width:90px; text-align:center" value="' + val + '" data-valor-aluno="' + esc(u) + '" placeholder="R$"></td>' +
+            '<td><span class="bd ' + (pago ? 'ok' : 'warn') + '">' + (pago ? '✓ Pago' : '⚠ Pendente') + '</span></td>' +
+            '<td><button class="btn s ' + (pago ? 'g' : 't') + '" style="padding:4px 10px; font-size:0.75rem" data-toggle-pagamento="' + esc(u) + '" data-status-pagamento="' + (!pago) + '">' + (pago ? 'Marcar Pendente' : 'Confirmar') + '</button>' + (pago ? '' : ' <button class="btn s g" style="padding:4px 10px; font-size:0.75rem" data-cobrar-aluno="' + esc(u) + '">💬 Cobrar</button>') + '</td>' +
+          '</tr>';
+        }).join('') +
+      '</table></div>' : '');
+
+  const dadosHTML = '<p class="coach-tools-note">O backup guarda fichas, historicos e dados pessoais dos alunos. Mantenha o arquivo em local privado.</p>' +
+    (!ultBkGlobal || Math.floor((Date.parse(hojeStr) - Date.parse(ultBkGlobal)) / 864e5) >= 7 ? '<div role="status" class="coach-backup-reminder"><b>' + (ultBkGlobal ? 'Seu backup esta desatualizado.' : 'Ainda nao ha backup neste navegador.') + '</b><span>' + (ultBkGlobal ? 'Faca uma nova copia para proteger os dados.' : 'Baixe uma copia para poder recuperar os dados do app.') + '</span></div>' : '') +
+    '<button aria-label="Baixar backup completo dos dados dos alunos" onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>' +
+    '<button aria-label="Restaurar backup completo; substituira os dados atuais" onclick="document.getElementById(\'arqBackup\').click()">♻️ <span>Restaurar backup</span><b>›</b></button>' +
+    '<button onclick="exportarDadosCSV()">📥 <span>Exportar planilha</span><b>›</b></button>' +
+    '<button onclick="abrirModalTrocarSenhaCoach()">🔑 <span>Trocar senha do painel</span><b>›</b></button>' +
+    '<input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">' +
+    '<small>' + (ultBkGlobal ? 'Ultimo backup: ' + dtFull(ultBkGlobal) : 'Ainda nao ha backup neste aparelho.') + '</small>';
+
+  const financeiro = '<section class="coach-rail-panel coach-tools-panel"><h3>Financeiro</h3>' + financeiroHTML + '</section>';
+  const dados = '<section class="coach-rail-panel coach-tools-panel"><h3>Dados e seguranca</h3>' + dadosHTML + '</section>';
+  const config = '<section class="coach-rail-panel coach-tools-panel"><h3>Configuracoes</h3><p class="mu">Em breve: notificacoes, integracao, aparencia.</p></section>';
+
+  return financeiro + dados + config;
+}
+
 function viewC(){
+ loadFiltros();
  const ids = Object.keys(D.perfis||{});
  const mesAtual = mesAt();
 
@@ -4317,7 +4440,7 @@ function viewC(){
  const treinouHoje = ids.filter(u => { const x = hist(u)[0]; return x && x.d === hojeStr; }).length;
  const prioridades = ids.flatMap(u => pendenciasAluno(u, hojeStr));
  const navCoach = [['equipe','Equipe'],['prescricao','Prescrição'],['acompanha','Acompanha'],['gestao','Gestão']];
- const navAtiva = open ? 'alunos' : coachTab;
+ const navAtiva = open ? 'equipe' : coachTab;
  const desenharNav = itens => itens.map(([key,label]) =>
    `<button class="coach-nav-tab ${navAtiva===key?'on':''}" data-coach-tab="${key}" ${navAtiva===key?'aria-current="page"':''}>${label}</button>`
  ).join('');
@@ -4331,174 +4454,20 @@ function viewC(){
   <div class="coach-content coach-content-${coachTab}">
     <div class="coach-mobile-nav" aria-label="Navegação do treinador">${navMobileHTML}</div>${cloudStatusHTML('coach-mobile-sync')}`;
 
- if(coachTab === 'inicio' && !open){
-    const tiposPrioridade = [['todos','Todas'],['mensagem','Mensagens'],['semFicha','Sem ficha'],['inativo','Frequência'],['avaliacao','Avaliações']];
-    const filtros = tiposPrioridade.map(([tipo,nome]) => `<button class="btn s g" data-c="filterPriority" data-id="${tipo}" aria-pressed="${coachPriorityFilter === tipo}">${nome}</button>`).join('');
-    const prioridadeHTML = prioridades.filter(item => coachPriorityFilter === 'todos' || item.tipo === coachPriorityFilter).map(item => `<div class="coach-priority-row">
-        <span class="coach-priority-icon ${item.tipo}" aria-hidden="true">${item.tipo==='mensagem'?'<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.98L3 21l1.98-5.5A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>':item.tipo==='avaliacao'?'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'}</span>
-        <span class="coach-priority-main"><b>${esc(D.perfis[item.u].n)}</b><small>${esc(item.texto)}</small></span>
-        <span class="coach-priority-kind">${item.detalhe}</span>
-        ${item.tipo==='inativo'?`<button class="btn s g coach-contact" aria-label="Chamar ${esc(D.perfis[item.u].n)} pelo WhatsApp" onclick="abrirWhats('${esc(item.u)}','sumiu')">Chamar</button>`:''}
-        <div class="coach-priority-actions">${item.tipo === 'semFicha' ? montarFichaHTML(item.u) : ''}
-        ${item.tipo==='avaliacao'?`<button class="btn s t coach-contact" data-toggle-anamnese="${esc(item.u)}" data-toggle-anamnese-value="true">Liberar avaliação</button>`:''}
-        ${item.tipo === 'inativo' ? `<button class="btn s g" data-c="deferPriority" data-id="${esc(item.u)}">Lembrar amanhã</button>` : ''}
-        ${item.tipo === 'mensagem' ? `<button class="btn s g" data-c="readPriority" data-id="${esc(item.u)}">Marcar lida</button>` : ''}
-        <button class="btn s g coach-open" aria-label="Abrir cadastro de ${esc(D.perfis[item.u].n)}" data-c="open" data-id="${esc(item.u)}" data-profile-tab="${item.aba}">Abrir</button>
-        </div>
-      </div>`).join('');
-
-    // === 3.1: Grade "Meus Alunos" com Score de Aderência ===
-    const mesAtual = mesAt();
-    const hojeStr = hoje();
-    const alunosGrid = ids.map(u => {
-      const p = D.perfis[u];
-      const ad = aderenciaAluno(u, mesAtual);
-      const ult = hist(u)[0];
-      const fezHoje = ult && ult.d === hojeStr;
-      const totalRotinas = rts(u).length;
-      const anam = getAnamneseList(u)[0];
-      const sessoesSemanais = anam && parseInt(anam.dias) ? parseInt(anam.dias) : 3;
-      const aviso = D.avisosCoach && D.avisosCoach[u];
-      const rank = D.rankingHabilitado && D.rankingHabilitado[u] ? pontuacaoMesRank(u, mesAtual) : null;
-      const diasDesdeUlt = ult ? Math.floor((Date.parse(hojeStr) - Date.parse(ult.d)) / 864e5) : null;
-      const treinoAoVivo = activeWorkoutsRealtime.get(u)?.active;
-
-      // Status badge
-      let statusBadge = '', statusClass = '';
-      if(aviso) { statusBadge = '💬 Nova msg'; statusClass = 'pri'; }
-      else if(fezHoje) { statusBadge = '✅ Treinou hoje'; statusClass = 'ok'; }
-      else if(!totalRotinas) { statusBadge = '⚠️ Sem ficha'; statusClass = 'warn'; }
-      else if(diasDesdeUlt === null || diasDesdeUlt >= 7) { statusBadge = '😴 Inativo'; statusClass = 'warn'; }
-      else { statusBadge = '🟢 Em dia'; statusClass = 'ok'; }
-
-      // Progressão badge
-      let progBadge = '';
-      if(rank && rank.exerciciosComProgresso > 0) {
-        progBadge = `<span class="bd pri" style="font-size:.65rem">📈 +${rank.progressaoPct}% (${rank.exerciciosComProgresso} ex)</span>`;
-      }
-
-      return `
-        <article class="coach-student-card" data-u="${esc(u)}" data-status="${aviso ? 'msg' : fezHoje ? 'fezHoje' : !totalRotinas ? 'semFicha' : diasDesdeUlt >= 7 ? 'inativo' : 'emDia'}" data-ranking="${rank ? 'sim' : 'nao'}">
-          <div class="coach-student-card-header">
-            <div class="coach-student-avatar">${esc(p.n.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())}</div>
-            <div class="coach-student-card-info">
-              <div style="display:flex;align-items:center;gap:8px">
-                <b style="font-size:.95rem">${esc(p.n)}</b>
-                <span class="bd ${statusClass}" style="font-size:.65rem">${statusBadge}</span>
-                ${treinoAoVivo ? '<span class="bd ok" style="font-size:.65rem" aria-label="Treino em andamento">🏋️ Ao vivo</span>' : ''}
-              </div>
-              <small class="mu">${ult ? `Último: ${esc(dt(ult.d))} · ${esc(ult.n)}` : 'Sem treino registrado'}</small>
-            </div>
-          </div>
-          <div class="coach-student-card-stats">
-            <div class="stat">
-              <b style="color:${ad.pct >= 80 ? 'var(--ok)' : ad.pct >= 50 ? 'var(--wn-tx)' : 'var(--danger)'}">${ad.pct}%</b>
-              <span class="mu">Aderência</span>
-              <small class="mu">${ad.treinosMes}/${ad.metaMes} treinos</small>
-            </div>
-            <div class="stat">
-              <b>${totalRotinas}</b>
-              <span class="mu">Fichas</span>
-              <small class="mu">${totalRotinas < sessoesSemanais ? `Faltam ${sessoesSemanais - totalRotinas}` : 'Adequado'}</small>
-            </div>
-            ${rank ? `<div class="stat">
-              <b style="color:var(--pri)">${rank.score}</b>
-              <span class="mu">Ranking</span>
-              <small class="mu">${rank.adesaoPct}% adesão · ${rank.progressaoPct}% carga</small>
-            </div>` : `<div class="stat"><span class="mu">Ranking desativado</span></div>`}
-          </div>
-          <div class="coach-student-card-actions">
-            <button class="btn s g" data-c="open" data-id="${esc(u)}" data-profile-tab="resumo">Abrir</button>
-            ${!totalRotinas ? `<button class="btn s t" data-c="modelForStudent" data-id="${esc(u)}">Montar ficha</button>` : ''}
-            ${aviso ? `<button class="btn s g" data-c="readPriority" data-id="${esc(u)}">Marcar lida</button>` : ''}
-          </div>
-          ${progBadge ? `<div class="coach-student-card-prog">${progBadge}</div>` : ''}
-        </article>
-      `;
-    }).join('');
-
-    h += `<div class="coach-page-heading coach-dashboard-heading"><div><span class="coach-eyebrow">PAINEL DO TREINADOR · ${dtFull(hojeStr)}</span><h1>Visão do dia</h1><p>Veja quem precisa de atenção e acompanhe a rotina da equipe.</p></div><button class="btn t coach-add-student" data-c="novoAluno">＋ Adicionar aluno</button></div>
-      <section class="coach-priority-panel"><div class="coach-panel-heading"><div><span class="coach-section-kicker">ACOMPANHAMENTO</span><h2>Precisa de atenção</h2><p>Mensagens, frequência e avaliações pendentes</p></div><button class="btn s g" onclick="setCoachTab('alunos')">Ver todos</button></div>
-        <div class="coach-priority-filters" role="group" aria-label="Filtrar pendências">${filtros}</div>
-        ${prioridadeHTML || '<div class="coach-empty"><b>Nenhuma pendência neste filtro</b></div>'}
-      </section>
-    <div class="dashboard-kpi-grid">
-      <div class="kpi-card"><span class="mu">Alunos ativos</span><b>${totalAlunos}</b></div>
-      <div class="kpi-card"><span class="mu">Treinaram hoje</span><b style="color:var(--pri)">${treinouHoje}</b></div>
-      <div class="kpi-card"><span class="mu">Adesão média</span><b style="color:var(--ok)">${mediaAderencia}%</b></div>
-      <div class="kpi-card"><span class="mu">Para acompanhar</span><b>${new Set(prioridades.map(item => item.u)).size}</b></div>
-    </div>
-
-    <!-- 3.1: Grade de alunos com aderência -->
-    <section class="coach-students-grid-panel">
-      <div class="coach-panel-heading">
-        <div><span class="coach-section-kicker">EQUIPE</span><h2>Meus Alunos · ${mesAtual.replace('-','/')}</h2><p>Aderência, fichas e ranking num relance.</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input class="t" id="coachStudentsSearch" type="search" placeholder="Filtrar por nome..." aria-label="Filtrar alunos por nome" style="width:auto;min-width:180px;flex:1" oninput="filtrarAlunosGrid(this.value)">
-          <select class="t" id="coachStudentsFilter" style="width:auto;min-width:140px" onchange="filtrarAlunosGridPorStatus(this.value)">
-            <option value="todos">Todos</option>
-            <option value="atencao">Precisam atenção</option>
-            <option value="semFicha">Sem ficha</option>
-            <option value="inativo">Inativos 7+ dias</option>
-            <option value="ranking">No ranking</option>
-          </select>
-        </div>
-      </div>
-      <div class="coach-students-grid" id="coachStudentsGrid">${alunosGrid}</div>
-    </section>
-
-    <!-- 3.2: Progressão pronta para aprovar -->
-    <section class="coach-progression-panel" id="coachProgressionPanel">${renderCoachProgressionPanel()}</section>
-    `;
+ if(coachTab === 'acompanha'){
+    h += renderAcompanha(ids, mesAtual, hojeStr, prioridades, totalAlunos, mediaAderencia, treinouHoje, coachPriorityFilter);
   }
 
- if(coachTab === 'financeiro'){
-   h+=`
-    <div class="coach-page-heading"><div><span class="coach-eyebrow">GESTÃO</span><h1>Financeiro</h1><p>Pagamentos e valores da equipe em ${esc(mesAtual)}.</p></div></div>
-    <div class="coach-finance-summary"><article><span>Recebido</span><b>R$ ${fmt(receitaRecebidaTotal)}</b><small>neste mês</small></article><article><span>Previsto</span><b>R$ ${fmt(receitaEsperadaTotal)}</b><small>valor mensal cadastrado</small></article><article class="${pendenciasCount?'has-pending':''}"><span>Pendentes</span><b>${pendenciasCount}</b><small>alunos para acompanhar</small></article></div>
-   `;
+  h += renderPrescricao();
 
-   if(ids.length){
-     h += `<div class="card coach-finance-table-wrap" style="overflow-x:auto">
-      <button class="btn s t" style="width:auto;margin-bottom:10px" onclick="pagarSelecionados()">✓ Confirmar pagamento dos selecionados</button>
-      <table class="coach-finance-table" style="font-size:0.85rem">
-        <tr><th><input type="checkbox" title="Selecionar todos os pendentes" onclick="document.querySelectorAll('.chkPg').forEach(c => c.checked = this.checked)"></th><th>Aluno</th><th>Valor Mensal</th><th>Status</th><th>Ação</th></tr>`;
-     h += ids.map(u => {
-       const pago = pagou(u, mesAtual);
-       const val = D.perfis[u].valor || 0;
-       return `<tr>
-         <td>${pago ? '' : `<input type="checkbox" class="chkPg" data-u="${esc(u)}">`}</td>
-         <td><b>${esc(D.perfis[u].n)}</b></td>
-         <td><input type="number" style="max-width:90px; text-align:center" value="${val}" data-valor-aluno="${esc(u)}" placeholder="R$"></td>
-         <td><span class="bd ${pago ? 'ok' : 'warn'}">${pago ? '✓ Pago' : '⚠️ Pendente'}</span></td>
-         <td><button class="btn s ${pago ? 'g' : 't'}" style="padding:4px 10px; font-size:0.75rem" data-toggle-pagamento="${esc(u)}" data-status-pagamento="${!pago}">${pago ? 'Marcar Pendente' : 'Confirmar'}</button>${pago ? '' : ` <button class="btn s g" style="padding:4px 10px; font-size:0.75rem" data-cobrar-aluno="${esc(u)}">💬 Cobrar</button>`}</td>
-       </tr>`;
-     }).join('');
-     h += `</table></div>`;
+  if(coachTab === 'equipe'){
+     h += renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, coachPriorityFilter, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje);
    }
- }
 
- if(coachTab === 'dados'){
-   const ultBk = ultBkGlobal;
-   h += `<section class="coach-rail-panel coach-tools-panel"><h3>Dados e segurança</h3>
-     <p class="coach-tools-note">O backup guarda fichas, históricos e dados pessoais dos alunos. Mantenha o arquivo em local privado.</p>
-     ${!ultBk || Math.floor((Date.parse(hojeStr) - Date.parse(ultBk)) / 864e5) >= 7 ? `<div role="status" class="coach-backup-reminder"><b>${ultBk ? 'Seu backup está desatualizado.' : 'Ainda não há backup neste navegador.'}</b><span>${ultBk ? 'Faça uma nova cópia para proteger os dados.' : 'Baixe uma cópia para poder recuperar os dados do app.'}</span></div>` : ''}
-     <button aria-label="Baixar backup completo dos dados dos alunos" onclick="baixarBackup()">💾 <span>Baixar backup</span><b>›</b></button>
-     <button aria-label="Restaurar backup completo; substituirá os dados atuais" onclick="document.getElementById('arqBackup').click()">♻️ <span>Restaurar backup</span><b>›</b></button>
-     <button onclick="exportarDadosCSV()">📥 <span>Exportar planilha</span><b>›</b></button>
-     <button onclick="abrirModalTrocarSenhaCoach()">🔑 <span>Trocar senha do painel</span><b>›</b></button>
-     <input type="file" id="arqBackup" accept=".json,application/json" hidden onchange="restaurarBackup(this)">
-     <small>${ultBk ? 'Último backup: '+dtFull(ultBk) : 'Ainda não há backup neste aparelho.'}</small>
-   </section>`;
- }
-
- if(coachTab === 'treinos'){ h += planLibraryHTML(); }
-
- if(coachTab === 'equipe'){
-    h += renderEquipe(ids, mesAtual, hojeStr, prioridades, totalAlunos, coachPriorityFilter, filtroAlunosBusca, filtroAlunosStatus, mediaAderencia, treinouHoje);
+  if(coachTab === 'gestao'){
+    h += renderGestao(ids, mesAtual, receitaRecebidaTotal, receitaEsperadaTotal, pendenciasCount, ultBkGlobal, hojeStr);
   }
 
-if(coachTab === 'ranking' && !open){ h += htmlRankingCoach(); } 
 if(open && D.perfis[open]){
   const u = open, R = rts(u);
   const anamList = getAnamneseList(u);
@@ -4519,7 +4488,7 @@ if(open && D.perfis[open]){
   else if(profTab === 'chat')       h += htmlPerfilChat(u);
  }
  $('vt').innerHTML = h + '</div></div>';
- if(coachTab === 'treinos' && !edTpl && !open) atualizarTemplatesBusca();
+ if(coachTab === 'prescricao' && !edTpl && !open) atualizarTemplatesBusca();
  $('vt').querySelectorAll('[data-coach-tab]').forEach(btn => {
    btn.onclick = () => setCoachTab(btn.dataset.coachTab);
  });
@@ -5154,11 +5123,11 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
  else if(['open','startFicha','modelForStudent'].includes(c)){
   if(planState){planSaveDraft();planState=null;}
   if(!D.perfis[id]) return;
-  if(!open && coachTab === 'alunos') alunosScroll = window.scrollY;
+  if(!open && coachTab === 'equipe') alunosScroll = window.scrollY;
   open = c === 'modelForStudent' ? null : id;
   ed = edTpl = null;
   alunoParaModelo = c === 'modelForStudent' ? id : null;
-  coachTab = alunoParaModelo ? 'treinos' : 'alunos';
+  coachTab = alunoParaModelo ? 'prescricao' : 'equipe';
   profTab = b.dataset.profileTab || (c === 'startFicha' ? 'treinos' : 'resumo');
   profHistLim = 5;
   perfilMesOffset = 0;
@@ -5168,7 +5137,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
   return;
  }
  else if(c==='back'){
-  setCoachTab('alunos');
+  setCoachTab('equipe');
   $('buscaAlunosInput')?.focus({preventScroll:true});
   return;
  }
