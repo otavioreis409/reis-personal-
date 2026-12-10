@@ -14,7 +14,7 @@ import { mostrarAviso } from '../ui/modals.js';
 import { rts, hist, cms } from '../store/index.js';
 import { savePartial, savePartialDelete, montarBanco, linkDaBiblioteca, salvarNaBiblioteca, sincronizarLinks } from '../supabase/client.js';
 import { idTemplateCatalogo, templateDoCatalogo, obterTemplate, registrarModeloRecente } from '../utils/app-helpers.js';
-import { montarBlocos, antSeriesDe, montarFichaHTML, abrirBuscaExercicios } from '../utils/app-helpers.js';
+import { montarBlocos, antSeriesDe, montarFichaHTML } from '../utils/app-helpers.js';
 import { saveActiveWorkout } from '../offline/index.js';
 
 // ============================================
@@ -50,6 +50,94 @@ function showToast(message, type = 'saved', duration = 3000) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.classList.remove('show'); }, duration);
 }
+
+// ============================================
+// Planner Exercise Search Modal
+// ============================================
+let planExSearchIdx = null;
+
+function openPlanExerciseSearch(index) {
+  planExSearchIdx = index;
+  const modal = document.getElementById('modalPlanExSearch');
+  if (!modal) return;
+  
+  const musculos = [...new Set(BANCO_EXER.map(x => x.m).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
+  const chips = musculos.map(m => `<button class="muscle-chip" data-musculo="${esc(m)}">${esc(m)}</button>`).join('');
+  
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:480px;">
+      <h3 style="color:var(--pri); margin-bottom:6px">🔎 Buscar Exercício</h3>
+      <p class="mu" style="margin-bottom:12px">Selecione o grupo muscular ou busque pelo nome.</p>
+      
+      <div class="muscle-chips-container" role="group" aria-label="Grupos musculares" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;max-height:120px;overflow:auto;">
+        <button class="muscle-chip on" data-musculo="Todos">Todos</button>
+        ${chips}
+      </div>
+      
+      <input class="t" id="planExSearchInput" type="search" placeholder="Buscar exercício..." style="margin-bottom:12px" oninput="filterPlanExSearch(this.value)">
+      
+      <div id="planExSearchResults" style="max-height:300px; overflow:auto;">
+        ${renderPlanExSearchResults('')}
+      </div>
+      
+      <div style="display:flex; gap:8px; margin-top:12px; justify-content:flex-end">
+        <button class="btn g" onclick="closePlanExSearch()">Cancelar</button>
+      </div>
+    </div>`;
+  
+  modal.hidden = false;
+  document.getElementById('planExSearchInput').focus();
+  
+  // Chips filter
+  document.querySelectorAll('#modalPlanExSearch .muscle-chip').forEach(chip => {
+    chip.onclick = () => {
+      document.querySelectorAll('#modalPlanExSearch .muscle-chip').forEach(c => c.classList.remove('on'));
+      chip.classList.add('on');
+      filterPlanExSearch(document.getElementById('planExSearchInput').value);
+    };
+  });
+}
+
+function renderPlanExSearchResults(filtro) {
+  const q = norm(filtro);
+  const selectedMuscle = document.querySelector('#modalPlanExSearch .muscle-chip.on')?.dataset.musculo || 'Todos';
+  let lista = BANCO_EXER.filter(x => {
+    const matchesText = !q || norm(x.n).includes(q) || norm(x.m || '').includes(q);
+    const matchesMuscle = selectedMuscle === 'Todos' || norm(x.m || '') === norm(selectedMuscle);
+    return matchesText && matchesMuscle;
+  });
+  return lista.map(x => `<button class="btn s g" style="width:100%;text-align:left;padding:12px;margin:4px 0" onclick="selectPlanExSearch('${esc(x.n)}','${esc(x.m)}','${esc(x.v||'')}')">
+    <b>${esc(x.n)}</b><br><small class="mu">${esc(x.m||'Sem grupo')}</small>
+  </button>`).join('') || '<p class="mu" style="padding:12px;text-align:center;">Nenhum exercício encontrado.</p>';
+}
+
+window.filterPlanExSearch = function(filtro) {
+  const lista = document.getElementById('planExSearchResults');
+  if (lista) lista.innerHTML = renderPlanExSearchResults(filtro);
+};
+
+window.selectPlanExSearch = function(nome, musculo, video) {
+  if (planExSearchIdx === null || !planState) return;
+  const r = planCurrentRoutine();
+  const x = r.semanas[planState.wi].ex[planExSearchIdx];
+  if (!x) return;
+  x.e = nome;
+  x.m = musculo;
+  x.v = video || '';
+  // Auto-fill muscle from BANCO_EXER if not set
+  const found = BANCO_EXER.find(b => norm(b.n) === norm(nome));
+  if (found && !x.m) x.m = found.m || '';
+  planExSearchIdx = null;
+  closePlanExSearch();
+  planSaveDraft();
+  planRender();
+};
+
+window.closePlanExSearch = function() {
+  const modal = document.getElementById('modalPlanExSearch');
+  if (modal) modal.hidden = true;
+  planExSearchIdx = null;
+};
 
 // ============================================
 // Helpers
@@ -112,7 +200,8 @@ function planLibraryHTML() {
       <details class="library-filters"><summary>Filtros</summary><div class="planner-grid">${planSelect('Objetivo','filter','objective',planFilters.objective,['','Hipertrofia','Força','Condicionamento'])}${planSelect('Nível','filter','level',planFilters.level,['','Iniciante','Intermediário','Avançado'])}${planSelect('Dias/sem','filter','days',planFilters.days,['',1,2,3,4,5,6,7])}${planSelect('Equipamento','filter','equipment',planFilters.equipment,['','Academia','Casa'])}</div></details>
     </div>
     <div id="planLibraryResults">${planLibraryCards()}</div></section>
-    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>`;
+    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>
+    <div id="modalPlanExSearch" hidden></div>`;
 }
 function planLibraryCards() {
   const mine=Object.entries(store.get('templates')||{}).map(([id,t])=>({id,t,mine:true}));
@@ -192,7 +281,8 @@ function planPickerHTML(){
     ${planField('Buscar por nome ou músculo','pick-search','query',planState.picker.query)}
     <div class="plan-picker-results" id="planPickerResults">${activeTab==='history' ? planPickerHistoryResults(s.student) : planPickerResults()}</div>
     <div class="plan-savebar">${planButton('cancel-picker','Cancelar')}${planButton('confirm-picker','Adicionar selecionados')}</div></section>
-    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>`;
+    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>
+    <div id="modalPlanExSearch" hidden></div>`;
 }
 
 function planPickerHistoryTab(studentId) {
@@ -513,7 +603,8 @@ function planAdvancedEditorHTML() {
     </div><aside class="plan-aside">${planVolumePanelHTML()}<details class="plan-settings"><summary>Resumo e histórico <small>Volume, contexto e versões</small></summary>${planContextHTML(s.student)}<h3>Semana ${s.wi+1} · sessão</h3>${planStatsHTML([{ex:planExercises()}])}<h3>Programa na semana</h3>${planStatsHTML(m.rotinas,s.wi)}${r.versoes?.length?`<details><summary>Versões anteriores (${r.versoes.length})</summary>${r.versoes.map((v,i)=>`<p>${esc(v.em||'Versão anterior')} ${planButton('restore-version','Usar como rascunho',`data-i="${i}"`)}</p>`).join('')}</details>`:''}</details></aside></div>
     <datalist id="planExerciseList">${BANCO_EXER.map(x=>`<option value="${esc(x.n)}">${esc(x.m||'')}</option>`).join('')}</datalist>
     <div class="plan-savebar"><span class="mu" role="status" data-plan-status>Rascunho em edição · ainda não liberado</span><div class="planner-actions">${planButton('save-draft','Salvar rascunho')}${planButton('review','Conferir e visualizar')}</div></div></fieldset></section>
-    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>`;
+    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>
+    <div id="modalPlanExSearch" hidden></div>`;
 }
 function planValidate(model, requireDates=false) {
   const errors=[],warnings=[];
@@ -558,7 +649,8 @@ function planReviewHTML() {
   const missingName=s.kind==='model'&&!planCurrentModel().n.trim();
   const hasErrors=results.some(r=>r.errors.length)||missingName;
   return `<section class="planner plan-review"><header><span class="coach-eyebrow">REVISÃO DA FICHA</span><h2>${s.kind==='model'?'Revisar modelo':'Revisar treino'}</h2><p class="mu">Confira a prescrição organizada por exercício, na ordem do treino.</p></header>${missingName?'<p class="plan-warning" role="alert">Informe o nome do modelo antes de salvar.</p>':''}${results.map(({u,m,errors,warnings})=>`<section class="review-recipient"><h3>${esc(u?store.get('perfis')[u]?.n||u:m.n)}</h3>${errors.map(t=>'<p class="plan-warning" role="alert">'+esc(t)+'</p>').join('')}${warnings.length?'<details class="plan-note"><summary>Pontos para conferir ('+warnings.length+')</summary>'+warnings.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':''}${s.kind==='apply'?m.rotinas.map(r=>{const old=rts(u).find(rt=>String(rt.id)===String(r.substitui));return `<p class="review-destination">${old?'Substituir '+esc(old.n)+' por '+esc(r.n)+'. A ficha anterior será guardada no histórico de versões.':'Adicionar '+esc(r.n)+' como novo treino.'}</p>`;}).join(''):''}${planStudentPreview(m)}<details class="plan-note"><summary>Resumo técnico para o treinador</summary>${m.rotinas.map(r=>r.semanas.map((w,i)=>'<h4>'+esc(r.n)+' · Semana '+(i+1)+'</h4>'+(r.tipo==='corrida'?'<p>Treino de corrida</p>':planStatsHTML([{ex:w.ex}]))).join('')).join('')}</details></section>`).join('')}<footer class="plan-savebar"><span role="status" data-plan-status>${hasErrors?'Corrija os campos indicados antes de salvar.':planBusy?'Salvando…':s.kind==='model'?'O modelo ficará na sua biblioteca.':'Ao salvar, o treino ficará disponível para o aluno.'}</span><div class="planner-actions">${planButton('back-edit','Voltar à edição')}${planButton('commit',s.kind==='model'?'Salvar modelo':'Salvar e liberar treino',hasErrors||planBusy?'disabled':'')}</div></footer></section>
-    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>`;
+    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>
+    <div id="modalPlanExSearch" hidden></div>`;
 }
 function planUpdateRecipientPicker() {
   const query=norm(planState.recipientQuery||''),rows=[...document.querySelectorAll('[data-plan-recipient]')];let visible=0;
@@ -574,7 +666,8 @@ function planChooseHTML() {
   return `<section class="planner plan-recipient-picker"><h2>${isProgram ? 'Aplicar programa' : 'Adaptar'} ${esc(planState.model.n)}</h2><p>${isProgram 
     ? `Este programa tem <b>${sessCount} sessões</b>. Selecione os alunos para receber o programa completo (todas as sessões serão criadas).`
     : 'Selecione os alunos. Cada um terá uma cópia independente para revisão.'}</p><label class="plan-recipient-search">Buscar aluno<input class="t" type="search" data-plan-scope="recipient-filter" aria-controls="planRecipientList" placeholder="Digite o nome do aluno" value="${esc(planState.recipientQuery||'')}"></label><p class="mu" data-plan-recipient-status role="status" aria-live="polite">Selecionados: ${planState.students.length} · Mostrando ${visible} de ${students.length} alunos</p><div class="plan-recipient-list" id="planRecipientList" role="group" aria-label="Alunos">${students.map(([u,p])=>`<label class="plan-check plan-note${query&&!norm(p.n).includes(query)?' plan-filtered':''}" data-plan-recipient="${esc(norm(p.n))}"><input type="checkbox" data-plan-scope="recipient" data-id="${esc(u)}" ${planState.students.includes(u)?'checked':''}><span>${esc(p.n)}</span></label>`).join('')}</div><p class="plan-note plan-recipient-empty${visible?'':' is-visible'}" data-plan-recipient-empty role="status">${emptyText}</p><div class="planner-actions">${planButton('prepare-apply',isProgram?'Aplicar programa completo':'Preparar adaptações')}${planButton('close','Cancelar')}</div></section>
-    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>`;
+    <div id="planToastContainer" aria-live="polite" aria-atomic="true"></div>
+    <div id="modalPlanExSearch" hidden></div>`;
 }
 function planCleanRoutine(r) {
   const out=clone(r); delete out.substitui; delete out.rid;
@@ -947,7 +1040,7 @@ async function planAction(action,d={}) {
   else if(action==='back-edit'){s.review=false;if(s.kind==='apply'&&s.done.includes(s.student)){s.student=s.students.find(u=>!s.done.includes(u));s.ri=s.wi=0;}}
   else {
     const m=planCurrentModel(),r=planCurrentRoutine(),ex=planExercises(),i=Number(d.x),x=ex[i];
-    if(action==='search-ex'){abrirBuscaExercicios(i,false);return;}
+    if(action==='search-ex'){openPlanExerciseSearch(i);return;}
     else if(action==='student'){s.student=d.id;s.ri=s.wi=0;s.selected=[];delete s.replacement;}
     else if(action==='session'){s.ri=Number(d.i);s.wi=0;s.selected=[];delete s.replacement;}
     else if(action==='week'){s.wi=Number(d.i);s.selected=[];delete s.replacement;}
