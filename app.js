@@ -5066,7 +5066,7 @@ $('vt').addEventListener('click',async e=>{const b=e.target.closest('[data-c]');
     async () => { D.templates[tid] = copiaTemplate; if(!await savePartial('templates',tid,copiaTemplate)){ delete D.templates[tid]; mostrarAviso('Não foi possível desfazer. Atualize e tente novamente.'); } view(); },
     () => {}
   );
-  if(!await savePartialDelete('templates', tid)){
+  if(!await savePartial('templates', tid, null)){
     D.templates[tid] = copiaTemplate;
     mostrarAviso('O modelo foi mantido porque não foi possível salvar a exclusão.');
     view();
