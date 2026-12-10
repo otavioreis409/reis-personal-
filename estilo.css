@@ -649,6 +649,25 @@ svg.ic-inline{width:1em;height:1em}
   background: var(--elev);
   border-color: var(--pri);
 }
+#modalBuscaEx .modal-box{max-width:760px;height:min(82vh,760px);max-height:82vh;overflow:hidden;gap:12px}
+#modalBuscaEx .exercise-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none}
+#modalBuscaEx .exercise-picker-heading h3{margin:0;font-size:1.25rem}
+#modalBuscaEx .exercise-picker-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+#modalBuscaEx .exercise-picker-actions .btn{width:100%;min-height:44px;margin:0!important}
+#modalBuscaEx .exercise-picker-actions [hidden]{display:none}
+#modalBuscaEx .exercise-picker-search{display:grid;gap:5px;flex:none;font-size:.82rem;font-weight:700}
+#modalBuscaEx .exercise-picker-search input{width:100%;min-height:48px;margin:0}
+#modalBuscaEx .muscle-chips-container{flex:none;max-width:100%;padding:4px 0 10px;scrollbar-width:thin}
+#modalBuscaEx .ex-list-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0;gap:6px}
+#modalBuscaEx .ex-item-card{flex:none;padding:12px 14px;background:var(--card);border-color:var(--ln)}
+#modalBuscaEx .ex-item-card b{display:block;color:var(--tx);font-size:.95rem}
+#modalBuscaEx .ex-item-card .mu{margin-top:2px;color:var(--mu);font-size:.78rem}
+.exercise-suggestion{position:absolute;z-index:8;top:calc(100% + 4px);left:0;right:0}
+.simple-ex-name{position:relative}
+.exercise-suggestion button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx);text-align:left;cursor:pointer}
+.exercise-suggestion button small{color:var(--mu)}
+.exercise-suggestion[hidden]{display:none}
+@media(max-width:600px){#modalBuscaEx{padding:8px}#modalBuscaEx .modal-box{height:90dvh;max-height:90dvh;padding:16px;border-radius:18px}.exercise-picker-actions{grid-template-columns:1fr!important}#modalBuscaEx .muscle-chip{padding:7px 10px}}
 
 /* Dashboard estilo Coach Performance */
 .coach-dash-header {

@@ -260,7 +260,7 @@ function planSimpleExerciseHTML(x,i,r){
 
   return `<article class="simple-ex ${x.liga?'linked':''}">
     <div class="simple-ex-heading"><span class="simple-number">${i+1}</span>
-      <label class="simple-ex-name"><span class="sr-only">Exercício ${i+1}</span><input class="t" data-plan-scope="exercise" data-plan-field="e" ${attrs} value="${esc(x.e||'')}" placeholder="Nome do exercício" list="planExerciseList"></label>
+      <label class="simple-ex-name"><span class="sr-only">Exercício ${i+1}</span><input class="t" data-plan-scope="exercise" data-plan-field="e" ${attrs} value="${esc(x.e||'')}" placeholder="Nome do exercício" list="planExerciseList" autocomplete="off"><span class="exercise-suggestion" data-exercise-suggestion ${x.e?'':'hidden'}></span></label>
       ${planButton('search-ex','Buscar',attrs+' aria-label="Buscar exercício '+(i+1)+' na biblioteca"')}
       ${r.tipo==='corrida'?'':planButton('replace-ex','Trocar',attrs+' aria-label="Trocar exercício '+(i+1)+'"')}
     </div>
@@ -507,6 +507,7 @@ function planHandleInput(event) {
   }
   const scope=el.dataset.planScope;if(!scope||!coachView||planBusy)return;
   const field=el.dataset.planField,value=el.type==='checkbox'?el.checked:el.value;
+  if(scope==='exercise'&&field==='e'&&event.type==='input'){planShowExerciseSuggestion(el,value);}
   if(scope==='filter'){planFilters[field]=value;const out=$('planLibraryResults');if(out)out.innerHTML=planLibraryCards();return;}
   if(!planState)return;
   if(scope==='pick-search'){planState.picker.query=value;$('planPickerResults').innerHTML=planPickerResults();return;}
@@ -548,6 +549,22 @@ function planHandleInput(event) {
   if(event.type==='change'&&(scope==='series'||(scope==='exercise'&&field==='e'))){const box=document.querySelector('[data-history-x="'+el.dataset.x+'"]');if(box){const wasOpen=!!box.querySelector('details[open]');box.innerHTML=planLastExecutionHTML(x);if(wasOpen&&box.querySelector('details'))box.querySelector('details').open=true;}}
   if(event.type==='change'&&(scope==='selection'||(scope==='exercise'&&field==='liga')||(scope==='routine'&&field==='tipo')))planRender();
 }
+
+function planShowExerciseSuggestion(input,query) {
+  const target=input.parentElement?.querySelector('[data-exercise-suggestion]');
+  if(!target)return;
+  const term=norm(query),match=term.length>=2?BANCO_EXER.find(item=>norm(item.n).includes(term)||norm(item.m).includes(term)):null;
+  target.hidden=!match;
+  target.innerHTML=match?'<button type="button" data-exercise-suggestion-pick data-name="'+esc(match.n)+'"><b>'+esc(match.n)+'</b><small>'+esc(match.m||'')+'</small></button>':'';
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-exercise-suggestion-pick]');
+  if(!button)return;
+  const input=button.closest('.simple-ex-name')?.querySelector('[data-plan-field="e"]');
+  if(!input)return;
+  input.value=button.dataset.name;
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+});
 window.addEventListener('beforeunload',()=>{if(planState)planSaveDraft();});
 document.addEventListener('click',async event=>{
   const b=event.target.closest('[data-plan]');if(!b||!coachView||planBusy)return;

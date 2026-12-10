@@ -911,28 +911,19 @@ function finishCloudSave(ok){if(!ok)cloudSaveFailed=true;cloudSavePending=Math.m
 
 async function savePartial(key,subKey,data){
   if(!isLoaded || !subKey) return false;
+  const isDelete = data === null;
+  const rpc = isDelete ? 'reis_delete_app_section' : 'reis_save_app_section';
+  const payload = isDelete ? {p_section:key,p_key:String(subKey)} : {p_section:key,p_key:String(subKey),p_payload:data};
   beginCloudSave();
   try{
-    const {error}=await supabaseClient.rpc('reis_save_app_section',{p_section:key,p_key:String(subKey),p_payload:data});
+    const {error}=await supabaseClient.rpc(rpc,payload);
     if(error) throw error;
     if(!D[key])D[key]={};
-    if(data===null)delete D[key][subKey]; else D[key][subKey]=data;
+    if(isDelete) delete D[key][subKey]; else D[key][subKey]=data;
     if(!D_cloudSnapshot[key])D_cloudSnapshot[key]={};
-    if(data===null)delete D_cloudSnapshot[key][subKey]; else D_cloudSnapshot[key][subKey]=JSON.parse(JSON.stringify(data));
+    if(isDelete) delete D_cloudSnapshot[key][subKey]; else D_cloudSnapshot[key][subKey]=JSON.parse(JSON.stringify(data));
     finishCloudSave(true);return true;
-  }catch(e){console.error('Erro ao salvar registro no Supabase',e);finishCloudSave(false);avisarFalhaAoSalvar();return false;}
-}
-
-async function savePartialDelete(key,subKey){
-  if(!isLoaded)return false;
-  beginCloudSave();
-  try{
-    const {error}=await supabaseClient.rpc('reis_delete_app_section',{p_section:key,p_key:String(subKey)});
-    if(error)throw error;
-    if(D[key])delete D[key][subKey];
-    if(D_cloudSnapshot[key])delete D_cloudSnapshot[key][subKey];
-    finishCloudSave(true);return true;
-  }catch(e){console.error('Erro ao excluir registro no Supabase',e);finishCloudSave(false);avisarFalhaAoSalvar();return false;}
+  }catch(e){console.error('Erro ao '+(isDelete?'excluir':'salvar')+' registro no Supabase',e);finishCloudSave(false);avisarFalhaAoSalvar();return false;}
 }
 
 async function salvarExclusaoAluno(u){
@@ -2051,7 +2042,7 @@ function abrirRpeInfo(){
   const modal = $('modalRpeInfo');
   modal.innerHTML = `
     <div class="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center">
+      <div class="exercise-picker-heading">
         <h3 style="color:var(--pri)">ℹ️ O que é o RPE?</h3>
         <button class="x" onclick="document.getElementById('modalRpeInfo').hidden=true">✕ Fechar</button>
       </div>
@@ -2761,10 +2752,11 @@ function abrirBuscaExercicios(exerIdx, isTemplate = false){
         <h3>🔍 Selecionar Exercício</h3>
         <button class="x" onclick="$('modalBuscaEx').hidden=true">✕ Fechar</button>
       </div>
-      <div style="margin-top:10px">
-        <button class="btn s t" id="btnAddExBib" style="width:100%; margin-bottom:10px" onclick="cadastrarExercicioDireto($('filtroExInput').value.trim())"></button>
+      <div class="exercise-picker-actions">
+        <button class="btn s g" id="btnAddExBib" onclick="cadastrarExercicioDireto($('filtroExInput').value.trim())"></button>
+        <button class="btn s t" id="btnAddCatalogEx" onclick="abrirCatalogoExercicios()">Acrescentar exercícios do catálogo</button>
       </div>
-      <input class="t" id="filtroExInput" placeholder="Digite para filtrar exercício..." autocomplete="off" aria-label="Filtrar exercícios" oninput="atualizarListaBusca()">
+      <label class="exercise-picker-search"><span>Buscar exercício</span><input class="t" id="filtroExInput" placeholder="Digite o nome ou grupo muscular" autocomplete="off" aria-label="Filtrar exercícios" oninput="atualizarListaBusca()"></label>
       <div class="muscle-chips-container">
         ${GRUPOS_EX.map(g => `<button class="muscle-chip" data-g="${g}" onclick="selecionarMusculoFiltro('${g}')">${g}</button>`).join('')}
       </div>
@@ -2782,13 +2774,23 @@ function atualizarListaBusca(){
   document.querySelectorAll('#modalBuscaEx .muscle-chip').forEach(b => b.classList.toggle('on', b.dataset.g === filtroMusculoAtual));
 
   const itens = BANCO_EXER.map((it, i) => ({it, i})).filter(({it}) =>
-    (filtroMusculoAtual === 'Todos' || it.m === filtroMusculoAtual) && (norm(it.n).includes(t) || norm(it.m).includes(t)));
+    (filtroMusculoAtual === 'Todos' || norm(it.m) === norm(filtroMusculoAtual)) && (norm(it.n).includes(t) || norm(it.m).includes(t)));
+  $('btnAddCatalogEx').hidden=Boolean(t);
 
   $('listaModalEx').innerHTML = itens.length ? itens.map(({it, i}) => `
     <div class="ex-item-card" onclick="selecionarExercicioModal(${i})">
       <b>${esc(it.n)}</b>
-      <div class="mu">Grupo: ${esc(it.m)}</div>
+      <div class="mu">${esc(it.m || 'Sem grupo muscular')}</div>
     </div>`).join('') : '<p class="mu" style="text-align:center; padding:20px;">Nenhum exercício encontrado. Clique no botão acima para adicioná-lo!</p>';
+}
+
+function abrirCatalogoExercicios(){
+  $('modalBuscaEx').hidden=true;
+  if(planState?.picker){planState.picker.query='';planState.picker.ids=[];planRender();return;}
+  const btn=document.querySelector('[data-plan="open-picker"]');
+  if(btn){btn.click();return;}
+  const lista=document.querySelector('[data-c="addEx"]');
+  if(lista){lista.click();}
 }
 
 function selecionarMusculoFiltro(musculo){
@@ -2913,7 +2915,7 @@ function sugCarga(u, ex){
   const inc = Math.max(1, Math.round(maxKg * 0.025 / 0.5) * 0.5);
   return {de:maxKg, para:maxKg + inc, inc, base:ws.map(s => s.kg || 0)};
 }
-function progHTML(u, r){ return planProgressionHTML(u,r); }
+
 async function aplicarProgressao(u, rid){
   const anterior = D.rotinas[u] ? JSON.parse(JSON.stringify(D.rotinas[u])) : null;
   const rt = rts(u).map(r => String(r.id) !== String(rid) ? r : {...r, ex:(r.ex || []).map(x => {
@@ -3845,7 +3847,7 @@ function htmlPerfilTreinos(u, R){
         <span class="mu">▼</span>
       </summary>
       <p class="mu">${r.inicio ? "Início: "+esc(r.inicio)+" · " : ""}${r.fim ? "Fim: "+esc(r.fim)+" · " : ""}${r.revisao ? "Revisão: "+esc(r.revisao)+(r.revisao<=hoje()?" (revisar)":"") : ""}${r.semanas?.length>1 ? " · "+r.semanas.length+" semanas" : ""}</p>
-      ${planModelUpdateHTML(u,r)}${progHTML(u, r)}
+      ${planModelUpdateHTML(u,r)}${planProgressionHTML(u, r)}
       ${htmlComparacaoTreinos(u,r)}
       <div style="margin-top:10px">
         <button class="btn s g" data-c="editR" data-id="${esc(r.id)}">Editar</button>

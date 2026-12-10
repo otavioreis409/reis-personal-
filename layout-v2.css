@@ -696,6 +696,169 @@ body.is-coach .plan-filtered,body.is-coach .plan-recipient-empty:not(.is-visible
 body.is-coach .plan-recipient-list{max-height:50vh;overflow:auto;margin-block:16px}
 @media(max-width:600px){body.is-coach .planner-header,body.is-coach .simple-heading{align-items:start;flex-wrap:wrap}body.is-coach .simple-series-row{gap:6px}body.is-coach .simple-save,body.is-coach .plan-savebar{padding:12px;margin-inline:-8px}body.is-coach .plan-savebar .planner-actions,body.is-coach .simple-save .planner-actions{width:100%}body.is-coach .plan-savebar .btn,body.is-coach .simple-save .btn{flex:1}body.is-coach .library-tabs{width:100%}}
 
+/* ===== PLANNER: Empty States ===== */
+body.is-coach .simple-empty,
+body.is-coach .plan-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  background: var(--bg2);
+  border: 1px dashed var(--ln);
+  border-radius: 14px;
+  margin: 24px 0;
+}
+body.is-coach .simple-empty svg,
+body.is-coach .plan-empty svg {
+  width: 64px;
+  height: 64px;
+  color: var(--mu);
+  margin-bottom: 16px;
+  opacity: 0.6;
+}
+body.is-coach .simple-empty h3,
+body.is-coach .plan-empty h3 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+  color: var(--tx);
+}
+body.is-coach .simple-empty p,
+body.is-coach .plan-empty p {
+  margin: 0 0 20px;
+  color: var(--mu);
+  font-size: 0.9rem;
+  max-width: 280px;
+}
+body.is-coach .simple-empty .planner-actions,
+body.is-coach .plan-empty .planner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+/* ===== PLANNER: Toast/Status Bar ===== */
+body.is-coach .plan-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-100px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15), 0 2px 6px rgba(0,0,0,0.1);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s;
+}
+body.is-coach .plan-toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+body.is-coach .plan-toast.saving { background: #153c4a; color: #fff; border: 1px solid var(--pri); }
+body.is-coach .plan-toast.saved { background: #0a4d2e; color: #fff; border: 1px solid var(--ok); }
+body.is-coach .plan-toast.error { background: #5c1a1a; color: #fff; border: 1px solid var(--danger); }
+body.is-coach .plan-toast .toast-icon { font-size: 1.1rem; flex-shrink: 0; }
+body.is-coach .plan-toast .toast-text { flex: 1; }
+body.is-coach .plan-toast .toast-dismiss { background: none; border: none; color: inherit; opacity: 0.7; cursor: pointer; padding: 4px; font-size: 1.2rem; line-height: 1; }
+
+/* ===== PLANNER: Series Presets ===== */
+body.is-coach .preset-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  background: var(--bg2);
+  border: 1px solid var(--ln);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  min-width: 220px;
+  padding: 8px;
+  display: none;
+}
+body.is-coach .preset-menu.open { display: block; }
+body.is-coach .preset-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+body.is-coach .preset-item:hover { background: var(--bg); }
+body.is-coach .preset-icon { width: 32px; height: 32px; color: var(--pri); flex-shrink: 0; }
+body.is-coach .preset-info { flex: 1; min-width: 0; }
+body.is-coach .preset-name { font-weight: 600; font-size: 0.88rem; color: var(--tx); }
+body.is-coach .preset-desc { font-size: 0.75rem; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== PLANNER: Volume Panel (Muscle Groups) ===== */
+body.is-coach .volume-panel {
+  position: sticky;
+  top: 100px;
+  background: var(--bg2);
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  padding: 16px;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+}
+body.is-coach .volume-panel summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+body.is-coach .volume-panel summary::-webkit-details-marker { display: none; }
+body.is-coach .volume-panel[open] summary::before { content: '▼'; font-size: 0.7rem; transition: transform 0.2s; }
+body.is-coach .volume-panel:not([open]) summary::before { content: '▶'; font-size: 0.7rem; }
+body.is-coach .volume-group { margin-bottom: 12px; }
+body.is-coach .volume-group:last-child { margin-bottom: 0; }
+body.is-coach .volume-group-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+body.is-coach .volume-group-name { font-size: 0.85rem; font-weight: 500; color: var(--tx); text-transform: capitalize; }
+body.is-coach .volume-group-count { font-size: 0.75rem; color: var(--mu); background: var(--bg); padding: 2px 8px; border-radius: 999px; }
+body.is-coach .volume-bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+body.is-coach .volume-bar-fill { height: 100%; background: linear-gradient(90deg, var(--pri), #e6b800); border-radius: 3px; transition: width 0.3s ease; }
+body.is-coach .volume-empty { text-align: center; padding: 24px; color: var(--mu); font-size: 0.85rem; }
+
+/* ===== PLANNER: Simple Editor Layout ===== */
+body.is-coach .planner-simple {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100vh;
+  gap: 0;
+}
+body.is-coach .simple-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--ln); padding: 16px 0; }
+body.is-coach .simple-exercises { padding-bottom: 120px; }
+body.is-coach .simple-footer { position: sticky; bottom: 0; z-index: 10; background: var(--bg); border-top: 1px solid var(--ln); padding: 16px 0; }
+
+/* ===== PLANNER: Exercise Card (Simple) ===== */
+body.is-coach .simple-ex { padding-block: 20px; border-bottom: 1px solid var(--ln); }
+body.is-coach .simple-ex-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+body.is-coach .ex-identity { display: flex; align-items: baseline; gap: 10px; flex: 1; min-width: 200px; }
+body.is-coach .ex-number { font-size: 1.25rem; font-weight: 700; color: var(--pri); line-height: 1; min-width: 28px; text-align: right; }
+body.is-coach .ex-name { flex: 1; min-width: 160px; }
+body.is-coach .ex-primary-actions { display: flex; gap: 8px; flex-shrink: 0; }
+body.is-coach .ex-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 0.78rem; }
+body.is-coach .ex-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; background: var(--bg); border: 1px solid var(--ln); border-radius: 6px; color: var(--mu); }
+body.is-coach .ex-badge.primary { background: var(--pri); border-color: var(--pri); color: var(--on-pri); font-weight: 600; }
+body.is-coach .simple-series-head { display: grid; grid-template-columns: 32px repeat(3, 1fr) 44px; gap: 12px; align-items: center; margin-bottom: 8px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mu); }
+body.is-coach .simple-series-row { display: grid; grid-template-columns: 32px repeat(3, 1fr) 44px; gap: 12px; align-items: end; margin-block: 8px; }
+body.is-coach .simple-series-number { font-size: 0.8rem; font-weight: 600; color: var(--tx); text-align: right; }
+body.is-coach .simple-series-actions { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ln); }
+
+/* Responsive */
+@media (max-width: 600px) {
+  body.is-coach .simple-ex-header { align-items: start; }
+  body.is-coach .ex-primary-actions { width: 100%; justify-content: flex-end; }
+  body.is-coach .simple-series-head, body.is-coach .simple-series-row { grid-template-columns: 28px repeat(3, 1fr) 40px; gap: 8px; }
+  body.is-coach .plan-toast { left: 12px; right: 12px; transform: translateX(0) translateY(-100px); }
+  body.is-coach .plan-toast.show { transform: translateX(0) translateY(0); }
+}
+
 body.is-coach #app .coach-sidebar { background:#153c4a; }
 body.is-coach #app .coach-sidebar > [data-coach-tab]:not(.on), body.is-coach #app .coach-sidebar :is(.coach-sidebar-label,.coach-nav-divider,.coach-sidebar-foot) { color:#e4edef; }
 body.is-coach #app .coach-profile > .coach-nav-tabs button { flex:1 0 auto; white-space:normal; }
