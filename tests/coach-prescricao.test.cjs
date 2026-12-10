@@ -1,0 +1,27 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const appPath = path.join(__dirname, '..', 'app.js');
+const appContent = fs.readFileSync(appPath, 'utf8');
+
+test('renderPrescricao function exists', () => {
+  assert.ok(appContent.includes('function renderPrescricao'), 'renderPrescricao function not found');
+});
+
+test('renderPrescricao includes rascunho badge logic', () => {
+  assert.ok(appContent.includes('edTpl || ed') && appContent.includes('Rascunho ativo'), 'Rascunho badge logic not found in renderPrescricao');
+});
+
+test('renderPrescricao calls planLibraryHTML', () => {
+  assert.ok(appContent.includes('planLibraryHTML()'), 'planLibraryHTML call not found in renderPrescricao');
+});
+
+test('coachTab prescricao block calls renderPrescricao', () => {
+  assert.ok(appContent.includes('h += renderPrescricao()'), 'renderPrescricao call not found in coach view');
+});
+
+test('atualizarTemplatesBusca called for prescricao tab', () => {
+  assert.ok(appContent.includes("coachTab === 'prescricao' && !edTpl && !open") && appContent.includes('atualizarTemplatesBusca()'), 'atualizarTemplatesBusca condition not updated for prescricao tab');
+});
