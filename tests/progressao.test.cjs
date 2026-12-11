@@ -2,7 +2,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const vm=require('node:vm');const fs=require('node:fs');const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
 function env(){const c=vm.createContext({console,Date,JSON,Number,String,Math,Set});vm.runInContext(source.slice(source.indexOf('function faixaReps('),source.indexOf('function registrosEvolucao(')),c);return code=>JSON.parse(vm.runInContext('JSON.stringify('+code+')',c));}
-const sessao=(reps,kg=60)=>({d:'2026-12-01',ex:[{e:'Supino',s:reps.map(rf=>({kg,rf:String(rf),done:true}))}]});
+const sessao=(reps,kg=60,d='2026-12-01')=>({d,ex:[{e:'Supino',s:reps.map(rf=>({kg,rf:String(rf),done:true}))}]});
 test('bateu o topo em todas as series soma 2,5 kg por serie',()=>{
   const r=env()(`sugerirCarga({e:'Supino',s:[{r:'8-12'},{r:'8-12'},{r:'8-12'}]},[${JSON.stringify(sessao([12,12,12]))}])`);
   assert.deepEqual(r.carga,[62.5,62.5,62.5]);assert.match(r.motivo,/\+2,5 kg/);assert.match(r.motivo,/bateu 12 reps em 3 séries/);
@@ -36,7 +36,25 @@ test('repeticoes nao numericas nao mexem na carga',()=>{
   assert.equal(env()(`sugerirCarga({e:'Prancha',s:[{r:'30s'}]},[{d:'2026-12-01',ex:[{e:'Prancha',s:[{kg:5,rf:'30',done:true}]}]}])`),null);
 });
 test('a sessao mais recente vence a ordem do historico',()=>{
-  const antiga=JSON.stringify(sessao([12,12,12],40));const nova=JSON.stringify(sessao([12,12,12],60));
-  const r=env()(`sugerirCarga({e:'Supino',s:[{r:'8-12'}]},[${antiga},${nova}])`);
+  const antiga=JSON.stringify(sessao([12,12,12],40,'2026-11-01'));const nova=JSON.stringify(sessao([12,12,12],60,'2026-12-01'));
+  const r=env()(`sugerirCarga({e:'Supino',s:[{r:'8-12'}]},[${nova},${antiga}])`);
+  assert.equal(r.carga[0],62.5);
+});
+test('mesmo dia sem ini vence a primeira sessao do array',()=>{
+  const nova=JSON.stringify(sessao([12],60)),antiga=JSON.stringify(sessao([12],40));
+  const r=env()(`sugerirCarga({e:'Supino',s:[{r:'8-12'}]},[${nova},${antiga}])`);
+  assert.equal(r.carga[0],62.5);
+});
+test('carga zero nao vira base nem recebe incremento',()=>{
+  const r=env()(`sugerirCarga({e:'Supino',s:[{r:'8-12'}]},[${JSON.stringify(sessao([12],0))}])`);
+  assert.deepEqual(r.carga,[null]);assert.ok(r.motivo);
+});
+test('faixa invertida nao e aceita',()=>{
+  assert.equal(env()(`faixaReps('12-8')`),null);
+});
+test('sessao de corrida mais recente nao vence a musculacao',()=>{
+  const corrida=JSON.stringify({d:'2026-12-02',tipo:'corrida',ex:[{e:'Supino',s:[{kg:80,rf:'12',done:true}]}]});
+  const forca=JSON.stringify({d:'2026-12-01',tipo:'musculacao',ex:[{e:'Supino',s:[{kg:60,rf:'12',done:true}]}]});
+  const r=env()(`sugerirCarga({e:'Supino',s:[{r:'8-12'}]},[${corrida},${forca}])`);
   assert.equal(r.carga[0],62.5);
 });
