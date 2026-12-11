@@ -4,7 +4,7 @@
   "description": "App personal trainer - Reis Personal",
   "type": "module",
   "scripts": {
-    "test": "node tests/training-planner.test.cjs && node tests/student-progress.test.cjs && node tests/share-image.test.cjs && node tests/catalogo-5-dias.test.cjs",
+    "test": "node tests/training-planner.test.cjs && node tests/student-progress.test.cjs && node tests/share-image.test.cjs && node tests/catalogo-5-dias.test.cjs && node tests/progressao.test.cjs",
     "test:watch": "node --watch tests/training-planner.test.cjs",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",

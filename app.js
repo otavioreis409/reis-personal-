@@ -1973,6 +1973,30 @@ function calcularRmEfetivo(kg, reps, rpeStr) {
   return repsEfetivas <= 1 ? kg : kg * (1 + repsEfetivas / 30);
 }
 
+function faixaReps(r){
+  const m=String(r??'').match(/^\s*(\d+)\s*(?:-\s*(\d+))?\s*$/);
+  return m?{min:Number(m[1]),max:Number(m[2]||m[1])}:null;
+}
+// shortcut: incremento fixo de 2,5 kg, calibrar por equipamento quando houver o campo no catálogo
+function sugerirCarga(ex,historico,incremento=2.5){
+  const alvos=(ex?.s||[]).map(s=>faixaReps(s.r));
+  if(!alvos.length||alvos.some(a=>!a))return null;
+  const base=(historico||[]).map((w,i)=>({w,i,x:(w?.ex||[]).find(x=>String(x.e)===String(ex.e))}))
+    .filter(({x})=>x)
+    .sort((a,b)=>String(b.w.d||'').localeCompare(String(a.w.d||''))||Number(b.w.ini||0)-Number(a.w.ini||0)||b.i-a.i)[0]?.x;
+  if(!base)return null;
+  const contam=(base.s||[]).map((s,i)=>({s,i})).filter(({s,i})=>i<alvos.length&&s.t!=='A'&&(s.done===true||Number(s.rf)>0));
+  if(!contam.length)return null;
+  const bateuTudo=contam.every(({s,i})=>Number(s.rf)>=alvos[i].max);
+  const abaixo=contam.some(({s,i})=>Number(s.rf)<alvos[i].min);
+  const carga=alvos.map(()=>null);
+  contam.forEach(({s,i})=>{const kg=Number(s.kg);carga[i]=s.kg!=null&&s.kg!==''&&Number.isFinite(kg)?kg+(bateuTudo?incremento:0):null;});
+  const alvo=alvos[contam[0].i].max,n=contam.length;
+  const motivo=bateuTudo?`+${String(incremento).replace('.',',')} kg · bateu ${alvo} reps em ${n} série${n>1?'s':''}`
+    :abaixo?'Abaixo do mínimo · mantém a carga; revisar com o treinador'
+    :`Dentro da faixa · tente ${alvo} reps para subir`;
+  return {carga,motivo};
+}
 function registrosEvolucao(historico,nome){
   return historico.filter(w=>w.tipo!=='corrida').map(w=>({w,series:(w.ex||[]).filter(x=>norm(x.e)===norm(nome)).flatMap(x=>(x.s||[]).filter(st=>st.done===true||(st.rf!=null&&String(st.rf).trim()!==''&&String(st.rf)!=='0')).map(st=>({...st,nota:x.nota||''})))})).filter(item=>item.series.length).sort((a,b)=>String(b.w.d).localeCompare(String(a.w.d))||Number(b.w.ini||0)-Number(a.w.ini||0));
 }
