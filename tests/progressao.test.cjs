@@ -72,3 +72,11 @@ test('start nunca sobrescreve a carga prescrita pelo treinador',()=>{
   const c=envStart();vm.runInContext(`start({id:1,n:'A',ex:[{e:'Supino',s:[{kg:40,r:'8-12'}]}]})`,c);
   assert.equal(c.W.ex[0].s[0].kg,40);
 });
+test('cartao do exercicio mostra o motivo da sugestao',()=>{
+  const c=vm.createContext({console,Date,JSON,Number,String,Math,Set,
+    W:{ex:[{e:'Supino',s:[{kg:62.5,r:'8-12'}],sugestao:'+2,5 kg · bateu 12 reps nas 3 séries'}]},
+    descansoDe:v=>Number(v)||90,antSeriesDe:()=>[],esc:s=>String(s),planStudentExtras:()=>'',serieRowHTML:()=>'',notasHTML:()=>''});
+  vm.runInContext(source.slice(source.indexOf('function exercicioHTML('),source.indexOf('function blocoHTML(')),c);
+  const html=vm.runInContext('exercicioHTML(0)',c);
+  assert.match(html,/\+2,5 kg/);assert.doesNotMatch(html,/baseadas no último treino/);
+});

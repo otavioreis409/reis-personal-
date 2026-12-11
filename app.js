@@ -2650,7 +2650,7 @@ function exercicioHTML(xi){
           <h3 onclick="abrirHistoricoExercicio('${esc(x.e)}')">${esc(x.e)}</h3>
           ${x.v ? '<a class="vd" href="'+esc(x.v)+'" target="_blank" rel="noopener">▶ Vídeo</a>' : ''}
         </div>
-        <div class="mu" style="margin-top:2px">⏱️ ${descansoSeg > 0 ? 'Descanso sugerido: <b>' + descansoSeg + 's</b> após cada série' : '<b>Sem descanso</b> entre as séries'} (💡 Carga e repetições sugeridas baseadas no último treino)</div>
+        <div class="mu" style="margin-top:2px">⏱️ ${descansoSeg > 0 ? 'Descanso sugerido: <b>' + descansoSeg + 's</b> após cada série' : '<b>Sem descanso</b> entre as séries'} (💡 ${esc(x.sugestao || 'Carga e repetições sugeridas baseadas no último treino')})</div>
         ${planStudentExtras(x,xi)}
         <div class="sets">`;
   (x.s || []).forEach((s, si) => { h += serieRowHTML(xi, si, descansoSeg, antS); });
