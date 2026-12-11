@@ -2,6 +2,13 @@
 
 Registro do **porquê** das escolhas. Mais recente no topo.
 
+## 2026-12-10 — Limpeza dos codemods e debug da raiz
+
+- **Contexto:** a raiz acumulou 26 scripts de uso único de uma execução de codemods já aplicados (`fix*`, `add_mock_mode*`, `remove_dead_code*`, `find_context`, `fix_view.js`) e arquivos de saída de debug (`debug.txt`, `debug_match.txt`, `debug_slice.txt`, `result.txt`). A lista do plano tinha 36 nomes: os 26 acima estavam rastreados no git e foram apagados; os outros 10 (`fix-delete-template`, `fix-exercise-search`, `fix-exercise-search2/3/4`, `fix-prescricao-tab`, `fix-quotes-final`, `fix-quotes-proper`, `fix-search-debug`, `fix-syntax-quote`) nunca foram rastreados e existem apenas na cópia principal do repositório, fora desta worktree — não foram tocados.
+- **Decisão:** apagar os 26 arquivos presentes na raiz e ignorar a recorrência com `/*.cjs` no `.gitignore` (junto de "Temp files"). O que está em uso (`catalogo-treinos.js`, `importador-exercicios.js`, `treino-publico.html`, `sw.js`) foi mantido.
+- **Consequências:** nenhum arquivo do app era carregado da lista — o scan em `index.html`, `sw.js`, `vercel.json`, `package.json`, `e2e/` e `tests/` só encontrou `"test:e2e:debug"`, que é nome de script do Playwright e não arquivo. `npm test` (48/48) e `node --check app.js` continuam passando. `tests/*.cjs` segue rastreado: a regra `/*.cjs` só vale para a raiz. Os 10 não rastreados permanecem na cópia principal até uma limpeza fora da worktree.
+- **Alternativas descartadas:** mover os scripts para `scripts/` (continuariam versionados sem uso, e a pasta já não abriga ferramentas de execução única); guardar como histórico em `docs/` (o histórico do git já recupera os 26 rastreados).
+
 ## 2026-12-10 — Tela do treinador: menos ruído, sidebar no fluxo, montagem complexa desenhada
 
 - **Contexto:** o painel "Precisa de atenção" ficava sempre vazio (mensagens e avaliações não são usadas no dia a dia) e ocupava o topo da aba Equipe; a sidebar era `sticky` com `top:16px` enquanto o cabeçalho também é `sticky` (~130px), então subia por baixo dele e cortava o próprio menu; a montagem complexa (`planAdvancedEditorHTML` → `planExerciseHTML`) nunca recebeu CSS — `.plan-ex`, `.plan-ex-summary`, `.plan-ex-main`, `.plan-series-row` não tinham nenhuma regra e a tela aparecia como HTML cru.

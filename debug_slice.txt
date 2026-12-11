@@ -1,1 +1,0 @@
-"function viewA() {\r\n  view();\r\n  inicializarNotificacoes();\r\n renderChatAluno();\r\n renderRankingAluno();\r\n const R=[...rts(me)];\r\n const hojeIso = hoj"

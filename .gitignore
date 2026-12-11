@@ -44,6 +44,9 @@ yarn-error.log*
 *.tmp
 *.temp
 
+# Codemods de uma execução (não entram no repo)
+/*.cjs
+
 # Superpowers workspace (per-plan artifacts, ledger survives compaction)
 .superpowers/sdd/
 
