@@ -2,6 +2,13 @@
 
 Registro do **porquê** das escolhas. Mais recente no topo.
 
+## 2026-12-10 — Motor de progressão de carga
+
+- **Contexto:** `start()` copiava o `kg` da série de mesmo índice da última sessão para sempre, mesmo quando o aluno batia o topo da faixa — a legenda do treino já prometia "carga sugerida", mas não existia regra. Pior, o laço pegava o primeiro treino do histórico com aquele exercício, sem ordenar por data, e podia copiar a carga de meses atrás.
+- **Decisão:** regra de double progression em `sugerirCarga(ex, historico, incremento = 2.5)`: escolher a sessão de maior `d` (empate pelo maior `ini`), contar só séries registradas e não-aquecimento, e decidir por série — todas no topo da faixa → `kg + 2,5 kg`; alguma abaixo do mínimo → mantém a carga e manda revisar com o treinador; o resto → mantém e pede o topo. O prefill só entra quando `s.kg` está vazio/zero, então a carga prescrita pelo treinador nunca é sobrescrita, e o motivo aparece no cartão do exercício via `x.sugestao`. Sem deload e sem regra especial por exercício.
+- **Consequências:** sugestão por exercício sem campo novo na ficha e sem migration; `x.sugestao` é campo só de exibição; sem histórico, faixa de repetições não numérica ou exercício só com aquecimento não sugerem nada. O incremento fixo de 2,5 kg (atalho marcado no código) ignora equipamentos com passo diferente.
+- **Alternativas descartadas:** regra configurável por exercício (linear, Greyskull, triset — UI e casos sem uso que a justifiquem); deload automático (é decisão de treinador, não de regra); sugestão só no editor do treinador (renderia de mês em mês, enquanto o treino entrega valor a cada sessão); incremento por equipamento (dependeria de campo novo no catálogo).
+
 ## 2026-12-10 — Limpeza dos codemods e debug da raiz
 
 - **Contexto:** a raiz acumulou 26 scripts de uso único de uma execução de codemods já aplicados (`fix*`, `add_mock_mode*`, `remove_dead_code*`, `find_context`, `fix_view.js`) e arquivos de saída de debug (`debug.txt`, `debug_match.txt`, `debug_slice.txt`, `result.txt`). A lista do plano tinha 36 nomes: os 26 acima estavam rastreados no git e foram apagados; os outros 10 (`fix-delete-template`, `fix-exercise-search`, `fix-exercise-search2/3/4`, `fix-prescricao-tab`, `fix-quotes-final`, `fix-quotes-proper`, `fix-search-debug`, `fix-syntax-quote`) nunca foram rastreados e existem apenas na cópia principal do repositório, fora desta worktree — não foram tocados.

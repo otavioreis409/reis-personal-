@@ -80,7 +80,7 @@
 ```bash
 npm run dev          # Serve local (http://localhost:3000)
 npm run serve        # Alias para dev
-npm test             # Unit tests (29/29 esperados)
+npm test             # Unit tests (48/48 esperados)
 npm run test:e2e     # Playwright E2E
 npm run lint:css     # Stylelint
 npm run clean        # Limpa artifacts

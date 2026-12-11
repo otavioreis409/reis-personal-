@@ -19,6 +19,8 @@
 
 ## Concluídas
 
+- [x] **Motor de progressão + limpeza dos codemods**: `start()` deixou de copiar a carga da última sessão para sempre e passou a sugerir a próxima carga por double progression (`sugerirCarga`/`faixaReps`: +2,5 kg quando todas as séries batem o topo da faixa, mantém quando alguma fica abaixo do mínimo, e escolhe a sessão mais recente por data em vez da primeira do histórico), com prefill só quando a carga está vazia e o motivo exibido no cartão do exercício. Suíte 48/48; commits `63390d7`, `5a01da7`, `2f02213`, `cccf157`, `182d085`.
+
 - [x] Ajustar a tela do treinador: remover o painel "Precisa de atenção" da aba Equipe, deixar a sidebar rolar com a página (sem cortar o menu sob o cabeçalho) e desenhar a montagem complexa com o mesmo cartão de exercício do editor simples.
 - [x] Corrigir estouro de pilha ao entrar como aluno: `viewA()` não chama mais `view()` recursivamente; `view()` já aplica o tema antes de renderizar.
 - [x] Corrigir o tema misto do aluno: escopar ao treinador os tokens claros que estavam globais e substituíam a paleta escura do aluno.
