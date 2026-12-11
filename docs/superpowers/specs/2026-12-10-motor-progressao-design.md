@@ -116,8 +116,8 @@ E2E: reaproveita `e2e/workout.spec.js`; nenhum cenário novo obrigatório.
 
 ## 8. Approval
 
-**Status:** DRAFT
+**Status:** APROVADA
 
-**Aprovado por:** _______________ **Data:** _______________
+**Aprovado por:** Otávio (sessão OpenCode) **Data:** 2026-12-10
 
-**Commit da spec:** _______________
+**Commit da spec:** 545c82f
