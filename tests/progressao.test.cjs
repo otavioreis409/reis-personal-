@@ -58,3 +58,17 @@ test('sessao de corrida mais recente nao vence a musculacao',()=>{
   const r=env()(`sugerirCarga({e:'Supino',s:[{r:'8-12'}]},[${corrida},${forca}])`);
   assert.equal(r.carga[0],62.5);
 });
+function envStart(){const c=vm.createContext({console,Date,JSON,Number,String,Math,Set,me:'a',
+  hist:()=>[{d:'2026-12-01',ex:[{e:'Supino',s:[{kg:60,rf:'12',done:true}]}]}],hoje:()=>'2026-12-10',
+  saveActiveWorkout(){},iniciarCronometro(){},renderW(){},W:null});
+  vm.runInContext(source.slice(source.indexOf('function faixaReps('),source.indexOf('function registrosEvolucao(')),c);
+  vm.runInContext(source.slice(source.indexOf('function start('),source.indexOf('function abrirRpeInfo(')),c);
+  return c;}
+test('start preenche a carga sugerida quando a serie nao tem carga',()=>{
+  const c=envStart();vm.runInContext(`start({id:1,n:'A',ex:[{e:'Supino',s:[{kg:0,r:'8-12'}]}]})`,c);
+  assert.equal(c.W.ex[0].s[0].kg,62.5);assert.match(c.W.ex[0].sugestao,/\+2,5 kg/);
+});
+test('start nunca sobrescreve a carga prescrita pelo treinador',()=>{
+  const c=envStart();vm.runInContext(`start({id:1,n:'A',ex:[{e:'Supino',s:[{kg:40,r:'8-12'}]}]})`,c);
+  assert.equal(c.W.ex[0].s[0].kg,40);
+});

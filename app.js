@@ -2168,28 +2168,19 @@ function start(r, readinessData){
   const hList = hist(me);
   W.ex.forEach(x=>{
     if(x.s){
-      let ultimaSerieHistorico = null;
-      for(let ant of hList){
-        if(ant.ex){
-          let achado = ant.ex.find(e => e.e === x.e);
-          if(achado && achado.s && achado.s.length > 0){
-            ultimaSerieHistorico = achado.s;
-            break;
-          }
-        }
-      }
-
-      x.s.forEach((s, si)=>{
+      delete x.sugestao;
+      x.s.forEach(s=>{
         if(s.rf === undefined) s.rf = '';
         if(s.rpef === undefined) s.rpef = '';
-
-        if(ultimaSerieHistorico && ultimaSerieHistorico[si]){
-          const serieAntiga = ultimaSerieHistorico[si];
-          if(s.kg === 0 || s.kg === undefined){
-            s.kg = serieAntiga.kg !== undefined ? serieAntiga.kg : 0;
-          }
-        }
       });
+      const sug = sugerirCarga(x, hList);
+      if(sug){
+        x.sugestao = sug.motivo;
+        sug.carga.forEach((kg, i)=>{
+          const s = x.s[i];
+          if(kg != null && (s.kg == null || s.kg === 0 || s.kg === '')) s.kg = kg;
+        });
+      }
     }
   });
 
