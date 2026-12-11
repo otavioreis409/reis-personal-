@@ -80,3 +80,27 @@ test('cartao do exercicio mostra o motivo da sugestao',()=>{
   const html=vm.runInContext('exercicioHTML(0)',c);
   assert.match(html,/\+2,5 kg/);assert.doesNotMatch(html,/baseadas no último treino/);
 });
+test('piramide preserva a carga de cada faixa ao subir',()=>{
+  const h=JSON.stringify({d:'2026-12-01',ex:[{e:'Supino',s:[{kg:40,rf:'12',done:true},{kg:42.5,rf:'10',done:true},{kg:45,rf:'8',done:true},{kg:47.5,rf:'6',done:true}]}]});
+  const r=env()(`sugerirCarga({e:'Supino',s:[{r:'12'},{r:'10'},{r:'8'},{r:'6'}]},[${h}])`);
+  assert.deepEqual(r.carga,[42.5,45,47.5,50]);assert.match(r.motivo,/topo da faixa em 4 séries/);
+});
+test('progressao do treinador impede a sugestao automatica',()=>{
+  assert.equal(env()(`sugerirCarga({e:'Supino',progressao:{enabled:true},s:[{r:'8-12'}]},[${JSON.stringify(sessao([12]))}])`),null);
+});
+test('start com carga prescrita nao grava motivo',()=>{
+  const c=envStart();vm.runInContext(`start({id:1,n:'A',ex:[{e:'Supino',s:[{kg:40,r:'8-12'}]}]})`,c);
+  assert.equal(c.W.ex[0].s[0].kg,40);assert.equal(c.W.ex[0].sugestao,undefined);
+});
+test('start sem carga aplicavel nao grava motivo',()=>{
+  const c=envStart();c.hist=()=>[{d:'2026-12-01',ex:[{e:'Supino',s:[{kg:0,rf:'12',done:true}]}]}];
+  vm.runInContext(`start({id:1,n:'A',ex:[{e:'Supino',s:[{kg:0,r:'8-12'}]}]})`,c);
+  assert.equal(c.W.ex[0].s[0].kg,0);assert.equal(c.W.ex[0].sugestao,undefined);
+});
+test('antSeriesDe usa a sessao mais recente, nao a primeira do historico',()=>{
+  const c=vm.createContext({console,Date,JSON,Number,String,Math,Set,me:'a',
+    hist:()=>[{d:'2026-11-01',ex:[{e:'Supino',s:[{kg:40,rf:'12'}]}]},{d:'2026-12-01',ex:[{e:'Supino',s:[{kg:60,rf:'12'}]}]}]});
+  vm.runInContext(source.slice(source.indexOf('function antSeriesDe('),source.indexOf('function gerarHistoricoExercicioBottomSheet(')),c);
+  const s=JSON.parse(vm.runInContext('JSON.stringify(antSeriesDe("Supino"))',c));
+  assert.equal(s[0].kg,60);
+});

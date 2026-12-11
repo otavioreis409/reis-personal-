@@ -1979,6 +1979,8 @@ function faixaReps(r){
 }
 // shortcut: incremento fixo de 2,5 kg, calibrar por equipamento quando houver o campo no catálogo
 function sugerirCarga(ex,historico,incremento=2.5){
+  // progressao do treinador tem precedencia
+  if(ex?.progressao?.enabled)return null;
   const alvos=(ex?.s||[]).map(s=>faixaReps(s.r));
   if(!alvos.length||alvos.some(a=>!a))return null;
   const base=(historico||[]).filter(w=>w?.tipo!=='corrida').map(w=>({w,x:(w?.ex||[]).find(x=>String(x.e)===String(ex.e))}))
@@ -1992,7 +1994,9 @@ function sugerirCarga(ex,historico,incremento=2.5){
   const carga=alvos.map(()=>null);
   contam.forEach(({s,i})=>{const kg=Number(s.kg);carga[i]=Number.isFinite(kg)&&kg>0?kg+(bateuTudo?incremento:0):null;});
   const alvo=alvos[contam[0].i].max,n=contam.length;
-  const motivo=bateuTudo?`+${String(incremento).replace('.',',')} kg · bateu ${alvo} reps em ${n} série${n>1?'s':''}`
+  const topos=contam.map(({i})=>alvos[i].max);
+  const motivo=bateuTudo?(topos.every(t=>t===topos[0])?`+${String(incremento).replace('.',',')} kg · bateu ${alvo} reps em ${n} série${n>1?'s':''}`
+    :`+${String(incremento).replace('.',',')} kg · bateu o topo da faixa em ${n} série${n>1?'s':''}`)
     :abaixo?'Abaixo do mínimo · mantém a carga; revisar com o treinador'
     :`Dentro da faixa · tente ${alvo} reps para subir`;
   return {carga,motivo};
@@ -2175,11 +2179,12 @@ function start(r, readinessData){
       });
       const sug = sugerirCarga(x, hList);
       if(sug){
-        x.sugestao = sug.motivo;
+        let aplicou = false;
         sug.carga.forEach((kg, i)=>{
           const s = x.s[i];
-          if(kg != null && (s.kg == null || s.kg === 0 || s.kg === '')) s.kg = kg;
+          if(kg != null && (s.kg == null || s.kg === 0 || s.kg === '')) { s.kg = kg; aplicou = true; }
         });
+        if(aplicou) x.sugestao = sug.motivo;
       }
     }
   });
@@ -2505,7 +2510,7 @@ async function enviarShare(){
 function compartilharPorIdx(idx){ abrirCompartilhar(hist(me)[idx]); }
 
 function antSeriesDe(nome){
-  const antEx = hist(me).find(a => a.ex && a.ex.some(e => e.e === nome && e.s && e.s.length));
+  const antEx = hist(me).slice().sort((a,b)=>String(b.d||'').localeCompare(String(a.d||''))||(Number(b.ini)||0)-(Number(a.ini)||0)).find(a => a.ex && a.ex.some(e => e.e === nome && e.s && e.s.length));
   return antEx ? antEx.ex.find(e => e.e === nome && e.s && e.s.length).s : [];
 }
 

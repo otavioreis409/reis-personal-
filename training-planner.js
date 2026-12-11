@@ -710,6 +710,7 @@ function planHandleInput(event) {
     x.e=a?.e||original.e;x.v=a?linkDaBiblioteca(a.e):original.v;x.s=planClone(original.s);
     x.s.forEach(st=>{st.kg=a?planNum(a.kg):st.kg;st.rf='';st.rpef='';st.done=false;});
     if(a){x.originalExercicio=original.e;x.alternativaIndex=Number(el.value);}else{delete x.originalExercicio;delete x.alternativaIndex;}
+    delete x.sugestao;
     saveActiveWorkout();renderW();return;
   }
   const scope=el.dataset.planScope;if(!scope||!coachView||planBusy)return;
