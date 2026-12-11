@@ -57,14 +57,14 @@ Função pura em `app.js`, ao lado de `registrosEvolucao`:
 ```
 sugerirCarga(exercicio, historico, incremento = 2.5)
   → null                                   // sem como decidir
-  → { kg: number, motivo: string }
+  → { carga: (number|null)[], motivo: string }   // carga[i] vale para exercicio.s[i]
 ```
 
 1. **Última sessão:** entre os treinos do histórico que contêm o exercício (comparação exata de nome, como hoje), escolher o de maior `d` e, no empate, maior `ini`. Corrige o laço sem ordenação do `start()`.
 2. **Séries que contam:** só as registradas (`done === true` ou `rf` numérico > 0) e que não sejam aquecimento (`t === 'A'`). Mesmo critério de `registrosEvolucao`.
 3. **Faixa alvo:** lida de `s[i].r` da ficha (`'8-12'` → 8..12; `'10'` → 10..10). Se alguma série ativa não tiver repetições alvo numéricas (ex.: tempo), retorna `null`.
-4. **Decisão:** todas as séries que contam ≥ topo → `kg + incremento`, motivo "bateu N reps nas K séries". Alguma < mínimo → mantém `kg`, motivo "abaixo do mínimo — revisar com o treinador". Caso contrário → mantém `kg`, motivo "dentro da faixa — tente N reps para subir".
-5. **Base da carga:** o `kg` da série de mesmo índice na última sessão (mantém pirâmide). Índice sem histórico → `null` para aquela série.
+4. **Decisão:** todas as séries que contam ≥ topo → `kg + incremento`, motivo "bateu N reps em K séries". Alguma < mínimo → mantém `kg`, motivo "abaixo do mínimo — revisar com o treinador". Caso contrário → mantém `kg`, motivo "dentro da faixa — tente N reps para subir".
+5. **Base da carga:** o `kg` da série de mesmo índice na última sessão (mantém pirâmide). Índice sem série que conte (aquecimento, pulada, inexistente) → `null` para aquela série.
 6. **Incremento:** constante `2.5`. Atalho registrado no código: `shortcut: incremento fixo de 2,5 kg, calibrar por equipamento quando houver o campo no catálogo`.
 
 ### 5.2 Integração
@@ -81,11 +81,14 @@ Novo `tests/progressao.test.cjs` (adicionado ao script `test` do `package.json`)
 2. dentro da faixa → carga mantida;
 3. uma série abaixo do mínimo → carga mantida;
 4. sem histórico → `null`;
-5. aquecimento (`t:'A'`) não conta;
+5. aquecimento (`t:'A'`) não conta nem vira base;
 6. série com `kg` prescrito (>0) não é sobrescrita no `start()`;
 7. faixa fixa `'10'` → `+2,5` ao atingir 10;
 8. repetições não numéricas → `null`;
-9. histórico fora de ordem → usa a sessão mais recente (regressão do bug do laço).
+9. histórico fora de ordem → usa a sessão mais recente (regressão do bug do laço);
+10. série pulada (`rf:'0'`/`done:false`) não entra na conta;
+11. `start()` preenche a carga sugerida quando a série está sem carga;
+12. o cartão do exercício mostra o motivo no lugar do texto genérico.
 
 E2E: reaproveita `e2e/workout.spec.js`; nenhum cenário novo obrigatório.
 
